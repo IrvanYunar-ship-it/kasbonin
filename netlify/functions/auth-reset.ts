@@ -1,0 +1,63 @@
+import type { Context } from '@netlify/functions';
+import {
+  hashSecret,
+  normalizeRecoveryCode,
+  toNamaWarungKey,
+  verifySecret,
+} from './_lib/auth';
+import { getFirestoreDb } from './_lib/firebase';
+import {
+  errorResponse,
+  handleUnexpectedError,
+  jsonResponse,
+  methodNotAllowedResponse,
+} from './_lib/http';
+import { authResetSchema, parseJsonBody, type WarungDoc } from './_lib/validation';
+
+/**
+ * POST /api/auth-reset — Verifikasi kode pemulihan WRG-XXXX-XXXX & reset password warung.
+ */
+export default async function handler(req: Request, _context: Context): Promise<Response> {
+  if (req.method !== 'POST') {
+    return methodNotAllowedResponse(['POST']);
+  }
+
+  const parsed = await parseJsonBody(req, authResetSchema);
+  if (!parsed.ok) {
+    return parsed.response;
+  }
+
+  try {
+    const namaWarungKey = toNamaWarungKey(parsed.data.namaWarung);
+    const recoveryCode = normalizeRecoveryCode(parsed.data.recoveryCode);
+    const db = getFirestoreDb();
+
+    const snapshot = await db
+      .collection('warung')
+      .where('namaWarungKey', '==', namaWarungKey)
+      .limit(1)
+      .get();
+
+    if (snapshot.empty) {
+      return errorResponse('Nama warung atau kode pemulihan tidak cocok.', 400);
+    }
+
+    const doc = snapshot.docs[0];
+    const data = doc.data() as Partial<WarungDoc>;
+    if (!data.recoveryCodeHash || !(await verifySecret(recoveryCode, data.recoveryCodeHash))) {
+      return errorResponse('Nama warung atau kode pemulihan tidak cocok.', 400);
+    }
+
+    const passwordHash = await hashSecret(parsed.data.passwordBaru);
+    const updatedAt = new Date().toISOString();
+
+    await doc.ref.update({
+      passwordHash,
+      updatedAt,
+    });
+
+    return jsonResponse({ ok: true }, { status: 200 });
+  } catch (error) {
+    return handleUnexpectedError(error, 'Gagal mereset password warung.');
+  }
+}

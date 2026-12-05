@@ -1,0 +1,83 @@
+import type { CSSProperties } from 'react';
+import { Cloud, CloudOff, RefreshCw } from 'lucide-react';
+
+export interface ConnectionBadgeProps {
+  isOnline: boolean;
+  pendingCount?: number;
+  isSyncing?: boolean;
+  onDark?: boolean;
+  onClick?: () => void;
+  className?: string;
+}
+
+export function ConnectionBadge({
+  isOnline,
+  pendingCount = 0,
+  isSyncing = false,
+  onDark = false,
+  onClick,
+  className = '',
+}: ConnectionBadgeProps) {
+  const label = (() => {
+    if (isSyncing) return 'Menyinkronkan...';
+    if (!isOnline) {
+      return pendingCount > 0 ? `Offline · ${pendingCount} belum sinkron` : 'Offline';
+    }
+    if (pendingCount > 0) {
+      return `Online · ${pendingCount} belum sinkron`;
+    }
+    return 'Tersinkron';
+  })();
+
+  const icon = isSyncing ? (
+    <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+  ) : isOnline ? (
+    <Cloud className="w-3.5 h-3.5 shrink-0" />
+  ) : (
+    <CloudOff className="w-3.5 h-3.5 shrink-0" />
+  );
+
+  const style: CSSProperties = onDark
+    ? {
+        background: 'var(--on-dark-pill-bg)',
+        color: 'var(--text-on-brand)',
+        border: '1px solid var(--on-dark-pill-border)',
+      }
+    : !isOnline
+      ? {
+          background: 'var(--debt-tint)',
+          color: 'var(--debt)',
+          border: '1px solid var(--debt-border)',
+        }
+      : pendingCount > 0
+        ? {
+            background: 'var(--primary-tint)',
+            color: 'var(--primary)',
+            border: '1px solid var(--border-input)',
+          }
+        : {
+            background: 'var(--paid-tint)',
+            color: 'var(--paid)',
+            border: '1px solid var(--paid-border)',
+          };
+
+  const baseClass = `tabular inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold whitespace-nowrap ${
+    onClick ? 'clay-press cursor-pointer' : ''
+  } ${className}`.trim();
+
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={baseClass} style={style}>
+        {icon}
+        <span>{label}</span>
+      </button>
+    );
+  }
+
+  return (
+    <span className={baseClass} style={style}>
+      {icon}
+      <span>{label}</span>
+    </span>
+  );
+}

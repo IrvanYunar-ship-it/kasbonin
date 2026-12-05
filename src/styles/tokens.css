@@ -1,0 +1,252 @@
+:root,
+[data-theme="violet-pink"] {
+  --bg-outer: radial-gradient(circle at 14% 16%, #F3E8FF 0%, #FCE7F3 48%, #EDE9FE 100%);
+  --bg-app: #F7F2FC;
+  --bg-subtle: #F1E8FA;
+  --surface-white: #FFFFFF;
+  --text-on-brand: #FFFFFF;
+  --border-clay: rgba(255, 255, 255, 0.96);
+  --border-input: #EAE0FA;
+  --receipt-border: #C4B5FD;
+  --backdrop: rgba(36, 22, 52, 0.42);
+  --toast-bg: #241634;
+  --toast-text: #FFFFFF;
+  --toast-shadow: 0 14px 28px rgba(36, 22, 52, 0.28);
+
+  --text-primary: #241634;
+  --text-secondary: #6A587E;
+  --text-muted: #73608A;
+
+  --primary: #9333EA;
+  --primary-pink: #EC4899;
+  --primary-tint: #F5ECFE;
+  --primary-ring: rgba(147, 51, 234, 0.2);
+  --brand-grad: linear-gradient(135deg, #8B5CF6 0%, #C026D3 52%, #EC4899 100%);
+  --brand-grad-soft: linear-gradient(135deg, #F5EBFF 0%, #FCE7F3 100%);
+
+  /* Semantic: Warm Rose-Pink (Utang) vs Cool Royal-Violet (Bayar / Lunas) */
+  --debt: #E11D74;
+  --debt-grad: linear-gradient(135deg, #F472B6 0%, #E11D74 100%);
+  --debt-tint: #FFF0F6;
+  --debt-border: #FBCFE8;
+  --debt-ring: rgba(225, 29, 116, 0.22);
+
+  --paid: #7C3AED;
+  --paid-grad: linear-gradient(135deg, #A78BFA 0%, #7C3AED 100%);
+  --paid-tint: #F3EEFF;
+  --paid-border: #DDD6FE;
+
+  --clay-bottom-bar-bg: rgba(247, 242, 252, 0.92);
+  --clay-shell-shadow: 0 24px 60px rgba(91, 33, 182, 0.18);
+  --clay-sheet-shadow: 0 -12px 36px rgba(36, 22, 52, 0.18);
+  --clay-popover-shadow:
+    0 16px 32px rgba(36, 22, 52, 0.16),
+    0 4px 10px rgba(124, 58, 237, 0.08);
+
+  --clay-card-bg: linear-gradient(180deg, #FFFFFF 0%, #FCF9FF 100%);
+  --clay-card-shadow:
+    0 12px 26px rgba(124, 58, 237, 0.1),
+    0 4px 10px rgba(236, 72, 153, 0.06),
+    inset 0 2px 4px rgba(255, 255, 255, 0.96),
+    inset 0 -4px 8px rgba(139, 92, 246, 0.08);
+
+  --clay-hero-shadow:
+    0 16px 32px rgba(168, 85, 247, 0.28),
+    0 6px 14px rgba(236, 72, 153, 0.2),
+    inset 0 3px 6px rgba(255, 255, 255, 0.42),
+    inset 0 -5px 10px rgba(91, 33, 182, 0.34);
+
+  --clay-btn-shadow:
+    0 10px 20px rgba(168, 85, 247, 0.28),
+    0 4px 10px rgba(236, 72, 153, 0.18),
+    inset 0 2px 4px rgba(255, 255, 255, 0.45),
+    inset 0 -4px 6px rgba(109, 40, 217, 0.3);
+
+  --clay-btn-secondary-bg: linear-gradient(180deg, #FFFFFF 0%, #F7F1FE 100%);
+  --clay-btn-secondary-shadow:
+    0 8px 18px rgba(124, 58, 237, 0.08),
+    inset 0 2px 3px rgba(255, 255, 255, 0.95),
+    inset 0 -3px 6px rgba(139, 92, 246, 0.08);
+
+  --clay-btn-danger-shadow:
+    0 10px 20px rgba(225, 29, 116, 0.28),
+    0 4px 10px rgba(244, 114, 182, 0.2),
+    inset 0 2px 4px rgba(255, 255, 255, 0.4),
+    inset 0 -4px 6px rgba(159, 18, 57, 0.3);
+
+  --clay-btn-paid-shadow:
+    0 10px 20px rgba(124, 58, 237, 0.26),
+    0 4px 10px rgba(167, 139, 250, 0.2),
+    inset 0 2px 4px rgba(255, 255, 255, 0.4),
+    inset 0 -4px 6px rgba(91, 33, 182, 0.3);
+
+  --clay-input-shadow:
+    inset 0 3px 6px rgba(124, 58, 237, 0.06),
+    0 4px 12px rgba(124, 58, 237, 0.05);
+
+  --clay-avatar-shadow:
+    inset 0 2px 4px rgba(255, 255, 255, 0.8),
+    inset 0 -3px 6px rgba(124, 58, 237, 0.12),
+    0 6px 14px rgba(124, 58, 237, 0.1);
+
+  --on-dark-pill-bg: rgba(255, 255, 255, 0.2);
+  --on-dark-pill-border: rgba(255, 255, 255, 0.28);
+
+  /* 5 Palet Avatar Pastel Pelanggan */
+  --avatar-mauve-bg: linear-gradient(135deg, #F5D0FE 0%, #E9D5FF 100%);
+  --avatar-mauve-text: #7E22CE;
+  --avatar-rose-bg: linear-gradient(135deg, #FFE4E6 0%, #FBCFE8 100%);
+  --avatar-rose-text: #BE185D;
+  --avatar-orchid-bg: linear-gradient(135deg, #FCE7F3 0%, #E9D5FF 100%);
+  --avatar-orchid-text: #9333EA;
+  --avatar-periwinkle-bg: linear-gradient(135deg, #E0E7FF 0%, #DDD6FE 100%);
+  --avatar-periwinkle-text: #4338CA;
+  --avatar-peach-bg: linear-gradient(135deg, #FFEDD5 0%, #FDE68A 100%);
+  --avatar-peach-text: #B45309;
+
+  --font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+[data-theme="cotton-candy"] {
+  --bg-outer: radial-gradient(circle at 14% 16%, #FAF5FF 0%, #FDF2F8 52%, #F3E8FF 100%);
+  --bg-app: #FCF7FD;
+  --bg-subtle: #F7ECFB;
+  --border-input: #F0DDF7;
+  --receipt-border: #E9D5FF;
+  --toast-bg: #2E1A42;
+  --clay-bottom-bar-bg: rgba(252, 247, 253, 0.92);
+  --primary: #9333EA;
+  --primary-pink: #EC4899;
+  --primary-tint: #FAF0FF;
+  --primary-ring: rgba(147, 51, 234, 0.22);
+  --brand-grad: linear-gradient(135deg, #8B5CF6 0%, #D946EF 52%, #EC4899 100%);
+  --brand-grad-soft: linear-gradient(135deg, #FAF0FF 0%, #FDF2F8 100%);
+  --paid: #7C3AED;
+  --paid-grad: linear-gradient(135deg, #A78BFA 0%, #7C3AED 100%);
+  --paid-tint: #F6F0FF;
+  --paid-border: #E9D5FF;
+  --clay-card-shadow:
+    0 12px 26px rgba(168, 85, 247, 0.09),
+    0 4px 10px rgba(244, 114, 182, 0.06),
+    inset 0 2px 4px rgba(255, 255, 255, 0.96),
+    inset 0 -4px 8px rgba(192, 132, 252, 0.08);
+  --clay-btn-secondary-bg: linear-gradient(180deg, #FFFFFF 0%, #FCF4FF 100%);
+  --clay-hero-shadow:
+    0 16px 32px rgba(168, 85, 247, 0.28),
+    0 6px 14px rgba(236, 72, 153, 0.2),
+    inset 0 3px 6px rgba(255, 255, 255, 0.44),
+    inset 0 -5px 10px rgba(109, 40, 217, 0.28);
+  --clay-btn-shadow:
+    0 10px 20px rgba(168, 85, 247, 0.26),
+    0 4px 10px rgba(236, 72, 153, 0.18),
+    inset 0 2px 4px rgba(255, 255, 255, 0.44),
+    inset 0 -4px 6px rgba(109, 40, 217, 0.26);
+}
+
+[data-theme="berry-velvet"] {
+  --bg-outer: radial-gradient(circle at 14% 16%, #EDE9FE 0%, #FCE7F3 52%, #E9D5FF 100%);
+  --bg-app: #F5EFFB;
+  --bg-subtle: #ECE1F9;
+  --border-input: #E2D2F5;
+  --receipt-border: #A78BFA;
+  --toast-bg: #1E102E;
+  --clay-bottom-bar-bg: rgba(245, 239, 251, 0.92);
+  --primary: #7E22CE;
+  --primary-pink: #DB2777;
+  --primary-tint: #F3E8FF;
+  --primary-ring: rgba(126, 34, 206, 0.22);
+  --brand-grad: linear-gradient(135deg, #6D28D9 0%, #A21CAF 52%, #DB2777 100%);
+  --brand-grad-soft: linear-gradient(135deg, #EFE5FF 0%, #FCE7F3 100%);
+  --debt: #BE185D;
+  --paid: #6D28D9;
+  --paid-grad: linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%);
+  --paid-tint: #EFE9FF;
+  --paid-border: #C4B5FD;
+  --clay-card-shadow:
+    0 12px 26px rgba(109, 40, 217, 0.11),
+    0 4px 10px rgba(219, 39, 119, 0.06),
+    inset 0 2px 4px rgba(255, 255, 255, 0.96),
+    inset 0 -4px 8px rgba(109, 40, 217, 0.09);
+  --clay-btn-secondary-bg: linear-gradient(180deg, #FFFFFF 0%, #F3ECFD 100%);
+  --clay-hero-shadow:
+    0 16px 32px rgba(109, 40, 217, 0.32),
+    0 6px 14px rgba(219, 39, 119, 0.22),
+    inset 0 3px 6px rgba(255, 255, 255, 0.36),
+    inset 0 -5px 10px rgba(59, 7, 100, 0.38);
+  --clay-btn-shadow:
+    0 10px 20px rgba(109, 40, 217, 0.3),
+    0 4px 10px rgba(219, 39, 119, 0.2),
+    inset 0 2px 4px rgba(255, 255, 255, 0.38),
+    inset 0 -4px 6px rgba(59, 7, 100, 0.35);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.clay-press {
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+.clay-press:active:not(:disabled) {
+  transform: translateY(2px) scale(0.98);
+}
+
+.clay-input {
+  background: var(--surface-white);
+  border: 1.5px solid var(--border-input);
+  border-radius: 16px;
+  min-height: 48px;
+  color: var(--text-primary);
+  box-shadow: var(--clay-input-shadow);
+  outline: none;
+}
+
+.clay-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-ring), var(--clay-input-shadow);
+}
+
+.clay-input-error {
+  border-color: var(--debt);
+  box-shadow: 0 0 0 3px var(--debt-ring), var(--clay-input-shadow);
+}
+
+.clay-input-error:focus {
+  border-color: var(--debt);
+  box-shadow: 0 0 0 3px var(--debt-ring), var(--clay-input-shadow);
+}
+
+.receipt-paper {
+  background: var(--surface-white);
+  border: 1.5px dashed var(--receipt-border);
+  border-radius: 18px;
+  padding: 20px 16px;
+  font-family: var(--font-mono);
+  box-shadow: var(--clay-card-shadow);
+}
+
+@media print {
+  body,
+  html {
+    background: #ffffff !important;
+  }
+
+  .top-bar,
+  .bottom-bar,
+  .print-hide,
+  .toast,
+  .drawer-backdrop,
+  .modal-backdrop {
+    display: none !important;
+  }
+
+  .receipt-paper {
+    border: 1px solid #000000;
+    border-radius: 0;
+    box-shadow: none;
+    max-width: 340px;
+    margin: 0 auto;
+  }
+}

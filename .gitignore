@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.netlify/
+.env
+.env.local
+*.local
+.DS_Store
+coverage/
+
+# Kunci service account Firebase (rahasia)
+*-firebase-adminsdk-*.json
+serviceAccountKey.json
+
+# Dokumentasi internal, tugas kuliah, dan konfigurasi lokal
+AGENTS.md
+docs/
+.firebaserc

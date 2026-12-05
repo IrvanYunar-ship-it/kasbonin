@@ -1,0 +1,594 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import {
+  ArrowDownLeft,
+  ArrowUpDown,
+  ArrowUpRight,
+  CheckSquare,
+  ChevronDown,
+  ChevronUp,
+  Menu,
+  Plus,
+  Search,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react';
+import { AppShell, ConnectionBadge, FixedBottomBar, TopBar } from '../../components/layout';
+import {
+  Badge,
+  ClayButton,
+  ClayCard,
+  ClayInput,
+  ConfirmDialog,
+  EmptyState,
+  IconButton,
+  QuickChip,
+} from '../../components/ui';
+import { localDb } from '../../db/localDb';
+import { useOnlineStatus, useToast } from '../../hooks';
+import { hapusPelangganMassal } from '../../services/kasbonService';
+import { formatRupiah } from '../../services/saldo';
+import type { Pelanggan, WarungSession } from '../../types/domain';
+import { PelangganRow } from './PelangganRow';
+import {
+  computeBulkDeleteSummary,
+  computeWarungSummary,
+  filterAndSortPelanggan,
+  type PelangganFilter,
+  type PelangganSort,
+} from './pelangganUtils';
+
+export interface BerandaScreenProps {
+  session: WarungSession;
+  onOpenSidebar: () => void;
+  onAddPelanggan: () => void;
+  onSelectPelanggan: (pelanggan: Pelanggan) => void;
+  onManualSync: () => Promise<void>;
+}
+
+export function BerandaScreen({
+  session,
+  onOpenSidebar,
+  onAddPelanggan,
+  onSelectPelanggan,
+  onManualSync,
+}: BerandaScreenProps) {
+  const { isOnline, isSyncing, pendingCount } = useOnlineStatus();
+  const { showToast } = useToast();
+
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<PelangganFilter>('semua');
+  const [sort, setSort] = useState<PelangganSort>('terbaru');
+  const [showLunas, setShowLunas] = useState(false);
+
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const pelangganList = useLiveQuery(
+    () => localDb.pelanggan.where('idWarung').equals(session.idWarung).toArray(),
+    [session.idWarung],
+    [],
+  );
+
+  const transaksiList = useLiveQuery(
+    () => localDb.transaksi.where('idWarung').equals(session.idWarung).toArray(),
+    [session.idWarung],
+    [],
+  );
+
+  const latestNoteByPelanggan = useMemo(() => {
+    const map = new Map<string, { note: string; tanggal: string; createdAt: string }>();
+    for (const tx of transaksiList) {
+      const existing = map.get(tx.idPelanggan);
+      if (
+        !existing ||
+        tx.tanggal > existing.tanggal ||
+        (tx.tanggal === existing.tanggal && tx.createdAt > existing.createdAt)
+      ) {
+        map.set(tx.idPelanggan, {
+          note: tx.catatanBarang,
+          tanggal: tx.tanggal,
+          createdAt: tx.createdAt,
+        });
+      }
+    }
+    const result = new Map<string, string>();
+    for (const [id, entry] of map.entries()) {
+      result.set(id, entry.note);
+    }
+    return result;
+  }, [transaksiList]);
+
+  const summary = useMemo(() => computeWarungSummary(pelangganList), [pelangganList]);
+
+  const filtered = useMemo(
+    () => filterAndSortPelanggan(pelangganList, { query, filter, sort }),
+    [pelangganList, query, filter, sort],
+  );
+
+  const deleteSummary = useMemo(
+    () => computeBulkDeleteSummary(pelangganList, selectedIds),
+    [pelangganList, selectedIds],
+  );
+
+  const exitSelectionMode = () => {
+    setSelectionMode(false);
+    setSelectedIds(new Set());
+    setConfirmDeleteOpen(false);
+  };
+
+  const enterSelectionWith = (initialId?: string) => {
+    if (pelangganList.length === 0) return;
+    setSelectionMode(true);
+    setSelectedIds(initialId ? new Set([initialId]) : new Set());
+  };
+
+  const toggleSelectId = (idPelanggan: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(idPelanggan)) {
+        next.delete(idPelanggan);
+      } else {
+        next.add(idPelanggan);
+      }
+      return next;
+    });
+  };
+
+  const showBelumLunasSection =
+    (filter === 'semua' || filter === 'belum_lunas') && filtered.belumLunas.length > 0;
+  const showLunasSection =
+    (filter === 'semua' || filter === 'lunas') && filtered.lunas.length > 0;
+  const isLunasExpanded = filter === 'lunas' || showLunas || query.trim().length > 0;
+
+  const visibleSelectableIds = useMemo(() => {
+    if (filter === 'semua' && !isLunasExpanded) {
+      return filtered.belumLunas.map((p) => p.idPelanggan);
+    }
+    return filtered.allVisible.map((p) => p.idPelanggan);
+  }, [filter, filtered.allVisible, filtered.belumLunas, isLunasExpanded]);
+
+  useEffect(() => {
+    if (!selectionMode) return;
+    const allowedSet = new Set(visibleSelectableIds);
+    setSelectedIds((prev) => {
+      let changed = false;
+      for (const id of prev) {
+        if (!allowedSet.has(id)) {
+          changed = true;
+          break;
+        }
+      }
+      if (!changed) return prev;
+      return new Set(Array.from(prev).filter((id) => allowedSet.has(id)));
+    });
+  }, [selectionMode, visibleSelectableIds]);
+
+  const allVisibleSelected =
+    visibleSelectableIds.length > 0 &&
+    visibleSelectableIds.every((id) => selectedIds.has(id));
+
+  const handleToggleSelectAll = () => {
+    if (allVisibleSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(visibleSelectableIds));
+    }
+  };
+
+  const handleSyncBadgeClick = async () => {
+    if (!isOnline) {
+      showToast({
+        message: 'Perangkat sedang offline. Catatan tetap tersimpan aman di HP.',
+        tone: 'info',
+      });
+      return;
+    }
+    await onManualSync();
+  };
+
+  const handleConfirmBulkDelete = async () => {
+    if (isDeleting || selectedIds.size === 0) return;
+    setIsDeleting(true);
+    try {
+      const existingIds = new Set(pelangganList.map((p) => p.idPelanggan));
+      const targetIds = Array.from(selectedIds).filter((id) => existingIds.has(id));
+      await hapusPelangganMassal(targetIds);
+      showToast({
+        message: `${targetIds.length} pelanggan berhasil dihapus`,
+        tone: 'success',
+      });
+      exitSelectionMode();
+    } catch (error) {
+      showToast({
+        message: error instanceof Error ? error.message : 'Gagal menghapus pelanggan.',
+        tone: 'danger',
+      });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  return (
+    <AppShell
+      topBar={
+        selectionMode ? (
+          <TopBar
+            variant="selection"
+            title={`${selectedIds.size} Terpilih`}
+            className="tabular"
+            leftAction={
+              <IconButton
+                variant="surface"
+                aria-label="Keluar mode pilih"
+                onClick={exitSelectionMode}
+              >
+                <X className="w-4 h-4" />
+              </IconButton>
+            }
+            rightAction={
+              <button
+                type="button"
+                onClick={handleToggleSelectAll}
+                className="clay-press px-3 py-2 min-h-[38px] rounded-[12px] text-xs font-bold cursor-pointer border-0"
+                style={{
+                  background: 'var(--surface-white)',
+                  color: 'var(--primary)',
+                }}
+              >
+                {allVisibleSelected ? 'Batal Pilih' : 'Pilih Semua'}
+              </button>
+            }
+          />
+        ) : undefined
+      }
+      bottomBar={
+        <FixedBottomBar>
+          {selectionMode ? (
+            <ClayButton
+              variant="danger"
+              size="lg"
+              fullWidth
+              disabled={selectedIds.size === 0}
+              leftIcon={<Trash2 className="w-4 h-4" />}
+              onClick={() => setConfirmDeleteOpen(true)}
+            >
+              {`Hapus Terpilih (${selectedIds.size})`}
+            </ClayButton>
+          ) : (
+            <ClayButton
+              variant="primary"
+              size="lg"
+              fullWidth
+              leftIcon={<Plus className="w-4 h-4" />}
+              onClick={onAddPelanggan}
+            >
+              Tambah Pelanggan
+            </ClayButton>
+          )}
+        </FixedBottomBar>
+      }
+      overlay={
+        <ConfirmDialog
+          open={confirmDeleteOpen}
+          title={`Hapus ${deleteSummary.count} Pelanggan?`}
+          description={
+            deleteSummary.requiresGuard
+              ? `${deleteSummary.belumLunasCount} pelanggan terpilih masih memiliki sisa kasbon yang belum dilunasi. Catatan kasbon dan riwayat transaksinya akan hilang permanen.`
+              : 'Data pelanggan dan riwayat transaksi yang dipilih akan dihapus permanen dari HP dan cloud.'
+          }
+          confirmLabel="Hapus Permanen"
+          tone="danger"
+          loading={isDeleting}
+          guarded={
+            deleteSummary.requiresGuard
+              ? {
+                  warningTitle: 'Kasbon Belum Lunas',
+                  totalSisaKasbon: deleteSummary.totalSisaKasbon,
+                  checkboxLabel: `Saya paham sisa kasbon ${formatRupiah(
+                    deleteSummary.totalSisaKasbon,
+                  )} ikut terhapus`,
+                }
+              : undefined
+          }
+          onConfirm={handleConfirmBulkDelete}
+          onCancel={() => {
+            if (!isDeleting) setConfirmDeleteOpen(false);
+          }}
+        />
+      }
+      contentClassName="gap-3.5 px-0 pt-0"
+    >
+      {!selectionMode ? (
+        <div
+          className="px-4 pt-3.5 pb-5 rounded-b-[28px] flex flex-col gap-3.5"
+          style={{
+            background: 'var(--brand-grad)',
+            boxShadow: 'var(--clay-hero-shadow)',
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <IconButton
+              variant="onDark"
+              aria-label="Buka menu navigasi"
+              onClick={onOpenSidebar}
+            >
+              <Menu className="w-4 h-4" />
+            </IconButton>
+
+            <div className="flex-1 min-w-0 flex flex-col items-center gap-1">
+              <h1
+                className="m-0 text-sm font-extrabold tracking-tight truncate max-w-full"
+                style={{ color: 'var(--text-on-brand)' }}
+              >
+                {session.namaWarung}
+              </h1>
+              <ConnectionBadge
+                isOnline={isOnline}
+                isSyncing={isSyncing}
+                pendingCount={pendingCount}
+                onDark
+                onClick={handleSyncBadgeClick}
+              />
+            </div>
+
+            <IconButton
+              variant="onDark"
+              aria-label="Mode pilih pelanggan"
+              disabled={pelangganList.length === 0}
+              onClick={() => enterSelectionWith()}
+            >
+              <CheckSquare className="w-4 h-4" />
+            </IconButton>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <ClayCard
+              padding="sm"
+              className="flex flex-col gap-1"
+              style={{ boxShadow: '0 8px 20px rgba(36, 22, 52, 0.14)' }}
+            >
+              <div
+                className="flex items-center gap-1 text-[11px] font-bold"
+                style={{ color: 'var(--debt)' }}
+              >
+                <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                <span>Total Kasbon</span>
+              </div>
+              <div
+                className="text-base font-extrabold tabular truncate"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                {formatRupiah(summary.totalKasbon)}
+              </div>
+            </ClayCard>
+
+            <ClayCard
+              padding="sm"
+              className="flex flex-col gap-1"
+              style={{ boxShadow: '0 8px 20px rgba(36, 22, 52, 0.14)' }}
+            >
+              <div
+                className="flex items-center gap-1 text-[11px] font-bold"
+                style={{ color: 'var(--paid)' }}
+              >
+                <ArrowDownLeft className="w-3.5 h-3.5 shrink-0" />
+                <span>Uang Masuk</span>
+              </div>
+              <div
+                className="text-base font-extrabold tabular truncate"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                {formatRupiah(summary.uangMasuk)}
+              </div>
+            </ClayCard>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="px-4 flex flex-col gap-3.5 pt-1">
+        {pelangganList.length === 0 ? (
+          <EmptyState
+            icon={<Users className="w-6 h-6" />}
+            title="Belum ada pelanggan"
+            description="Tambahkan pelanggan pertama untuk mulai mencatat kasbon dan pembayaran warung."
+            actionLabel="Tambah Pelanggan"
+            actionIcon={<Plus className="w-4 h-4" />}
+            onAction={onAddPelanggan}
+            className="mt-2"
+          />
+        ) : (
+          <>
+            <ClayInput
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Cari pelanggan..."
+              aria-label="Cari pelanggan"
+              leftIcon={<Search className="w-4 h-4" />}
+              rightSlot={
+                query ? (
+                  <button
+                    type="button"
+                    aria-label="Hapus pencarian"
+                    onClick={() => setQuery('')}
+                    className="w-8 h-8 rounded-lg border-0 bg-transparent cursor-pointer inline-flex items-center justify-center"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                ) : undefined
+              }
+            />
+
+            <div className="-mx-4 px-4 py-1.5 flex items-center gap-2 overflow-x-auto no-scrollbar">
+              <QuickChip active={filter === 'semua'} onClick={() => setFilter('semua')}>
+                {`Semua (${summary.countSemua})`}
+              </QuickChip>
+              <QuickChip
+                active={filter === 'belum_lunas'}
+                variant="debt"
+                onClick={() => setFilter('belum_lunas')}
+              >
+                {`Belum Lunas (${summary.countBelumLunas})`}
+              </QuickChip>
+              <QuickChip
+                active={filter === 'lunas'}
+                variant="paid"
+                onClick={() => setFilter('lunas')}
+              >
+                {`Lunas (${summary.countLunas})`}
+              </QuickChip>
+            </div>
+
+            {filtered.allVisible.length === 0 ? (
+              <EmptyState
+                icon={<Search className="w-6 h-6" />}
+                title="Pelanggan tidak ditemukan"
+                description={
+                  query.trim()
+                    ? `Tidak ada pelanggan yang cocok dengan "${query.trim()}".`
+                    : 'Belum ada pelanggan pada status ini.'
+                }
+                actionLabel={query.trim() ? 'Reset Pencarian' : undefined}
+                onAction={query.trim() ? () => setQuery('') : undefined}
+              />
+            ) : (
+              <div className="flex flex-col gap-4">
+                {showBelumLunasSection ? (
+                  <section className="flex flex-col gap-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2
+                        className="tabular m-0 text-xs font-extrabold tracking-tight"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        {`Belum Lunas (${filtered.belumLunas.length})`}
+                      </h2>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSort((prev) => (prev === 'terbaru' ? 'terbesar' : 'terbaru'))
+                        }
+                        className="clay-press inline-flex items-center gap-1 rounded-full px-3 py-1.5 min-h-[34px] text-[11px] font-bold cursor-pointer"
+                        style={{
+                          background: 'var(--bg-subtle)',
+                          color: 'var(--text-secondary)',
+                          border: '1px solid var(--border-input)',
+                        }}
+                      >
+                        <span>{sort === 'terbaru' ? 'Terbaru' : 'Kasbon Terbesar'}</span>
+                        <ArrowUpDown className="w-3 h-3" />
+                      </button>
+                    </div>
+
+                    <div className="flex flex-col gap-2.5">
+                      {filtered.belumLunas.map((item) => (
+                        <PelangganRow
+                          key={item.idPelanggan}
+                          pelanggan={item}
+                          latestNote={latestNoteByPelanggan.get(item.idPelanggan)}
+                          selectionMode={selectionMode}
+                          selected={selectedIds.has(item.idPelanggan)}
+                          onSelect={(selectedItem) => {
+                            if (selectionMode) {
+                              toggleSelectId(selectedItem.idPelanggan);
+                            } else {
+                              onSelectPelanggan(selectedItem);
+                            }
+                          }}
+                          onLongPress={(selectedItem) =>
+                            enterSelectionWith(selectedItem.idPelanggan)
+                          }
+                        />
+                      ))}
+                    </div>
+                  </section>
+                ) : null}
+
+                {showLunasSection ? (
+                  <section className="flex flex-col gap-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2
+                        className="tabular m-0 text-xs font-extrabold tracking-tight"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        {`Lunas (${filtered.lunas.length})`}
+                      </h2>
+
+                      {filter === 'semua' && !query.trim() ? (
+                        <button
+                          type="button"
+                          onClick={() => setShowLunas((prev) => !prev)}
+                          className="clay-press inline-flex items-center gap-1 rounded-full px-3 py-1.5 min-h-[34px] text-[11px] font-bold cursor-pointer"
+                          style={{
+                            background: 'var(--bg-subtle)',
+                            color: 'var(--text-secondary)',
+                            border: '1px solid var(--border-input)',
+                          }}
+                        >
+                          <span>{isLunasExpanded ? 'Sembunyikan' : 'Tampilkan'}</span>
+                          {isLunasExpanded ? (
+                            <ChevronUp className="w-3 h-3" />
+                          ) : (
+                            <ChevronDown className="w-3 h-3" />
+                          )}
+                        </button>
+                      ) : null}
+                    </div>
+
+                    {isLunasExpanded ? (
+                      <div className="flex flex-col gap-2.5">
+                        {filtered.lunas.map((item) => (
+                          <PelangganRow
+                            key={item.idPelanggan}
+                            pelanggan={item}
+                            latestNote={latestNoteByPelanggan.get(item.idPelanggan)}
+                            selectionMode={selectionMode}
+                            selected={selectedIds.has(item.idPelanggan)}
+                            onSelect={(selectedItem) => {
+                              if (selectionMode) {
+                                toggleSelectId(selectedItem.idPelanggan);
+                              } else {
+                                onSelectPelanggan(selectedItem);
+                              }
+                            }}
+                            onLongPress={(selectedItem) =>
+                              enterSelectionWith(selectedItem.idPelanggan)
+                            }
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <ClayCard
+                        padding="sm"
+                        interactive
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setShowLunas(true)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            setShowLunas(true);
+                          }
+                        }}
+                        className="flex items-center gap-2.5"
+                      >
+                        <Badge variant="lunas" />
+                        <span className="tabular text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                          {`${filtered.lunas.length} pelanggan sudah lunas · Ketuk untuk melihat`}
+                        </span>
+                      </ClayCard>
+                    )}
+                  </section>
+                ) : null}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </AppShell>
+  );
+}

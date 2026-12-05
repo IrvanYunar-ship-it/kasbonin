@@ -1,0 +1,312 @@
+﻿import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Pelanggan, SyncQueueItem, Transaksi } from '../types/domain';
+
+interface MockDbState {
+  pelanggan: Map<string, Pelanggan>;
+  transaksi: Map<string, Transaksi>;
+  syncQueue: SyncQueueItem[];
+  sessionMeta: Map<string, { key: string; value: string }>;
+}
+
+const state: MockDbState = {
+  pelanggan: new Map(),
+  transaksi: new Map(),
+  syncQueue: [],
+  sessionMeta: new Map(),
+};
+
+vi.mock('../db/localDb', () => {
+  return {
+    SESSION_META_KEYS: {
+      WARUNG_SESSION: 'warungSession',
+      LAST_SYNCED_AT: 'lastSyncedAt',
+      PENDING_LOGOUT: 'pendingLogout',
+    },
+    localDb: {
+      transaction: vi.fn(async (_mode: string, _tables: unknown, fn: () => Promise<unknown>) =>
+        fn(),
+      ),
+      pelanggan: {
+        get: vi.fn(async (id: string) => state.pelanggan.get(id)),
+        put: vi.fn(async (record: Pelanggan) => {
+          state.pelanggan.set(record.idPelanggan, record);
+          return record.idPelanggan;
+        }),
+        delete: vi.fn(async (id: string) => {
+          state.pelanggan.delete(id);
+        }),
+      },
+      transaksi: {
+        get: vi.fn(async (id: string) => state.transaksi.get(id)),
+        put: vi.fn(async (record: Transaksi) => {
+          state.transaksi.set(record.idTransaksi, record);
+          return record.idTransaksi;
+        }),
+        delete: vi.fn(async (id: string) => {
+          state.transaksi.delete(id);
+        }),
+        bulkDelete: vi.fn(async (ids: string[]) => {
+          for (const id of ids) {
+            state.transaksi.delete(id);
+          }
+        }),
+        where: vi.fn((field: keyof Transaksi) => ({
+          equals: (value: string) => ({
+            toArray: async () =>
+              Array.from(state.transaksi.values()).filter((tx) => tx[field] === value),
+          }),
+        })),
+      },
+      syncQueue: {
+        add: vi.fn(async (item: SyncQueueItem) => {
+          const id = state.syncQueue.length + 1;
+          state.syncQueue.push({ ...item, id });
+          return id;
+        }),
+        bulkDelete: vi.fn(async (ids: number[]) => {
+          const idSet = new Set(ids);
+          for (let i = state.syncQueue.length - 1; i >= 0; i -= 1) {
+            const item = state.syncQueue[i];
+            if (item.id !== undefined && idSet.has(item.id)) {
+              state.syncQueue.splice(i, 1);
+            }
+          }
+        }),
+        where: vi.fn((field: keyof SyncQueueItem) => ({
+          equals: (value: unknown) => ({
+            toArray: async () => state.syncQueue.filter((item) => item[field] === value),
+          }),
+        })),
+        orderBy: vi.fn(() => ({
+          toArray: async () => [...state.syncQueue],
+        })),
+      },
+      sessionMeta: {
+        get: vi.fn(async (key: string) => state.sessionMeta.get(key)),
+        put: vi.fn(async (entry: { key: string; value: string }) => {
+          state.sessionMeta.set(entry.key, entry);
+          return entry.key;
+        }),
+      },
+    },
+  };
+});
+
+import {
+  bersihkanAntreanNamaWarung,
+  catatTransaksi,
+  hapusPelanggan,
+  editPelanggan,
+  editTransaksi,
+  hapusTransaksi,
+  pulihkanTransaksi,
+  tambahPelanggan,
+  ubahNamaWarungLokal,
+} from './kasbonService';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+describe('kasbonService', () => {
+  beforeEach(() => {
+    state.pelanggan.clear();
+    state.transaksi.clear();
+    state.syncQueue.length = 0;
+    state.sessionMeta.clear();
+  });
+
+  it('creates pelanggan with UUID v4, stores in localDb, and queues upsert', async () => {
+    const pelanggan = await tambahPelanggan({
+      idWarung: 'warung-1',
+      nama: 'Pelanggan 1',
+      catatan: 'Rumah sebelah',
+    });
+
+    expect(pelanggan.idPelanggan).toMatch(UUID_REGEX);
+    expect(pelanggan.status).toBe('lunas');
+    expect(pelanggan.sisaUtang).toBe(0);
+    expect(pelanggan.syncStatus).toBe('pending');
+    expect(state.pelanggan.get(pelanggan.idPelanggan)).toEqual(pelanggan);
+    expect(state.syncQueue).toHaveLength(1);
+    expect(state.syncQueue[0]).toMatchObject({
+      entityType: 'pelanggan',
+      entityId: pelanggan.idPelanggan,
+      action: 'upsert',
+    });
+  });
+
+  it('records transactions, recalculates saldo, supports delete and undo restore', async () => {
+    const pelanggan = await tambahPelanggan({
+      idWarung: 'warung-1',
+      nama: 'Pelanggan 2',
+    });
+
+    const utangRes = await catatTransaksi({
+      idWarung: 'warung-1',
+      idPelanggan: pelanggan.idPelanggan,
+      tipe: 'utang',
+      nominal: 80_000,
+      catatanBarang: 'Barang A, Barang B',
+      tanggal: '2026-12-05T10:00:00.000Z',
+    });
+
+    expect(utangRes.transaksi.idTransaksi).toMatch(UUID_REGEX);
+    expect(utangRes.pelanggan.totalUtang).toBe(80_000);
+    expect(utangRes.pelanggan.sisaUtang).toBe(80_000);
+    expect(utangRes.pelanggan.status).toBe('belum_lunas');
+
+    const bayarRes = await catatTransaksi({
+      idWarung: 'warung-1',
+      idPelanggan: pelanggan.idPelanggan,
+      tipe: 'bayar',
+      nominal: 30_000,
+      catatanBarang: 'Pembayaran tunai',
+      tanggal: '2026-12-05T12:00:00.000Z',
+    });
+
+    expect(bayarRes.pelanggan.totalBayar).toBe(30_000);
+    expect(bayarRes.pelanggan.sisaUtang).toBe(50_000);
+    expect(bayarRes.pelanggan.status).toBe('belum_lunas');
+
+    const deletedRes = await hapusTransaksi(bayarRes.transaksi.idTransaksi);
+    expect(deletedRes.pelanggan.totalBayar).toBe(0);
+    expect(deletedRes.pelanggan.sisaUtang).toBe(80_000);
+    expect(state.transaksi.has(bayarRes.transaksi.idTransaksi)).toBe(false);
+
+    const restoredRes = await pulihkanTransaksi(deletedRes.deleted);
+    expect(restoredRes.pelanggan.totalBayar).toBe(30_000);
+    expect(restoredRes.pelanggan.sisaUtang).toBe(50_000);
+    expect(state.transaksi.has(bayarRes.transaksi.idTransaksi)).toBe(true);
+  });
+
+  it('throws without leaving orphan transaction when pulihkanTransaksi runs after customer deletion', async () => {
+    const pelanggan = await tambahPelanggan({
+      idWarung: 'warung-1',
+      nama: 'Pelanggan Sementara',
+    });
+
+    const txRes = await catatTransaksi({
+      idWarung: 'warung-1',
+      idPelanggan: pelanggan.idPelanggan,
+      tipe: 'utang',
+      nominal: 45_000,
+      catatanBarang: 'Barang Uji',
+      tanggal: '2026-12-05T12:00:00.000Z',
+    });
+
+    const deleted = await hapusTransaksi(txRes.transaksi.idTransaksi);
+    await hapusPelanggan(pelanggan.idPelanggan);
+
+    await expect(pulihkanTransaksi(deleted.deleted)).rejects.toThrow(
+      'Pelanggan tidak ditemukan.',
+    );
+    expect(state.transaksi.has(deleted.deleted.idTransaksi)).toBe(false);
+  });
+
+  it('cleans queued warung rename entries when bersihkanAntreanNamaWarung is called', async () => {
+    await ubahNamaWarungLokal('warung-1', 'Warung Offline A');
+    await ubahNamaWarungLokal('warung-1', 'Warung Offline B');
+
+    const warungItemsBefore = state.syncQueue.filter(
+      (item) => item.entityType === 'warung' && item.entityId === 'warung-1',
+    );
+    expect(warungItemsBefore).toHaveLength(1);
+
+    await bersihkanAntreanNamaWarung('warung-1');
+    const warungItemsAfter = state.syncQueue.filter(
+      (item) => item.entityType === 'warung' && item.entityId === 'warung-1',
+    );
+    expect(warungItemsAfter).toHaveLength(0);
+  });
+
+  it('validates input edge cases (empty names, zero nominal, missing records)', async () => {
+    await expect(tambahPelanggan({ idWarung: 'w', nama: '   ' })).rejects.toThrow(
+      'Nama pelanggan wajib diisi.',
+    );
+    await expect(editPelanggan('tidak-ada', { nama: 'Baru' })).rejects.toThrow(
+      'Pelanggan tidak ditemukan.',
+    );
+    await expect(
+      catatTransaksi({
+        idWarung: 'w',
+        idPelanggan: 'tidak-ada',
+        tipe: 'utang',
+        nominal: 1_000,
+        catatanBarang: 'x',
+        tanggal: '2026-12-05T12:00:00.000Z',
+      }),
+    ).rejects.toThrow('Pelanggan tidak ditemukan.');
+    await expect(
+      editTransaksi('tidak-ada', {
+        nominal: 1_000,
+        catatanBarang: 'x',
+        tanggal: '2026-12-05T12:00:00.000Z',
+      }),
+    ).rejects.toThrow('Transaksi tidak ditemukan.');
+    await expect(hapusTransaksi('tidak-ada')).rejects.toThrow('Transaksi tidak ditemukan.');
+    await expect(ubahNamaWarungLokal('w', '  ')).rejects.toThrow('Nama warung wajib diisi.');
+    expect(state.syncQueue).toHaveLength(0);
+  });
+
+  it('rejects non-positive nominal and does not queue anything', async () => {
+    const pelanggan = await tambahPelanggan({ idWarung: 'w', nama: 'Pelanggan Nominal' });
+    const queueBefore = state.syncQueue.length;
+    for (const nominal of [0, -500]) {
+      await expect(
+        catatTransaksi({
+          idWarung: 'w',
+          idPelanggan: pelanggan.idPelanggan,
+          tipe: 'utang',
+          nominal,
+          catatanBarang: 'x',
+          tanggal: '2026-12-05T12:00:00.000Z',
+        }),
+      ).rejects.toThrow('Nominal harus lebih dari Rp 0.');
+    }
+    expect(state.syncQueue).toHaveLength(queueBefore);
+  });
+
+  it('trims and truncates pelanggan name and catatan', async () => {
+    const pelanggan = await tambahPelanggan({
+      idWarung: 'w',
+      nama: '  ' + 'A'.repeat(200) + '  ',
+      catatan: 'B'.repeat(900),
+    });
+    expect(pelanggan.nama).toHaveLength(120);
+    expect(pelanggan.catatan).toHaveLength(500);
+
+    const edited = await editPelanggan(pelanggan.idPelanggan, { nama: '  Nama Baru  ' });
+    expect(edited.nama).toBe('Nama Baru');
+    expect(edited.catatan).toHaveLength(500);
+    expect(edited.syncStatus).toBe('pending');
+  });
+
+  it('flips status to lunas when payments cover the debt and recalculates after edit', async () => {
+    const pelanggan = await tambahPelanggan({ idWarung: 'w', nama: 'Pelanggan Lunas' });
+    await catatTransaksi({
+      idWarung: 'w',
+      idPelanggan: pelanggan.idPelanggan,
+      tipe: 'utang',
+      nominal: 50_000,
+      catatanBarang: 'Barang',
+      tanggal: '2026-12-05T10:00:00.000Z',
+    });
+    const bayar = await catatTransaksi({
+      idWarung: 'w',
+      idPelanggan: pelanggan.idPelanggan,
+      tipe: 'bayar',
+      nominal: 50_000,
+      catatanBarang: 'Lunas',
+      tanggal: '2026-12-06T10:00:00.000Z',
+    });
+    expect(bayar.pelanggan.status).toBe('lunas');
+    expect(bayar.pelanggan.sisaUtang).toBe(0);
+
+    const edited = await editTransaksi(bayar.transaksi.idTransaksi, {
+      nominal: 20_000,
+      catatanBarang: 'Cicil',
+      tanggal: '2026-12-06T10:00:00.000Z',
+    });
+    expect(edited.pelanggan.status).toBe('belum_lunas');
+    expect(edited.pelanggan.sisaUtang).toBe(30_000);
+  });});
+
