@@ -1,18 +1,14 @@
 import { useEffect, type ReactNode } from 'react';
-import { ChevronRight, Info, LogOut, Palette, RefreshCw, Settings, X } from 'lucide-react';
+import { ChevronRight, Info, LogOut, Palette, Settings, X } from 'lucide-react';
 import { ClayButton, ClayCard, IconButton, useBodyScrollLock } from '../../components/ui';
 import { APP_VERSION } from './settingsUtils';
 
 export interface SidebarDrawerProps {
   open: boolean;
   namaWarung: string;
-  isOnline: boolean;
-  isSyncing: boolean;
-  pendingCount: number;
   onClose: () => void;
   onOpenSettings: () => void;
   onOpenTheme: () => void;
-  onSyncNow: () => void;
   onOpenAbout: () => void;
   onRequestLogout: () => void;
 }
@@ -21,7 +17,6 @@ interface SidebarMenuRowProps {
   icon: ReactNode;
   label: string;
   subtitle?: string;
-  badgeCount?: number;
   hasDivider?: boolean;
   onClick: () => void;
 }
@@ -30,7 +25,6 @@ function SidebarMenuRow({
   icon,
   label,
   subtitle,
-  badgeCount = 0,
   hasDivider = false,
   onClick,
 }: SidebarMenuRowProps) {
@@ -68,19 +62,7 @@ function SidebarMenuRow({
         </div>
       </div>
 
-      {badgeCount > 0 ? (
-        <span
-          className="tabular min-w-[24px] h-6 px-2 rounded-full inline-flex items-center justify-center text-[11px] font-extrabold shrink-0"
-          style={{
-            background: 'var(--brand-grad)',
-            color: 'var(--text-on-brand)',
-          }}
-        >
-          {badgeCount}
-        </span>
-      ) : (
-        <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
-      )}
+      <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
     </button>
   );
 }
@@ -88,13 +70,9 @@ function SidebarMenuRow({
 export function SidebarDrawer({
   open,
   namaWarung,
-  isOnline,
-  isSyncing,
-  pendingCount,
   onClose,
   onOpenSettings,
   onOpenTheme,
-  onSyncNow,
   onOpenAbout,
   onRequestLogout,
 }: SidebarDrawerProps) {
@@ -114,14 +92,6 @@ export function SidebarDrawer({
   }, [open, onClose]);
 
   if (!open) return null;
-
-  const syncSubtitle = isSyncing
-    ? 'Menyinkronkan ke cloud...'
-    : !isOnline
-      ? 'Offline · tersimpan di HP'
-      : pendingCount > 0
-        ? 'Ketuk untuk sinkron sekarang'
-        : 'Semua data tersinkron';
 
   return (
     <div
@@ -199,18 +169,6 @@ export function SidebarDrawer({
                   onClick={() => {
                     onClose();
                     onOpenTheme();
-                  }}
-                />
-
-                <SidebarMenuRow
-                  icon={<RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />}
-                  label="Sinkronisasi Data"
-                  subtitle={syncSubtitle}
-                  badgeCount={pendingCount}
-                  hasDivider
-                  onClick={() => {
-                    onClose();
-                    onSyncNow();
                   }}
                 />
 

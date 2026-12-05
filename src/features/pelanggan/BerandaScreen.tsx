@@ -192,7 +192,10 @@ export function BerandaScreen({
     }
   };
 
+  const canTapSyncBadge = !isSyncing && (!isOnline || pendingCount > 0);
+
   const handleSyncBadgeClick = async () => {
+    if (isSyncing) return;
     if (!isOnline) {
       showToast({
         message: 'Perangkat sedang offline. Catatan tetap tersimpan aman di HP.',
@@ -200,7 +203,9 @@ export function BerandaScreen({
       });
       return;
     }
-    await onManualSync();
+    if (pendingCount > 0) {
+      await onManualSync();
+    }
   };
 
   const handleConfirmBulkDelete = async () => {
@@ -347,7 +352,7 @@ export function BerandaScreen({
                 isSyncing={isSyncing}
                 pendingCount={pendingCount}
                 onDark
-                onClick={handleSyncBadgeClick}
+                onClick={canTapSyncBadge ? handleSyncBadgeClick : undefined}
               />
             </div>
 

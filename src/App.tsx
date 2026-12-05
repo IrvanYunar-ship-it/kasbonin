@@ -106,7 +106,7 @@ function AuthenticatedWorkspace({
   onRefreshSession,
   onClearSession,
 }: AuthenticatedWorkspaceProps) {
-  const { isOnline, isSyncing, pendingCount, triggerSync, pullCloud } = useOnlineStatus();
+  const { isOnline, pendingCount, triggerSync, pullCloud } = useOnlineStatus();
   const { showToast, clearToasts } = useToast();
 
   const [route, setRoute] = useState<WorkspaceRoute>({ name: 'beranda' });
@@ -537,13 +537,9 @@ function AuthenticatedWorkspace({
       <SidebarDrawer
         open={sidebarOpen}
         namaWarung={session.namaWarung}
-        isOnline={isOnline}
-        isSyncing={isSyncing}
-        pendingCount={pendingCount}
         onClose={() => setSidebarOpen(false)}
         onOpenSettings={() => navigateTo({ name: 'pengaturan' })}
         onOpenTheme={() => setThemeSheetOpen(true)}
-        onSyncNow={() => void handleManualSync()}
         onOpenAbout={() => setAboutOpen(true)}
         onRequestLogout={() => setLogoutConfirmOpen(true)}
       />
