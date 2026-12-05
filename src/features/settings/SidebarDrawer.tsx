@@ -1,6 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
 import { ChevronRight, Info, LogOut, Palette, RefreshCw, Settings, X } from 'lucide-react';
-import { ConnectionBadge } from '../../components/layout';
 import { ClayButton, ClayCard, IconButton, useBodyScrollLock } from '../../components/ui';
 import { APP_VERSION } from './settingsUtils';
 
@@ -116,6 +115,14 @@ export function SidebarDrawer({
 
   if (!open) return null;
 
+  const syncSubtitle = isSyncing
+    ? 'Menyinkronkan ke cloud...'
+    : !isOnline
+      ? 'Offline · tersimpan di HP'
+      : pendingCount > 0
+        ? 'Ketuk untuk sinkron sekarang'
+        : 'Semua data tersinkron';
+
   return (
     <div
       className="drawer-backdrop animate-fade-in fixed inset-0 z-50 flex justify-center sm:py-6 sm:px-4"
@@ -146,7 +153,7 @@ export function SidebarDrawer({
             color: 'var(--text-primary)',
           }}
         >
-          <div className="flex-1 flex flex-col">
+          <div>
             <div
               className="px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-4 rounded-br-[26px]"
               style={{
@@ -172,18 +179,9 @@ export function SidebarDrawer({
                   <X className="w-4 h-4" />
                 </IconButton>
               </div>
-
-              <div className="mt-3">
-                <ConnectionBadge
-                  isOnline={isOnline}
-                  pendingCount={pendingCount}
-                  isSyncing={isSyncing}
-                  onDark
-                />
-              </div>
             </div>
 
-            <nav aria-label="Menu utama" className="p-4 flex-1 flex flex-col justify-end">
+            <nav aria-label="Menu utama" className="p-4">
               <ClayCard padding="none" className="overflow-hidden">
                 <SidebarMenuRow
                   icon={<Settings className="w-4 h-4" />}
@@ -207,6 +205,7 @@ export function SidebarDrawer({
                 <SidebarMenuRow
                   icon={<RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />}
                   label="Sinkronisasi Data"
+                  subtitle={syncSubtitle}
                   badgeCount={pendingCount}
                   hasDivider
                   onClick={() => {
