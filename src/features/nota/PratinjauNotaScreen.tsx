@@ -7,6 +7,7 @@ import { localDb } from '../../db/localDb';
 import { useToast } from '../../hooks';
 import {
   defaultNotaPrinter,
+  formatAngkaRibuan,
   formatTanggalCetak,
   formatTanggalItemNota,
 } from '../../services/notaPrinter';
@@ -290,23 +291,63 @@ export function PratinjauNotaScreen({
             <div className="flex flex-col gap-2">
               {transaksiChrono.map((tx) => {
                 const isBayar = tx.tipe === 'bayar';
-                return (
-                  <div
-                    key={tx.idTransaksi}
-                    className="grid grid-cols-[44px_1fr_auto] gap-2 items-start text-[11px] leading-snug"
-                  >
-                    <span className="tabular" style={{ color: 'var(--text-secondary)' }}>
-                      {formatTanggalItemNota(tx.tanggal)}
-                    </span>
-                    <span className="break-words" style={{ color: 'var(--text-primary)' }}>
-                      {tx.catatanBarang}
-                    </span>
-                    <span
-                      className="tabular font-semibold text-right whitespace-nowrap"
-                      style={{ color: isBayar ? 'var(--paid)' : 'var(--debt)' }}
+                const txItems = tx.items && tx.items.length > 0 ? tx.items : null;
+
+                if (!txItems) {
+                  return (
+                    <div
+                      key={tx.idTransaksi}
+                      className="grid grid-cols-[44px_1fr_auto] gap-2 items-start text-[11px] leading-snug"
                     >
-                      {`${isBayar ? '- ' : '+ '}${formatRupiah(tx.nominal)}`}
-                    </span>
+                      <span className="tabular" style={{ color: 'var(--text-secondary)' }}>
+                        {formatTanggalItemNota(tx.tanggal)}
+                      </span>
+                      <span className="break-words" style={{ color: 'var(--text-primary)' }}>
+                        {tx.catatanBarang}
+                      </span>
+                      <span
+                        className="tabular font-semibold text-right whitespace-nowrap"
+                        style={{ color: isBayar ? 'var(--paid)' : 'var(--debt)' }}
+                      >
+                        {`${isBayar ? '- ' : '+ '}${formatRupiah(tx.nominal)}`}
+                      </span>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div key={tx.idTransaksi} className="flex flex-col gap-1">
+                    <div className="grid grid-cols-[44px_1fr_auto] gap-2 items-start text-[11px] leading-snug">
+                      <span className="tabular" style={{ color: 'var(--text-secondary)' }}>
+                        {formatTanggalItemNota(tx.tanggal)}
+                      </span>
+                      <span className="font-bold break-words" style={{ color: 'var(--text-primary)' }}>
+                        {`Kasbon (${txItems.length} barang)`}
+                      </span>
+                      <span
+                        className="tabular font-semibold text-right whitespace-nowrap"
+                        style={{ color: isBayar ? 'var(--paid)' : 'var(--debt)' }}
+                      >
+                        {`${isBayar ? '- ' : '+ '}${formatRupiah(tx.nominal)}`}
+                      </span>
+                    </div>
+
+                    <div className="pl-[52px] flex flex-col gap-0.5">
+                      {txItems.map((item, idx) => (
+                        <div
+                          key={`${tx.idTransaksi}-item-${idx}`}
+                          className="flex items-start justify-between gap-2 text-[10px] leading-snug"
+                          style={{ color: 'var(--text-secondary)' }}
+                        >
+                          <span className="break-words min-w-0">
+                            {`• ${item.nama}${item.qty > 1 ? ` ×${item.qty}` : ''} @${formatAngkaRibuan(item.harga)}`}
+                          </span>
+                          <span className="tabular whitespace-nowrap shrink-0">
+                            {formatAngkaRibuan(item.qty * item.harga)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 );
               })}

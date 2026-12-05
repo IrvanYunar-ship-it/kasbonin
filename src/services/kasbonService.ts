@@ -1,5 +1,12 @@
 import { localDb, SESSION_META_KEYS } from '../db/localDb';
-import type { Pelanggan, SyncStatus, Transaksi, TransaksiTipe, WarungSession } from '../types/domain';
+import type {
+  Pelanggan,
+  SyncStatus,
+  Transaksi,
+  TransaksiItem,
+  TransaksiTipe,
+  WarungSession,
+} from '../types/domain';
 import { hitungUlangSaldo } from './saldo';
 import { syncManager } from './syncManager';
 
@@ -20,6 +27,7 @@ export interface CatatTransaksiInput {
   tipe: TransaksiTipe;
   nominal: number;
   catatanBarang: string;
+  items?: TransaksiItem[];
   tanggal: string;
 }
 
@@ -27,7 +35,31 @@ export interface EditTransaksiInput {
   tipe?: TransaksiTipe;
   nominal: number;
   catatanBarang: string;
+  items?: TransaksiItem[] | null;
   tanggal: string;
+}
+
+export function sanitizeTransaksiItems(
+  items?: ReadonlyArray<TransaksiItem>,
+): TransaksiItem[] | undefined {
+  if (!items || items.length === 0) return undefined;
+  const cleaned: TransaksiItem[] = [];
+  for (const entry of items) {
+    const nama = typeof entry.nama === 'string' ? entry.nama.trim().slice(0, 120) : '';
+    const qty = Number.isFinite(entry.qty) ? Math.min(9999, Math.max(1, Math.round(entry.qty))) : 0;
+    const harga = Number.isFinite(entry.harga) ? Math.round(entry.harga) : 0;
+    if (!nama || qty < 1 || harga <= 0) continue;
+    cleaned.push({ nama, qty, harga });
+    if (cleaned.length >= 100) break;
+  }
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+export function formatRingkasanBarang(items: ReadonlyArray<TransaksiItem>): string {
+  return items
+    .map((item) => (item.qty > 1 ? `${item.nama} ×${item.qty}` : item.nama))
+    .join(', ')
+    .slice(0, 500);
 }
 
 function generateId(): string {
@@ -218,7 +250,12 @@ export async function hapusPelanggan(idPelanggan: string): Promise<void> {
 export async function catatTransaksi(
   input: CatatTransaksiInput,
 ): Promise<{ transaksi: Transaksi; pelanggan: Pelanggan }> {
-  const nominal = Math.round(input.nominal);
+  const sanitizedItems =
+    input.tipe === 'utang' ? sanitizeTransaksiItems(input.items) : undefined;
+  const computedNominal = sanitizedItems
+    ? sanitizedItems.reduce((sum, item) => sum + item.qty * item.harga, 0)
+    : input.nominal;
+  const nominal = Math.round(computedNominal);
   if (!Number.isFinite(nominal) || nominal <= 0) {
     throw new Error('Nominal harus lebih dari Rp 0.');
   }
@@ -235,13 +272,15 @@ export async function catatTransaksi(
       const nowDate = new Date();
       const now = nowDate.toISOString();
       const defaultNote = input.tipe === 'bayar' ? 'Pembayaran tunai' : 'Catatan kasbon';
+      const fallbackNote = sanitizedItems ? formatRingkasanBarang(sanitizedItems) : defaultNote;
       const transaksi: Transaksi = {
         idTransaksi: generateId(),
         idPelanggan: input.idPelanggan,
         idWarung: input.idWarung,
         tipe: input.tipe,
         nominal,
-        catatanBarang: (input.catatanBarang.trim() || defaultNote).slice(0, 500),
+        catatanBarang: (input.catatanBarang.trim() || fallbackNote || defaultNote).slice(0, 500),
+        ...(sanitizedItems ? { items: sanitizedItems } : {}),
         tanggal: input.tanggal || todayNoonUtcIso(nowDate),
         createdAt: now,
         updatedAt: now,
@@ -273,8 +312,14 @@ export async function editTransaksi(
   idTransaksi: string,
   input: EditTransaksiInput,
 ): Promise<{ transaksi: Transaksi; pelanggan: Pelanggan }> {
-  const nominal = Math.round(input.nominal);
-  if (!Number.isFinite(nominal) || nominal <= 0) {
+  const sanitizedInputItems =
+    input.items !== undefined ? sanitizeTransaksiItems(input.items ?? undefined) : undefined;
+  const preliminaryNominal = Math.round(
+    sanitizedInputItems && input.tipe !== 'bayar'
+      ? sanitizedInputItems.reduce((sum, item) => sum + item.qty * item.harga, 0)
+      : input.nominal,
+  );
+  if (!Number.isFinite(preliminaryNominal) || preliminaryNominal <= 0) {
     throw new Error('Nominal harus lebih dari Rp 0.');
   }
 
@@ -289,12 +334,30 @@ export async function editTransaksi(
 
       const now = new Date().toISOString();
       const nextTipe = input.tipe ?? existing.tipe;
+      const nextItems =
+        nextTipe === 'bayar'
+          ? undefined
+          : input.items !== undefined
+            ? sanitizedInputItems
+            : sanitizeTransaksiItems(existing.items);
+      const finalNominal = Math.round(
+        nextItems && input.items !== undefined
+          ? nextItems.reduce((sum, item) => sum + item.qty * item.harga, 0)
+          : input.nominal,
+      );
+      if (!Number.isFinite(finalNominal) || finalNominal <= 0) {
+        throw new Error('Nominal harus lebih dari Rp 0.');
+      }
+
       const defaultNote = nextTipe === 'bayar' ? 'Pembayaran tunai' : 'Catatan kasbon';
+      const fallbackNote = nextItems ? formatRingkasanBarang(nextItems) : defaultNote;
+      const { items: _prevItems, ...baseExisting } = existing;
       const updatedTx: Transaksi = {
-        ...existing,
+        ...baseExisting,
         tipe: nextTipe,
-        nominal,
-        catatanBarang: (input.catatanBarang.trim() || defaultNote).slice(0, 500),
+        nominal: finalNominal,
+        catatanBarang: (input.catatanBarang.trim() || fallbackNote || defaultNote).slice(0, 500),
+        ...(nextItems ? { items: nextItems } : {}),
         tanggal: input.tanggal || existing.tanggal,
         updatedAt: now,
         syncStatus: 'pending',

@@ -1,4 +1,4 @@
-﻿import type { Context } from '@netlify/functions';
+import type { Context } from '@netlify/functions';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   SESSION_COOKIE_NAME,
@@ -621,6 +621,141 @@ describe('Netlify Auth & Sync Endpoints', () => {
       dummyContext,
     );
     expect(pathInjectionRes.status).toBe(400);
+  });
+
+  it('preserves itemized transaksi on sync round-trip, clears items on direct overwrite, and rejects malformed items', async () => {
+    const regRes = await authRegisterHandler(
+      makeJsonRequest('http://localhost/api/auth-register', 'POST', {
+        namaWarung: 'Warung Barang Sync',
+        password: 'pass1',
+      }),
+      dummyContext,
+    );
+    const cookie = extractSessionCookieHeader(regRes);
+
+    const pushItemizedRes = await syncHandler(
+      makeJsonRequest(
+        'http://localhost/api/sync',
+        'POST',
+        {
+          items: [
+            {
+              id: 10,
+              entityType: 'transaksi',
+              entityId: 'tx-items-1',
+              action: 'upsert',
+              payload: {
+                idTransaksi: 'tx-items-1',
+                idPelanggan: 'pel-1',
+                tipe: 'utang',
+                nominal: 25_000,
+                catatanBarang: 'Barang A ×2, Barang B',
+                items: [
+                  { nama: 'Barang A', qty: 2, harga: 5_000 },
+                  { nama: 'Barang B', qty: 1, harga: 15_000 },
+                ],
+                tanggal: '2026-12-05T08:00:00.000Z',
+                createdAt: '2026-12-05T08:00:00.000Z',
+                updatedAt: '2026-12-05T08:00:00.000Z',
+              },
+              createdAt: '2026-12-05T08:00:00.000Z',
+              attempts: 0,
+            },
+            {
+              id: 11,
+              entityType: 'transaksi',
+              entityId: 'tx-items-bad',
+              action: 'upsert',
+              payload: {
+                idTransaksi: 'tx-items-bad',
+                idPelanggan: 'pel-1',
+                tipe: 'utang',
+                nominal: 10_000,
+                catatanBarang: 'Rusak',
+                items: [{ nama: '', qty: 0, harga: -500 }],
+                tanggal: '2026-12-05T08:00:00.000Z',
+                createdAt: '2026-12-05T08:00:00.000Z',
+                updatedAt: '2026-12-05T08:00:00.000Z',
+              },
+              createdAt: '2026-12-05T08:00:01.000Z',
+              attempts: 0,
+            },
+          ],
+        },
+        cookie,
+      ),
+      dummyContext,
+    );
+    expect(pushItemizedRes.status).toBe(200);
+    const pushItemizedBody = (await pushItemizedRes.json()) as {
+      syncedIds: number[];
+      failedIds?: number[];
+    };
+    expect(pushItemizedBody.syncedIds).toEqual([10]);
+    expect(pushItemizedBody.failedIds).toEqual([11]);
+
+    const pull1 = await syncHandler(
+      makeJsonRequest('http://localhost/api/sync', 'GET', undefined, cookie),
+      dummyContext,
+    );
+    const pull1Body = (await pull1.json()) as {
+      transaksi: Array<{
+        idTransaksi: string;
+        items?: Array<{ nama: string; qty: number; harga: number }>;
+      }>;
+    };
+    expect(pull1Body.transaksi).toHaveLength(1);
+    expect(pull1Body.transaksi[0].items).toEqual([
+      { nama: 'Barang A', qty: 2, harga: 5_000 },
+      { nama: 'Barang B', qty: 1, harga: 15_000 },
+    ]);
+
+    // Overwrite same transaction without items (direct total mode) must remove old items in Firestore
+    const pushDirectRes = await syncHandler(
+      makeJsonRequest(
+        'http://localhost/api/sync',
+        'POST',
+        {
+          items: [
+            {
+              id: 12,
+              entityType: 'transaksi',
+              entityId: 'tx-items-1',
+              action: 'upsert',
+              payload: {
+                idTransaksi: 'tx-items-1',
+                idPelanggan: 'pel-1',
+                tipe: 'utang',
+                nominal: 30_000,
+                catatanBarang: 'Kasbon langsung',
+                tanggal: '2026-12-05T08:00:00.000Z',
+                createdAt: '2026-12-05T08:00:00.000Z',
+                updatedAt: '2026-12-05T08:05:00.000Z',
+              },
+              createdAt: '2026-12-05T08:05:00.000Z',
+              attempts: 0,
+            },
+          ],
+        },
+        cookie,
+      ),
+      dummyContext,
+    );
+    expect(pushDirectRes.status).toBe(200);
+
+    const pull2 = await syncHandler(
+      makeJsonRequest('http://localhost/api/sync', 'GET', undefined, cookie),
+      dummyContext,
+    );
+    const pull2Body = (await pull2.json()) as {
+      transaksi: Array<{
+        idTransaksi: string;
+        nominal: number;
+        items?: Array<{ nama: string; qty: number; harga: number }>;
+      }>;
+    };
+    expect(pull2Body.transaksi[0].nominal).toBe(30_000);
+    expect(pull2Body.transaksi[0].items).toBeUndefined();
   });
 });
 

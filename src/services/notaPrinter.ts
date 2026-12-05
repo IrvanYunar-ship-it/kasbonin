@@ -1,5 +1,10 @@
-import type { Pelanggan, Transaksi } from '../types/domain';
+import type { Pelanggan, Transaksi, TransaksiItem } from '../types/domain';
 import { formatRupiah } from './saldo';
+
+export function formatAngkaRibuan(nominal: number): string {
+  const safe = Number.isFinite(nominal) ? Math.round(nominal) : 0;
+  return new Intl.NumberFormat('id-ID').format(safe);
+}
 
 const BULAN_SINGKAT = [
   'Jan',
@@ -165,6 +170,7 @@ function slugifyFileName(value: string): string {
  */
 type NotaTransaksiItem = Pick<Transaksi, 'tipe' | 'nominal' | 'catatanBarang' | 'tanggal'> & {
   createdAt?: string;
+  items?: ReadonlyArray<TransaksiItem>;
 };
 
 function sortNotaTransaksi(transaksiList: ReadonlyArray<NotaTransaksiItem>): NotaTransaksiItem[] {
@@ -196,10 +202,22 @@ export class NotaPrinter {
     tanggalCetak?: Date | string,
   ): string {
     const chrono = sortNotaTransaksi(transaksiList);
-    const lines = chrono.map((tx) => {
+    const lines = chrono.flatMap((tx) => {
       const sign = tx.tipe === 'bayar' ? '-' : '+';
       const tgl = formatTanggalItemNota(tx.tanggal);
-      return `- ${tgl}: ${tx.catatanBarang} (${sign}${formatRupiah(tx.nominal)})`;
+      const txItems = tx.items && tx.items.length > 0 ? tx.items : null;
+      if (!txItems) {
+        return [`- ${tgl}: ${tx.catatanBarang} (${sign}${formatRupiah(tx.nominal)})`];
+      }
+      const header = `- ${tgl}: Kasbon ${txItems.length} barang (${sign}${formatRupiah(tx.nominal)})`;
+      const subLines = txItems.map((item) => {
+        const subtotal = item.qty * item.harga;
+        if (item.qty > 1) {
+          return `  • ${item.nama} (${item.qty}× ${formatRupiah(item.harga)} = ${formatRupiah(subtotal)})`;
+        }
+        return `  • ${item.nama} (${formatRupiah(item.harga)})`;
+      });
+      return [header, ...subLines];
     });
 
     return [
@@ -287,16 +305,46 @@ export class NotaPrinter {
     measureCtx.font = monoFont(11, 600);
     const pelangganLines = wrapCanvasText(measureCtx, pelanggan.nama || 'Pelanggan', contentWidth - 86);
 
-    measureCtx.font = monoFont(10, 500);
     const chrono = sortNotaTransaksi(transaksiList);
     const preparedRows = chrono.map((tx) => {
-      const wrapped = wrapCanvasText(measureCtx, tx.catatanBarang, maxKetWidth);
+      const txItems = tx.items && tx.items.length > 0 ? tx.items : null;
       const sign = tx.tipe === 'bayar' ? '- ' : '+ ';
+
+      if (!txItems) {
+        measureCtx.font = monoFont(10, 500);
+        const wrapped = wrapCanvasText(measureCtx, tx.catatanBarang, maxKetWidth);
+        return {
+          tgl: formatTanggalItemNota(tx.tanggal),
+          lines: wrapped,
+          amount: `${sign}${formatRupiah(tx.nominal)}`,
+          isBayar: tx.tipe === 'bayar',
+          isItemized: false,
+          subItems: [] as Array<{ lines: string[]; subtotalText: string }>,
+        };
+      }
+
+      measureCtx.font = monoFont(10, 700);
+      const wrapped = wrapCanvasText(
+        measureCtx,
+        `Kasbon (${txItems.length} barang)`,
+        maxKetWidth,
+      );
+      measureCtx.font = monoFont(9.5, 500);
+      const subItems = txItems.map((item) => {
+        const qtyLabel = item.qty > 1 ? ` ×${item.qty}` : '';
+        const label = `• ${item.nama}${qtyLabel} @${formatAngkaRibuan(item.harga)}`;
+        const subLines = wrapCanvasText(measureCtx, label, maxKetWidth - 8);
+        const subtotalText = formatAngkaRibuan(item.qty * item.harga);
+        return { lines: subLines, subtotalText };
+      });
+
       return {
         tgl: formatTanggalItemNota(tx.tanggal),
         lines: wrapped,
         amount: `${sign}${formatRupiah(tx.nominal)}`,
         isBayar: tx.tipe === 'bayar',
+        isItemized: true,
+        subItems,
       };
     });
 
@@ -304,7 +352,18 @@ export class NotaPrinter {
     const pelangganMetaHeight = pelangganLines.length * 16;
     const rowsHeight =
       preparedRows.length > 0
-        ? preparedRows.reduce((acc, row) => acc + Math.max(1, row.lines.length) * 16 + 10, 0)
+        ? preparedRows.reduce((acc, row) => {
+            const mainH = Math.max(1, row.lines.length) * 16;
+            const subH =
+              row.subItems.length > 0
+                ? 4 +
+                  row.subItems.reduce(
+                    (subAcc, sub) => subAcc + Math.max(1, sub.lines.length) * 14 + 3,
+                    0,
+                  )
+                : 0;
+            return acc + mainH + subH + 10;
+          }, 0)
         : 28;
     const totalHeight = Math.max(
       400,
@@ -450,7 +509,7 @@ export class NotaPrinter {
         ctx.fillText(row.tgl, tglColX, y);
 
         ctx.fillStyle = colors.textPrimary;
-        ctx.font = monoFont(10, 500);
+        ctx.font = monoFont(10, row.isItemized ? 700 : 500);
         row.lines.forEach((line, idx) => {
           ctx.fillText(line, ketColX, y + idx * 16);
         });
@@ -460,7 +519,26 @@ export class NotaPrinter {
         ctx.font = monoFont(10, 600);
         ctx.fillText(row.amount, contentRight, y);
 
-        y += Math.max(1, row.lines.length) * 16 + 10;
+        y += Math.max(1, row.lines.length) * 16;
+
+        if (row.subItems.length > 0) {
+          y += 4;
+          for (const sub of row.subItems) {
+            ctx.textAlign = 'left';
+            ctx.fillStyle = colors.textSecondary;
+            ctx.font = monoFont(9.5, 500);
+            sub.lines.forEach((line, idx) => {
+              ctx.fillText(line, ketColX + 6, y + idx * 14);
+            });
+
+            ctx.textAlign = 'right';
+            ctx.fillText(sub.subtotalText, contentRight, y);
+
+            y += Math.max(1, sub.lines.length) * 14 + 3;
+          }
+        }
+
+        y += 10;
       }
     }
 

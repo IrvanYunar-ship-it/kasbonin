@@ -1,17 +1,25 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Trash2 } from 'lucide-react';
 import { ClayButton, ClayInput, Modal } from '../../components/ui';
-import { useToast } from '../../hooks';
+import { triggerHaptic, useToast } from '../../hooks';
 import { editTransaksi, hapusTransaksi, pulihkanTransaksi } from '../../services/kasbonService';
 import { formatRupiah } from '../../services/saldo';
 import type { Pelanggan, Transaksi } from '../../types/domain';
+import { KasbonItemListEditor } from './KasbonItemListEditor';
 import {
+  buildCatatanBarangFromItems,
+  createEmptyKasbonItemDraft,
   dateInputToStoredTanggal,
   formatTanggalInputHelper,
   getTodayDateInputValue,
   toDateInputValue,
+  toKasbonItemDrafts,
   validateEditTransaksiForm,
+  validateKasbonItemsForm,
   type EditTransaksiFormErrors,
+  type KasbonInputMode,
+  type KasbonItemDraft,
+  type KasbonItemsFormErrors,
 } from './transaksiUtils';
 
 export interface EditTransaksiModalProps {
@@ -30,6 +38,10 @@ export function EditTransaksiModal({
   const formId = useId();
   const { showToast, showUndoToast } = useToast();
 
+  const [mode, setMode] = useState<KasbonInputMode>('direct');
+  const [items, setItems] = useState<KasbonItemDraft[]>(() => [createEmptyKasbonItemDraft()]);
+  const [itemsErrors, setItemsErrors] = useState<KasbonItemsFormErrors>({});
+
   const [nominal, setNominal] = useState(0);
   const [catatanBarang, setCatatanBarang] = useState('');
   const [tanggal, setTanggal] = useState(() => getTodayDateInputValue());
@@ -39,6 +51,15 @@ export function EditTransaksiModal({
 
   useEffect(() => {
     if (!open || !transaksi) return;
+    const hasItems =
+      transaksi.tipe === 'utang' && Boolean(transaksi.items && transaksi.items.length > 0);
+    setMode(hasItems ? 'items' : 'direct');
+    setItems(
+      hasItems && transaksi.items
+        ? toKasbonItemDrafts(transaksi.items)
+        : [createEmptyKasbonItemDraft()],
+    );
+    setItemsErrors({});
     setNominal(transaksi.nominal);
     setCatatanBarang(transaksi.catatanBarang);
     setTanggal(toDateInputValue(transaksi.tanggal));
@@ -53,9 +74,61 @@ export function EditTransaksiModal({
   const busy = isSaving || isDeleting;
   const todayStr = getTodayDateInputValue();
 
+  const handleClearItemError = (itemId: string, field: 'nama' | 'qty' | 'harga') => {
+    setItemsErrors((prev) => {
+      const existingRow = prev.itemErrors?.[itemId];
+      if (!existingRow?.[field]) return prev;
+      const nextRow = { ...existingRow, [field]: undefined };
+      const hasRowErrors = Boolean(nextRow.nama || nextRow.qty || nextRow.harga);
+      const nextItemErrors = { ...(prev.itemErrors ?? {}) };
+      if (hasRowErrors) {
+        nextItemErrors[itemId] = nextRow;
+      } else {
+        delete nextItemErrors[itemId];
+      }
+      return {
+        ...prev,
+        itemErrors: Object.keys(nextItemErrors).length > 0 ? nextItemErrors : undefined,
+      };
+    });
+  };
+
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
+
+    if (isUtang && mode === 'items') {
+      const validation = validateKasbonItemsForm({ items, tanggal });
+      if (Object.keys(validation.errors).length > 0) {
+        setItemsErrors(validation.errors);
+        return;
+      }
+
+      setItemsErrors({});
+      setErrors({});
+      setIsSaving(true);
+      try {
+        await editTransaksi(transaksi.idTransaksi, {
+          nominal: validation.totalNominal,
+          catatanBarang: buildCatatanBarangFromItems(validation.validItems),
+          items: validation.validItems,
+          tanggal: dateInputToStoredTanggal(tanggal),
+        });
+        onClose();
+        showToast({
+          message: 'Perubahan transaksi disimpan',
+          tone: 'success',
+        });
+      } catch (error) {
+        showToast({
+          message: error instanceof Error ? error.message : 'Gagal menyimpan perubahan transaksi.',
+          tone: 'danger',
+        });
+      } finally {
+        setIsSaving(false);
+      }
+      return;
+    }
 
     const maxBayar =
       transaksi.tipe === 'bayar' && pelanggan
@@ -74,12 +147,14 @@ export function EditTransaksiModal({
       return;
     }
 
+    setItemsErrors({});
     setErrors({});
     setIsSaving(true);
     try {
       await editTransaksi(transaksi.idTransaksi, {
         nominal,
         catatanBarang: catatanBarang.trim(),
+        ...(isUtang ? { items: null } : {}),
         tanggal: dateInputToStoredTanggal(tanggal),
       });
       onClose();
@@ -191,36 +266,104 @@ export function EditTransaksiModal({
         </div>
 
         <form id={formId} onSubmit={handleSave} noValidate className="flex flex-col gap-3.5">
-          <ClayInput
-            isCurrency
-            label="Nominal (Rp) *"
-            placeholder="0"
-            value={nominal}
-            onNominalChange={(val) => {
-              setNominal(val);
-              if (errors.nominal) {
-                setErrors((prev) => ({ ...prev, nominal: undefined }));
-              }
-            }}
-            error={errors.nominal}
-            disabled={busy}
-          />
+          {isUtang ? (
+            <div
+              role="tablist"
+              aria-label="Mode edit kasbon"
+              className="grid grid-cols-2 gap-1.5 p-1.5 rounded-[16px]"
+              style={{
+                background: 'var(--bg-subtle)',
+                border: '1px solid var(--border-input)',
+              }}
+            >
+              {(
+                [
+                  { id: 'items', label: 'Rincian Barang' },
+                  { id: 'direct', label: 'Total Langsung' },
+                ] as const
+              ).map((tab) => {
+                const active = mode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    disabled={busy}
+                    onClick={() => {
+                      if (mode !== tab.id) {
+                        triggerHaptic(8);
+                        setMode(tab.id);
+                      }
+                    }}
+                    className="clay-press min-h-[38px] rounded-[12px] px-3 py-1.5 text-xs font-extrabold cursor-pointer transition disabled:opacity-55"
+                    style={
+                      active
+                        ? {
+                            background: 'var(--surface-white)',
+                            color: 'var(--text-primary)',
+                            boxShadow: 'var(--clay-btn-secondary-shadow)',
+                          }
+                        : {
+                            background: 'transparent',
+                            color: 'var(--text-secondary)',
+                          }
+                    }
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
 
-          <ClayInput
-            multiline
-            rows={2}
-            label={isUtang ? 'Rincian Barang *' : 'Catatan (Opsional)'}
-            placeholder={isUtang ? 'Tulis daftar barang' : 'Metode bayar atau catatan'}
-            value={catatanBarang}
-            onChange={(event) => {
-              setCatatanBarang(event.target.value);
-              if (errors.catatanBarang) {
-                setErrors((prev) => ({ ...prev, catatanBarang: undefined }));
-              }
-            }}
-            error={errors.catatanBarang}
-            disabled={busy}
-          />
+          {isUtang && mode === 'items' ? (
+            <KasbonItemListEditor
+              items={items}
+              onChange={setItems}
+              errors={itemsErrors}
+              onClearItemError={handleClearItemError}
+              onClearGlobalError={() => {
+                if (itemsErrors.items) {
+                  setItemsErrors((prev) => ({ ...prev, items: undefined }));
+                }
+              }}
+              disabled={busy}
+            />
+          ) : (
+            <>
+              <ClayInput
+                isCurrency
+                label="Nominal (Rp) *"
+                placeholder="0"
+                value={nominal}
+                onNominalChange={(val) => {
+                  setNominal(val);
+                  if (errors.nominal) {
+                    setErrors((prev) => ({ ...prev, nominal: undefined }));
+                  }
+                }}
+                error={errors.nominal}
+                disabled={busy}
+              />
+
+              <ClayInput
+                multiline
+                rows={2}
+                label={isUtang ? 'Rincian Barang *' : 'Catatan (Opsional)'}
+                placeholder={isUtang ? 'Tulis daftar barang' : 'Metode bayar atau catatan'}
+                value={catatanBarang}
+                onChange={(event) => {
+                  setCatatanBarang(event.target.value);
+                  if (errors.catatanBarang) {
+                    setErrors((prev) => ({ ...prev, catatanBarang: undefined }));
+                  }
+                }}
+                error={errors.catatanBarang}
+                disabled={busy}
+              />
+            </>
+          )}
 
           <ClayInput
             type="date"
@@ -232,8 +375,11 @@ export function EditTransaksiModal({
               if (errors.tanggal) {
                 setErrors((prev) => ({ ...prev, tanggal: undefined }));
               }
+              if (itemsErrors.tanggal) {
+                setItemsErrors((prev) => ({ ...prev, tanggal: undefined }));
+              }
             }}
-            error={errors.tanggal}
+            error={isUtang && mode === 'items' ? itemsErrors.tanggal : errors.tanggal}
             disabled={busy}
           />
         </form>

@@ -4,6 +4,12 @@ export type SyncStatus = 'pending' | 'synced' | 'failed';
 
 export type TransaksiTipe = 'utang' | 'bayar';
 
+export interface TransaksiItem {
+  nama: string;
+  qty: number;
+  harga: number;
+}
+
 export type StatusPelanggan = 'belum_lunas' | 'lunas';
 
 export interface WarungSession {
@@ -34,6 +40,7 @@ export interface Transaksi {
   tipe: TransaksiTipe;
   nominal: number;
   catatanBarang: string;
+  items?: TransaksiItem[];
   tanggal: string;
   createdAt: string;
   updatedAt: string;

@@ -31,6 +31,12 @@ export interface CloudPelanggan {
   updatedAt: string;
 }
 
+export interface CloudTransaksiItem {
+  nama: string;
+  qty: number;
+  harga: number;
+}
+
 export interface CloudTransaksi {
   idTransaksi: string;
   idPelanggan: string;
@@ -38,6 +44,7 @@ export interface CloudTransaksi {
   tipe: 'utang' | 'bayar';
   nominal: number;
   catatanBarang: string;
+  items?: CloudTransaksiItem[];
   tanggal: string;
   createdAt: string;
   updatedAt: string;
@@ -154,12 +161,19 @@ export const pelangganUpsertPayloadSchema = z.object({
   updatedAt: z.string().min(1).max(64),
 });
 
+export const transaksiItemSchema = z.object({
+  nama: z.string().trim().min(1, 'Nama barang wajib diisi.').max(120),
+  qty: z.number().int().min(1).max(9999),
+  harga: z.number().finite().positive().max(1_000_000_000),
+});
+
 export const transaksiUpsertPayloadSchema = z.object({
   idTransaksi: firestoreDocIdSchema.optional(),
   idPelanggan: firestoreDocIdSchema,
   tipe: z.enum(['utang', 'bayar']),
   nominal: z.number().finite().positive(),
   catatanBarang: z.string().max(500).optional().default(''),
+  items: z.array(transaksiItemSchema).max(100).optional(),
   tanggal: z.string().min(1).max(64),
   createdAt: z.string().min(1).max(64),
   updatedAt: z.string().min(1).max(64),

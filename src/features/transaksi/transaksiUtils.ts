@@ -1,6 +1,6 @@
 import { formatTanggalCetak } from '../../services/notaPrinter';
 import { formatRupiah } from '../../services/saldo';
-import type { TransaksiTipe } from '../../types/domain';
+import type { TransaksiItem, TransaksiTipe } from '../../types/domain';
 
 export interface QuickNominalChip {
   label: string;
@@ -21,6 +21,27 @@ export const BAYAR_QUICK_CHIPS: ReadonlyArray<QuickNominalChip> = [
 ];
 
 export const MAX_NOMINAL = 1_000_000_000;
+
+export type KasbonInputMode = 'items' | 'direct';
+
+export interface KasbonItemDraft {
+  id: string;
+  nama: string;
+  qty: number;
+  harga: number;
+}
+
+export interface KasbonItemRowError {
+  nama?: string;
+  qty?: string;
+  harga?: string;
+}
+
+export interface KasbonItemsFormErrors {
+  items?: string;
+  itemErrors?: Record<string, KasbonItemRowError>;
+  tanggal?: string;
+}
 
 export interface KasbonFormErrors {
   nominal?: string;
@@ -91,6 +112,76 @@ export function addQuickNominal(current: number, delta: number): number {
   return Math.min(MAX_NOMINAL, Math.max(0, safeCurrent + safeDelta));
 }
 
+let itemDraftSeq = 0;
+
+export function createEmptyKasbonItemDraft(id?: string): KasbonItemDraft {
+  itemDraftSeq += 1;
+  const generatedId =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `item-${Date.now()}-${itemDraftSeq}`;
+  return {
+    id: id ?? generatedId,
+    nama: '',
+    qty: 1,
+    harga: 0,
+  };
+}
+
+export function toKasbonItemDrafts(items: ReadonlyArray<TransaksiItem>): KasbonItemDraft[] {
+  if (items.length === 0) {
+    return [createEmptyKasbonItemDraft()];
+  }
+  return items.map((item) => ({
+    ...createEmptyKasbonItemDraft(),
+    nama: item.nama,
+    qty: item.qty,
+    harga: item.harga,
+  }));
+}
+
+export function hitungSubtotalItem(item: Pick<KasbonItemDraft, 'qty' | 'harga'>): number {
+  const safeQty = Number.isFinite(item.qty) && item.qty > 0 ? Math.round(item.qty) : 0;
+  const safeHarga = Number.isFinite(item.harga) && item.harga > 0 ? Math.round(item.harga) : 0;
+  return safeQty * safeHarga;
+}
+
+export function hitungTotalItems(items: ReadonlyArray<Pick<KasbonItemDraft, 'qty' | 'harga'>>): number {
+  return items.reduce((sum, item) => sum + hitungSubtotalItem(item), 0);
+}
+
+export function hitungRingkasanQty(
+  items: ReadonlyArray<Pick<KasbonItemDraft, 'nama' | 'qty' | 'harga'>>,
+): { jenisBarang: number; totalQty: number } {
+  let jenisBarang = 0;
+  let totalQty = 0;
+  for (const item of items) {
+    if (item.nama.trim().length > 0 || item.harga > 0) {
+      jenisBarang += 1;
+      totalQty += Number.isFinite(item.qty) && item.qty > 0 ? Math.round(item.qty) : 1;
+    }
+  }
+  return { jenisBarang, totalQty };
+}
+
+export function buildCatatanBarangFromItems(items: ReadonlyArray<TransaksiItem>): string {
+  return items
+    .map((item) => (item.qty > 1 ? `${item.nama} ×${item.qty}` : item.nama))
+    .join(', ')
+    .slice(0, 500);
+}
+
+export function isKasbonItemsDirty(input: {
+  items: ReadonlyArray<KasbonItemDraft>;
+  tanggal: string;
+  initialTanggal: string;
+}): boolean {
+  const hasItemInput = input.items.some(
+    (item) => item.nama.trim().length > 0 || item.harga > 0 || item.qty !== 1,
+  );
+  return hasItemInput || input.tanggal !== input.initialTanggal;
+}
+
 export function isTransaksiFormDirty(input: {
   nominal: number;
   catatan: string;
@@ -115,6 +206,76 @@ function isValidDateInput(dateInput: string): boolean {
     parsed.getUTCMonth() === m - 1 &&
     parsed.getUTCDate() === d
   );
+}
+
+export function validateKasbonItemsForm(input: {
+  items: ReadonlyArray<KasbonItemDraft>;
+  tanggal: string;
+}): {
+  errors: KasbonItemsFormErrors;
+  validItems: TransaksiItem[];
+  totalNominal: number;
+} {
+  const errors: KasbonItemsFormErrors = {};
+  const itemErrors: Record<string, KasbonItemRowError> = {};
+  const validItems: TransaksiItem[] = [];
+
+  const nonBlankRows = input.items.filter(
+    (item) => item.nama.trim().length > 0 || (Number.isFinite(item.harga) && item.harga > 0),
+  );
+
+  if (nonBlankRows.length === 0) {
+    errors.items = 'Masukkan minimal 1 barang dan harganya.';
+  } else if (nonBlankRows.length > 100) {
+    errors.items = 'Maksimal 100 barang dalam satu catatan.';
+  } else {
+    for (const item of nonBlankRows) {
+      const rowError: KasbonItemRowError = {};
+      const trimmedNama = item.nama.trim();
+
+      if (trimmedNama.length === 0) {
+        rowError.nama = 'Nama barang wajib diisi.';
+      } else if (trimmedNama.length > 120) {
+        rowError.nama = 'Nama barang maksimal 120 karakter.';
+      }
+
+      if (!Number.isInteger(item.qty) || item.qty < 1 || item.qty > 9999) {
+        rowError.qty = 'Jumlah harus antara 1 sampai 9999.';
+      }
+
+      const roundedHarga = Math.round(item.harga);
+      if (!Number.isFinite(item.harga) || roundedHarga <= 0) {
+        rowError.harga = 'Harga wajib lebih dari Rp 0.';
+      } else if (roundedHarga > MAX_NOMINAL) {
+        rowError.harga = 'Harga terlalu besar.';
+      }
+
+      if (Object.keys(rowError).length > 0) {
+        itemErrors[item.id] = rowError;
+      } else {
+        validItems.push({
+          nama: trimmedNama,
+          qty: item.qty,
+          harga: roundedHarga,
+        });
+      }
+    }
+  }
+
+  if (Object.keys(itemErrors).length > 0) {
+    errors.itemErrors = itemErrors;
+  }
+
+  const totalNominal = validItems.reduce((sum, item) => sum + item.qty * item.harga, 0);
+  if (totalNominal > MAX_NOMINAL) {
+    errors.items = 'Total kasbon terlalu besar.';
+  }
+
+  if (!input.tanggal || !isValidDateInput(input.tanggal)) {
+    errors.tanggal = 'Tanggal tidak valid.';
+  }
+
+  return { errors, validItems, totalNominal };
 }
 
 export function validateKasbonForm(input: {

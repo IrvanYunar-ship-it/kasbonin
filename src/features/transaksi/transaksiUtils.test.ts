@@ -2,16 +2,24 @@ import { describe, expect, it } from 'vitest';
 import {
   addQuickNominal,
   BAYAR_QUICK_CHIPS,
+  buildCatatanBarangFromItems,
+  createEmptyKasbonItemDraft,
   dateInputToStoredTanggal,
   formatTanggalInputHelper,
   getTodayDateInputValue,
+  hitungRingkasanQty,
+  hitungSubtotalItem,
+  hitungTotalItems,
+  isKasbonItemsDirty,
   isTransaksiFormDirty,
   KASBON_QUICK_CHIPS,
   MAX_NOMINAL,
   toDateInputValue,
+  toKasbonItemDrafts,
   validateBayarForm,
   validateEditTransaksiForm,
   validateKasbonForm,
+  validateKasbonItemsForm,
 } from './transaksiUtils';
 
 describe('transaksiUtils', () => {
@@ -158,5 +166,89 @@ describe('transaksiUtils', () => {
       maxBayar: 50_000,
     });
     expect(overMaxBayar.nominal).toContain('melebihi total kasbon');
+  });
+
+  it('calculates item subtotals, totals, qty summary, and catatan ringkasan', () => {
+    const drafts = [
+      { id: '1', nama: 'Barang A', qty: 2, harga: 5_000 },
+      { id: '2', nama: 'Barang B', qty: 1, harga: 15_000 },
+      { id: '3', nama: '', qty: 1, harga: 0 },
+    ];
+
+    expect(hitungSubtotalItem(drafts[0])).toBe(10_000);
+    expect(hitungTotalItems(drafts)).toBe(25_000);
+    expect(hitungRingkasanQty(drafts)).toEqual({ jenisBarang: 2, totalQty: 3 });
+    expect(
+      buildCatatanBarangFromItems([
+        { nama: 'Barang A', qty: 2, harga: 5_000 },
+        { nama: 'Barang B', qty: 1, harga: 15_000 },
+      ]),
+    ).toBe('Barang A ×2, Barang B');
+
+    const mapped = toKasbonItemDrafts([{ nama: 'Barang C', qty: 3, harga: 2_000 }]);
+    expect(mapped).toHaveLength(1);
+    expect(mapped[0]).toMatchObject({ nama: 'Barang C', qty: 3, harga: 2_000 });
+    expect(toKasbonItemDrafts([])).toHaveLength(1);
+  });
+
+  it('detects dirty state for itemized kasbon drafts', () => {
+    const cleanDraft = createEmptyKasbonItemDraft('item-1');
+    expect(
+      isKasbonItemsDirty({
+        items: [cleanDraft],
+        tanggal: '2026-12-05',
+        initialTanggal: '2026-12-05',
+      }),
+    ).toBe(false);
+
+    expect(
+      isKasbonItemsDirty({
+        items: [{ ...cleanDraft, qty: 2 }],
+        tanggal: '2026-12-05',
+        initialTanggal: '2026-12-05',
+      }),
+    ).toBe(true);
+
+    expect(
+      isKasbonItemsDirty({
+        items: [{ ...cleanDraft, harga: 5_000 }],
+        tanggal: '2026-12-05',
+        initialTanggal: '2026-12-05',
+      }),
+    ).toBe(true);
+  });
+
+  it('validates itemized kasbon drafts, ignoring blank trailing rows and flagging partial rows', () => {
+    const emptyResult = validateKasbonItemsForm({
+      items: [createEmptyKasbonItemDraft('a')],
+      tanggal: '2026-12-05',
+    });
+    expect(emptyResult.errors.items).toBe('Masukkan minimal 1 barang dan harganya.');
+
+    const partialResult = validateKasbonItemsForm({
+      items: [
+        { id: 'r1', nama: '', qty: 1, harga: 10_000 },
+        { id: 'r2', nama: 'Barang B', qty: 0, harga: 0 },
+      ],
+      tanggal: '2026-12-05',
+    });
+    expect(partialResult.errors.itemErrors?.r1?.nama).toBe('Nama barang wajib diisi.');
+    expect(partialResult.errors.itemErrors?.r2?.qty).toBe('Jumlah harus antara 1 sampai 9999.');
+    expect(partialResult.errors.itemErrors?.r2?.harga).toBe('Harga wajib lebih dari Rp 0.');
+
+    const validResult = validateKasbonItemsForm({
+      items: [
+        { id: 'v1', nama: '  Barang A ', qty: 2, harga: 5_000 },
+        { id: 'v2', nama: 'Barang B', qty: 1, harga: 12_000 },
+        { id: 'blank', nama: '   ', qty: 1, harga: 0 },
+      ],
+      tanggal: '2026-12-05',
+    });
+    expect(validResult.errors).toEqual({});
+    expect(validResult.validItems).toEqual([
+      { nama: 'Barang A', qty: 2, harga: 5_000 },
+      { nama: 'Barang B', qty: 1, harga: 12_000 },
+    ]);
+    expect(validResult.totalNominal).toBe(22_000);
   });
 });

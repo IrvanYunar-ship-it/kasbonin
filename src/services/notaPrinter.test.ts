@@ -189,6 +189,32 @@ describe('NotaPrinter.buatFormatNota & buildWhatsAppUrl', () => {
     expect(text).toContain(`*TOTAL SISA KASBON: ${formatRupiah(0)}*`);
   });
 
+  it('renders itemized transactions in text receipt with qty breakdown', () => {
+    const text = printer.buatFormatNota(
+      'Warung Maju',
+      { nama: 'Pelanggan 1', sisaUtang: 31_000 },
+      [
+        {
+          tipe: 'utang',
+          nominal: 31_000,
+          catatanBarang: 'Barang A ×2, Barang B',
+          items: [
+            { nama: 'Barang A', qty: 2, harga: 5_000 },
+            { nama: 'Barang B', qty: 1, harga: 21_000 },
+          ],
+          tanggal: '2026-12-05',
+        },
+      ],
+      tanggalCetak,
+    );
+
+    expect(text).toContain(`- 05/12: Kasbon 2 barang (+${formatRupiah(31_000)})`);
+    expect(text).toContain(
+      `  • Barang A (2× ${formatRupiah(5_000)} = ${formatRupiah(10_000)})`,
+    );
+    expect(text).toContain(`  • Barang B (${formatRupiah(21_000)})`);
+  });
+
   it('builds a wa.me URL with encoded text', () => {
     const url = printer.buildWhatsAppUrl('Halo & salam\nbaris 2');
     expect(url).toBe(`https://wa.me/?text=${encodeURIComponent('Halo & salam\nbaris 2')}`);
@@ -328,6 +354,42 @@ describe('NotaPrinter canvas & PNG export', () => {
     ]) as unknown as FakeCanvas;
 
     expect(panjang.height).toBeGreaterThan(pendek.height);
+  });
+
+  it('renders itemized sub-rows on canvas and expands height per item', () => {
+    installFakeDom();
+    const single = printer.renderNotaCanvas('Warung', pelangganUtang, [
+      {
+        tipe: 'utang',
+        nominal: 10_000,
+        catatanBarang: 'Barang A',
+        tanggal: '2026-12-05',
+      },
+    ]) as unknown as FakeCanvas;
+
+    const multiItem = printer.renderNotaCanvas('Warung', pelangganUtang, [
+      {
+        tipe: 'utang',
+        nominal: 45_000,
+        catatanBarang: 'Barang A ×2, Barang B, Barang C, Barang D, Barang E',
+        items: [
+          { nama: 'Barang A', qty: 2, harga: 5_000 },
+          { nama: 'Barang B', qty: 1, harga: 10_000 },
+          { nama: 'Barang C', qty: 1, harga: 5_000 },
+          { nama: 'Barang D', qty: 1, harga: 10_000 },
+          { nama: 'Barang E', qty: 1, harga: 10_000 },
+          { nama: 'Barang F', qty: 1, harga: 5_000 },
+          { nama: 'Barang G', qty: 1, harga: 5_000 },
+        ],
+        tanggal: '2026-12-05',
+      },
+    ]) as unknown as FakeCanvas;
+
+    const drawn = multiItem.ctx.fillText.mock.calls.map((call) => String(call[0]));
+    expect(drawn).toContain('Kasbon (7 barang)');
+    expect(drawn.some((line) => line.includes('• Barang A ×2 @5.000'))).toBe(true);
+    expect(drawn).toContain('10.000');
+    expect(multiItem.height).toBeGreaterThan(single.height);
   });
 
   it('throws descriptive errors without document or 2D context', () => {

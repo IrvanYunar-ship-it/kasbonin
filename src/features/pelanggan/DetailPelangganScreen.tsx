@@ -66,6 +66,7 @@ function TransaksiRow({
   });
 
   const isUtang = tx.tipe === 'utang';
+  const itemCount = isUtang && tx.items && tx.items.length > 0 ? tx.items.length : 0;
 
   return (
     <ClayCard
@@ -146,7 +147,9 @@ function TransaksiRow({
           className="text-[11px] font-semibold tabular truncate"
           style={{ color: 'var(--text-muted)' }}
         >
-          {`${formatFullDate(tx.tanggal)} · ${isUtang ? 'Kasbon' : 'Bayar'}`}
+          {`${formatFullDate(tx.tanggal)} · ${isUtang ? 'Kasbon' : 'Bayar'}${
+            itemCount > 0 ? ` · ${itemCount} barang` : ''
+          }`}
         </div>
         <div
           className="text-sm font-bold truncate mt-0.5"

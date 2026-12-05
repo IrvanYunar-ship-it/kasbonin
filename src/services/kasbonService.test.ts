@@ -1,4 +1,4 @@
-﻿import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Pelanggan, SyncQueueItem, Transaksi } from '../types/domain';
 
 interface MockDbState {
@@ -308,5 +308,61 @@ describe('kasbonService', () => {
     });
     expect(edited.pelanggan.status).toBe('belum_lunas');
     expect(edited.pelanggan.sisaUtang).toBe(30_000);
-  });});
+  });
+
+  it('records itemized utang, updates items, clears items with null, and preserves items on restore', async () => {
+    const pelanggan = await tambahPelanggan({ idWarung: 'w', nama: 'Pelanggan Barang' });
+
+    const created = await catatTransaksi({
+      idWarung: 'w',
+      idPelanggan: pelanggan.idPelanggan,
+      tipe: 'utang',
+      nominal: 0,
+      catatanBarang: '',
+      items: [
+        { nama: 'Barang A', qty: 2, harga: 5_000 },
+        { nama: 'Barang B', qty: 1, harga: 15_000 },
+      ],
+      tanggal: '2026-12-05T12:00:00.000Z',
+    });
+
+    expect(created.transaksi.nominal).toBe(25_000);
+    expect(created.transaksi.catatanBarang).toBe('Barang A ×2, Barang B');
+    expect(created.transaksi.items).toEqual([
+      { nama: 'Barang A', qty: 2, harga: 5_000 },
+      { nama: 'Barang B', qty: 1, harga: 15_000 },
+    ]);
+    expect(created.pelanggan.sisaUtang).toBe(25_000);
+
+    const updatedItemsRes = await editTransaksi(created.transaksi.idTransaksi, {
+      nominal: 0,
+      catatanBarang: '',
+      items: [{ nama: 'Barang A', qty: 3, harga: 6_000 }],
+      tanggal: '2026-12-05T12:00:00.000Z',
+    });
+    expect(updatedItemsRes.transaksi.nominal).toBe(18_000);
+    expect(updatedItemsRes.transaksi.items).toEqual([
+      { nama: 'Barang A', qty: 3, harga: 6_000 },
+    ]);
+    expect(updatedItemsRes.pelanggan.sisaUtang).toBe(18_000);
+
+    const deleted = await hapusTransaksi(created.transaksi.idTransaksi);
+    expect(deleted.deleted.items).toEqual([{ nama: 'Barang A', qty: 3, harga: 6_000 }]);
+
+    const restored = await pulihkanTransaksi(deleted.deleted);
+    expect(restored.transaksi.items).toEqual([{ nama: 'Barang A', qty: 3, harga: 6_000 }]);
+    expect(restored.pelanggan.sisaUtang).toBe(18_000);
+
+    const clearedItemsRes = await editTransaksi(created.transaksi.idTransaksi, {
+      nominal: 30_000,
+      catatanBarang: 'Kasbon bulat',
+      items: null,
+      tanggal: '2026-12-05T12:00:00.000Z',
+    });
+    expect(clearedItemsRes.transaksi.nominal).toBe(30_000);
+    expect(clearedItemsRes.transaksi.items).toBeUndefined();
+    expect('items' in clearedItemsRes.transaksi).toBe(false);
+    expect(clearedItemsRes.pelanggan.sisaUtang).toBe(30_000);
+  });
+});
 

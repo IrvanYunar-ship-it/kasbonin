@@ -24,6 +24,7 @@ import {
   warungUpsertPayloadSchema,
   type CloudPelanggan,
   type CloudTransaksi,
+  type CloudTransaksiItem,
   type WarungDoc,
 } from './_lib/validation';
 
@@ -50,6 +51,22 @@ function mapDocToCloudPelanggan(
   };
 }
 
+function sanitizeCloudTransaksiItems(rawItems: unknown): CloudTransaksiItem[] | undefined {
+  if (!Array.isArray(rawItems)) return undefined;
+  const cleaned: CloudTransaksiItem[] = [];
+  for (const entry of rawItems) {
+    if (!entry || typeof entry !== 'object') continue;
+    const candidate = entry as Record<string, unknown>;
+    const nama = typeof candidate.nama === 'string' ? candidate.nama.trim().slice(0, 120) : '';
+    const qty = typeof candidate.qty === 'number' && Number.isInteger(candidate.qty) ? candidate.qty : 0;
+    const harga = typeof candidate.harga === 'number' && Number.isFinite(candidate.harga) ? candidate.harga : 0;
+    if (!nama || qty < 1 || qty > 9999 || harga <= 0) continue;
+    cleaned.push({ nama, qty, harga });
+    if (cleaned.length >= 100) break;
+  }
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
 function mapDocToCloudTransaksi(
   docId: string,
   idWarung: string,
@@ -57,6 +74,7 @@ function mapDocToCloudTransaksi(
 ): CloudTransaksi {
   const createdAt = typeof raw.createdAt === 'string' ? raw.createdAt : '';
   const updatedAt = typeof raw.updatedAt === 'string' ? raw.updatedAt : createdAt;
+  const items = sanitizeCloudTransaksiItems(raw.items);
 
   return {
     idTransaksi: typeof raw.idTransaksi === 'string' && raw.idTransaksi ? raw.idTransaksi : docId,
@@ -65,6 +83,7 @@ function mapDocToCloudTransaksi(
     tipe: raw.tipe === 'bayar' ? 'bayar' : 'utang',
     nominal: typeof raw.nominal === 'number' ? raw.nominal : 0,
     catatanBarang: typeof raw.catatanBarang === 'string' ? raw.catatanBarang : '',
+    ...(items ? { items } : {}),
     tanggal: typeof raw.tanggal === 'string' ? raw.tanggal : createdAt,
     createdAt,
     updatedAt,
@@ -140,6 +159,7 @@ export default async function handler(req: Request, _context: Context): Promise<
           queueId?: number;
           ref: FirebaseFirestore.DocumentReference;
           data: CloudPelanggan | CloudTransaksi;
+          merge?: boolean;
         }
       | {
           kind: 'delete';
@@ -158,6 +178,8 @@ export default async function handler(req: Request, _context: Context): Promise<
         for (const op of opsToCommit) {
           if (op.kind === 'delete') {
             batch.delete(op.ref);
+          } else if (op.merge === false) {
+            batch.set(op.ref, op.data);
           } else {
             batch.set(op.ref, op.data, { merge: true });
           }
@@ -216,8 +238,12 @@ export default async function handler(req: Request, _context: Context): Promise<
         } else {
           const payloadResult = transaksiUpsertPayloadSchema.safeParse(item.payload);
           if (payloadResult.success) {
+            const { items: rawItems, ...restPayload } = payloadResult.data;
+            const cleanItems =
+              rawItems && rawItems.length > 0 ? rawItems : undefined;
             const cloudRecord: CloudTransaksi = {
-              ...payloadResult.data,
+              ...restPayload,
+              ...(cleanItems ? { items: cleanItems } : {}),
               idTransaksi: item.entityId,
               idWarung: session.idWarung,
             };
@@ -226,6 +252,7 @@ export default async function handler(req: Request, _context: Context): Promise<
               queueId: item.id,
               ref: transaksiDocRef,
               data: cloudRecord,
+              merge: false,
             });
           } else if (item.id !== undefined) {
             failedIds.push(item.id);

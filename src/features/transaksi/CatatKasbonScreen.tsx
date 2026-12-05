@@ -17,15 +17,24 @@ import { localDb } from '../../db/localDb';
 import { triggerHaptic, useToast } from '../../hooks';
 import { catatTransaksi } from '../../services/kasbonService';
 import { formatRupiah } from '../../services/saldo';
+import { KasbonItemListEditor } from './KasbonItemListEditor';
 import {
   addQuickNominal,
+  buildCatatanBarangFromItems,
+  createEmptyKasbonItemDraft,
   dateInputToStoredTanggal,
   formatTanggalInputHelper,
   getTodayDateInputValue,
+  hitungTotalItems,
+  isKasbonItemsDirty,
   isTransaksiFormDirty,
   KASBON_QUICK_CHIPS,
   validateKasbonForm,
+  validateKasbonItemsForm,
   type KasbonFormErrors,
+  type KasbonInputMode,
+  type KasbonItemDraft,
+  type KasbonItemsFormErrors,
 } from './transaksiUtils';
 
 export interface CatatKasbonScreenProps {
@@ -51,6 +60,10 @@ export function CatatKasbonScreen({
     undefined,
   );
 
+  const [mode, setMode] = useState<KasbonInputMode>('items');
+  const [items, setItems] = useState<KasbonItemDraft[]>(() => [createEmptyKasbonItemDraft()]);
+  const [itemsErrors, setItemsErrors] = useState<KasbonItemsFormErrors>({});
+
   const [nominal, setNominal] = useState(0);
   const [catatanBarang, setCatatanBarang] = useState('');
   const [tanggal, setTanggal] = useState(initialTanggal);
@@ -58,12 +71,36 @@ export function CatatKasbonScreen({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
 
-  const isDirty = isTransaksiFormDirty({
-    nominal,
-    catatan: catatanBarang,
-    tanggal,
-    initialTanggal,
-  });
+  const itemsTotal = useMemo(() => hitungTotalItems(items), [items]);
+  const activeTotal = mode === 'items' ? itemsTotal : nominal;
+
+  const isDirty =
+    isKasbonItemsDirty({ items, tanggal, initialTanggal }) ||
+    isTransaksiFormDirty({
+      nominal,
+      catatan: catatanBarang,
+      tanggal,
+      initialTanggal,
+    });
+
+  const handleClearItemError = (itemId: string, field: 'nama' | 'qty' | 'harga') => {
+    setItemsErrors((prev) => {
+      const existingRow = prev.itemErrors?.[itemId];
+      if (!existingRow?.[field]) return prev;
+      const nextRow = { ...existingRow, [field]: undefined };
+      const hasRowErrors = Boolean(nextRow.nama || nextRow.qty || nextRow.harga);
+      const nextItemErrors = { ...(prev.itemErrors ?? {}) };
+      if (hasRowErrors) {
+        nextItemErrors[itemId] = nextRow;
+      } else {
+        delete nextItemErrors[itemId];
+      }
+      return {
+        ...prev,
+        itemErrors: Object.keys(nextItemErrors).length > 0 ? nextItemErrors : undefined,
+      };
+    });
+  };
 
   const handleBack = () => {
     if (isSubmitting) return;
@@ -86,6 +123,45 @@ export function CatatKasbonScreen({
     event.preventDefault();
     if (isSubmitting || !pelanggan) return;
 
+    if (mode === 'items') {
+      const validation = validateKasbonItemsForm({ items, tanggal });
+      if (Object.keys(validation.errors).length > 0) {
+        setItemsErrors(validation.errors);
+        return;
+      }
+
+      setItemsErrors({});
+      setErrors({});
+      setIsSubmitting(true);
+
+      try {
+        await catatTransaksi({
+          idWarung,
+          idPelanggan,
+          tipe: 'utang',
+          nominal: validation.totalNominal,
+          catatanBarang: buildCatatanBarangFromItems(validation.validItems),
+          items: validation.validItems,
+          tanggal: dateInputToStoredTanggal(tanggal),
+        });
+
+        triggerHaptic(15);
+        showToast({
+          message: `Kasbon ${formatRupiah(validation.totalNominal)} berhasil dicatat`,
+          tone: 'success',
+        });
+        onSuccess();
+      } catch (error) {
+        showToast({
+          message: error instanceof Error ? error.message : 'Gagal mencatat kasbon.',
+          tone: 'danger',
+        });
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
     const validationErrors = validateKasbonForm({
       nominal,
       catatanBarang,
@@ -96,6 +172,7 @@ export function CatatKasbonScreen({
       return;
     }
 
+    setItemsErrors({});
     setErrors({});
     setIsSubmitting(true);
 
@@ -193,7 +270,7 @@ export function CatatKasbonScreen({
             fullWidth
             loading={isSubmitting}
           >
-            Simpan Kasbon
+            {activeTotal > 0 ? `Simpan Kasbon · ${formatRupiah(activeTotal)}` : 'Simpan Kasbon'}
           </ClayButton>
         </FixedBottomBar>
       }
@@ -249,52 +326,119 @@ export function CatatKasbonScreen({
 
       <ClayCard padding="lg">
         <form id={formId} onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2.5">
-            <ClayInput
-              isCurrency
-              label="Jumlah Kasbon (Rp) *"
-              placeholder="0"
-              autoFocus
-              value={nominal}
-              onNominalChange={(val) => {
-                setNominal(val);
-                if (errors.nominal) {
-                  setErrors((prev) => ({ ...prev, nominal: undefined }));
-                }
-              }}
-              error={errors.nominal}
-              disabled={isSubmitting}
-            />
-
-            <div className="flex flex-wrap gap-2">
-              {KASBON_QUICK_CHIPS.map((chip) => (
-                <QuickChip
-                  key={chip.label}
-                  variant="neutral"
+          <div
+            role="tablist"
+            aria-label="Mode pencatatan kasbon"
+            className="grid grid-cols-2 gap-1.5 p-1.5 rounded-[16px]"
+            style={{
+              background: 'var(--bg-subtle)',
+              border: '1px solid var(--border-input)',
+            }}
+          >
+            {(
+              [
+                { id: 'items', label: 'Rincian Barang' },
+                { id: 'direct', label: 'Total Langsung' },
+              ] as const
+            ).map((tab) => {
+              const active = mode === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
                   disabled={isSubmitting}
-                  onClick={() => handleQuickAdd(chip.amount)}
+                  onClick={() => {
+                    if (mode !== tab.id) {
+                      triggerHaptic(8);
+                      setMode(tab.id);
+                    }
+                  }}
+                  className="clay-press min-h-[40px] rounded-[12px] px-3 py-2 text-xs font-extrabold cursor-pointer transition disabled:opacity-55"
+                  style={
+                    active
+                      ? {
+                          background: 'var(--surface-white)',
+                          color: 'var(--text-primary)',
+                          boxShadow: 'var(--clay-btn-secondary-shadow)',
+                        }
+                      : {
+                          background: 'transparent',
+                          color: 'var(--text-secondary)',
+                        }
+                  }
                 >
-                  {chip.label}
-                </QuickChip>
-              ))}
-            </div>
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
 
-          <ClayInput
-            multiline
-            rows={3}
-            label="Rincian Barang *"
-            placeholder="Tulis daftar barang"
-            value={catatanBarang}
-            onChange={(event) => {
-              setCatatanBarang(event.target.value);
-              if (errors.catatanBarang) {
-                setErrors((prev) => ({ ...prev, catatanBarang: undefined }));
-              }
-            }}
-            error={errors.catatanBarang}
-            disabled={isSubmitting}
-          />
+          {mode === 'items' ? (
+            <KasbonItemListEditor
+              items={items}
+              onChange={setItems}
+              errors={itemsErrors}
+              onClearItemError={handleClearItemError}
+              onClearGlobalError={() => {
+                if (itemsErrors.items) {
+                  setItemsErrors((prev) => ({ ...prev, items: undefined }));
+                }
+              }}
+              disabled={isSubmitting}
+              autoFocusFirst
+            />
+          ) : (
+            <>
+              <div className="flex flex-col gap-2.5">
+                <ClayInput
+                  isCurrency
+                  label="Jumlah Kasbon (Rp) *"
+                  placeholder="0"
+                  autoFocus
+                  value={nominal}
+                  onNominalChange={(val) => {
+                    setNominal(val);
+                    if (errors.nominal) {
+                      setErrors((prev) => ({ ...prev, nominal: undefined }));
+                    }
+                  }}
+                  error={errors.nominal}
+                  disabled={isSubmitting}
+                />
+
+                <div className="flex flex-wrap gap-2">
+                  {KASBON_QUICK_CHIPS.map((chip) => (
+                    <QuickChip
+                      key={chip.label}
+                      variant="neutral"
+                      disabled={isSubmitting}
+                      onClick={() => handleQuickAdd(chip.amount)}
+                    >
+                      {chip.label}
+                    </QuickChip>
+                  ))}
+                </div>
+              </div>
+
+              <ClayInput
+                multiline
+                rows={3}
+                label="Rincian Barang *"
+                placeholder="Tulis daftar barang"
+                value={catatanBarang}
+                onChange={(event) => {
+                  setCatatanBarang(event.target.value);
+                  if (errors.catatanBarang) {
+                    setErrors((prev) => ({ ...prev, catatanBarang: undefined }));
+                  }
+                }}
+                error={errors.catatanBarang}
+                disabled={isSubmitting}
+              />
+            </>
+          )}
 
           <ClayInput
             type="date"
@@ -306,8 +450,11 @@ export function CatatKasbonScreen({
               if (errors.tanggal) {
                 setErrors((prev) => ({ ...prev, tanggal: undefined }));
               }
+              if (itemsErrors.tanggal) {
+                setItemsErrors((prev) => ({ ...prev, tanggal: undefined }));
+              }
             }}
-            error={errors.tanggal}
+            error={mode === 'items' ? itemsErrors.tanggal : errors.tanggal}
             disabled={isSubmitting}
           />
         </form>
