@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { ChevronRight, Info, LogOut, Palette, Settings, X } from 'lucide-react';
+import { BarChart3, ChevronRight, Info, LogOut, Palette, Settings, X } from 'lucide-react';
 import { ClayButton, ClayCard, IconButton, useBodyScrollLock } from '../../components/ui';
 import { APP_VERSION } from './settingsUtils';
 
@@ -7,6 +7,7 @@ export interface SidebarDrawerProps {
   open: boolean;
   namaWarung: string;
   onClose: () => void;
+  onOpenRekap: () => void;
   onOpenSettings: () => void;
   onOpenTheme: () => void;
   onOpenAbout: () => void;
@@ -71,6 +72,7 @@ export function SidebarDrawer({
   open,
   namaWarung,
   onClose,
+  onOpenRekap,
   onOpenSettings,
   onOpenTheme,
   onOpenAbout,
@@ -154,8 +156,19 @@ export function SidebarDrawer({
             <nav aria-label="Menu utama" className="p-4">
               <ClayCard padding="none" className="overflow-hidden">
                 <SidebarMenuRow
+                  icon={<BarChart3 className="w-4 h-4" />}
+                  label="Rekap Mingguan"
+                  subtitle="Grafik kasbon & uang masuk"
+                  onClick={() => {
+                    onClose();
+                    onOpenRekap();
+                  }}
+                />
+
+                <SidebarMenuRow
                   icon={<Settings className="w-4 h-4" />}
                   label="Pengaturan Akun"
+                  hasDivider
                   onClick={() => {
                     onClose();
                     onOpenSettings();

@@ -8,6 +8,7 @@ import {
   DetailPelangganScreen,
   TambahPelangganScreen,
 } from './features/pelanggan';
+import { RekapMingguanScreen } from './features/rekap';
 import {
   AboutAppModal,
   LogoutConfirmDialog,
@@ -41,6 +42,7 @@ type WorkspaceRoute =
   | { name: 'catat-kasbon'; idPelanggan: string }
   | { name: 'bayar-cicil'; idPelanggan: string }
   | { name: 'pratinjau-nota'; idPelanggan: string }
+  | { name: 'rekap-mingguan' }
   | { name: 'pengaturan' };
 
 interface KasboninHistoryState {
@@ -444,7 +446,15 @@ function AuthenticatedWorkspace({
 
   return (
     <>
-      {route.name === 'pengaturan' ? (
+      {route.name === 'rekap-mingguan' ? (
+        <RekapMingguanScreen
+          session={session}
+          onBack={() => goBack({ name: 'beranda' })}
+          onSelectPelanggan={(idPelanggan) =>
+            navigateTo({ name: 'detail-pelanggan', idPelanggan })
+          }
+        />
+      ) : route.name === 'pengaturan' ? (
         <PengaturanAkunScreen
           session={session}
           onBack={() => goBack({ name: 'beranda' })}
@@ -538,6 +548,7 @@ function AuthenticatedWorkspace({
         open={sidebarOpen}
         namaWarung={session.namaWarung}
         onClose={() => setSidebarOpen(false)}
+        onOpenRekap={() => navigateTo({ name: 'rekap-mingguan' })}
         onOpenSettings={() => navigateTo({ name: 'pengaturan' })}
         onOpenTheme={() => setThemeSheetOpen(true)}
         onOpenAbout={() => setAboutOpen(true)}
