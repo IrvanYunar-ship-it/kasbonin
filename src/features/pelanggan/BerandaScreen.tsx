@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowDownLeft,
@@ -26,7 +26,7 @@ import {
   QuickChip,
 } from '../../components/ui';
 import { localDb } from '../../db/localDb';
-import { useOnlineStatus, useToast } from '../../hooks';
+import { triggerHaptic, useOnlineStatus, useToast } from '../../hooks';
 import { hapusPelangganMassal } from '../../services/kasbonService';
 import { formatRupiah } from '../../services/saldo';
 import type { Pelanggan, WarungSession } from '../../types/domain';
@@ -66,6 +66,8 @@ export function BerandaScreen({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  const listSectionRef = useRef<HTMLDivElement>(null);
 
   const pelangganList = useLiveQuery(
     () => localDb.pelanggan.where('idWarung').equals(session.idWarung).toArray(),
@@ -122,8 +124,19 @@ export function BerandaScreen({
 
   const enterSelectionWith = (initialId?: string) => {
     if (pelangganList.length === 0) return;
+    if (initialId) {
+      triggerHaptic(15);
+    }
     setSelectionMode(true);
     setSelectedIds(initialId ? new Set([initialId]) : new Set());
+  };
+
+  const handleTotalKasbonCardClick = () => {
+    if (pelangganList.length === 0) return;
+    triggerHaptic(10);
+    setFilter('belum_lunas');
+    setSort('terbesar');
+    listSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const toggleSelectId = (idPelanggan: string) => {
@@ -246,30 +259,32 @@ export function BerandaScreen({
         ) : undefined
       }
       bottomBar={
-        <FixedBottomBar>
-          {selectionMode ? (
-            <ClayButton
-              variant="danger"
-              size="lg"
-              fullWidth
-              disabled={selectedIds.size === 0}
-              leftIcon={<Trash2 className="w-4 h-4" />}
-              onClick={() => setConfirmDeleteOpen(true)}
-            >
-              {`Hapus Terpilih (${selectedIds.size})`}
-            </ClayButton>
-          ) : (
-            <ClayButton
-              variant="primary"
-              size="lg"
-              fullWidth
-              leftIcon={<Plus className="w-4 h-4" />}
-              onClick={onAddPelanggan}
-            >
-              Tambah Pelanggan
-            </ClayButton>
-          )}
-        </FixedBottomBar>
+        selectionMode || pelangganList.length > 0 ? (
+          <FixedBottomBar>
+            {selectionMode ? (
+              <ClayButton
+                variant="danger"
+                size="lg"
+                fullWidth
+                disabled={selectedIds.size === 0}
+                leftIcon={<Trash2 className="w-4 h-4" />}
+                onClick={() => setConfirmDeleteOpen(true)}
+              >
+                {`Hapus Terpilih (${selectedIds.size})`}
+              </ClayButton>
+            ) : (
+              <ClayButton
+                variant="primary"
+                size="lg"
+                fullWidth
+                leftIcon={<Plus className="w-4 h-4" />}
+                onClick={onAddPelanggan}
+              >
+                Tambah Pelanggan
+              </ClayButton>
+            )}
+          </FixedBottomBar>
+        ) : undefined
       }
       overlay={
         <ConfirmDialog
@@ -300,11 +315,12 @@ export function BerandaScreen({
           }}
         />
       }
-      contentClassName="gap-3.5 px-0 pt-0"
+      flushMain
+      contentClassName="gap-3.5"
     >
       {!selectionMode ? (
         <div
-          className="px-4 pt-3.5 pb-5 rounded-b-[28px] flex flex-col gap-3.5"
+          className="px-4 pt-[calc(0.875rem+env(safe-area-inset-top))] pb-5 rounded-b-[28px] flex flex-col gap-3.5"
           style={{
             background: 'var(--brand-grad)',
             boxShadow: 'var(--clay-hero-shadow)',
@@ -321,7 +337,7 @@ export function BerandaScreen({
 
             <div className="flex-1 min-w-0 flex flex-col items-center gap-1">
               <h1
-                className="m-0 text-sm font-extrabold tracking-tight truncate max-w-full"
+                className="m-0 text-base font-extrabold tracking-tight truncate max-w-full"
                 style={{ color: 'var(--text-on-brand)' }}
               >
                 {session.namaWarung}
@@ -335,21 +351,45 @@ export function BerandaScreen({
               />
             </div>
 
-            <IconButton
-              variant="onDark"
-              aria-label="Mode pilih pelanggan"
-              disabled={pelangganList.length === 0}
-              onClick={() => enterSelectionWith()}
-            >
-              <CheckSquare className="w-4 h-4" />
-            </IconButton>
+            {pelangganList.length > 0 ? (
+              <IconButton
+                variant="onDark"
+                aria-label="Mode pilih pelanggan"
+                onClick={() => enterSelectionWith()}
+              >
+                <CheckSquare className="w-4 h-4" />
+              </IconButton>
+            ) : (
+              <div className="w-11 h-11 shrink-0" aria-hidden="true" />
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <ClayCard
               padding="sm"
+              interactive={pelangganList.length > 0}
+              role={pelangganList.length > 0 ? 'button' : undefined}
+              tabIndex={pelangganList.length > 0 ? 0 : undefined}
+              aria-label={pelangganList.length > 0 ? 'Filter kasbon belum lunas terbesar' : undefined}
+              onClick={pelangganList.length > 0 ? handleTotalKasbonCardClick : undefined}
+              onKeyDown={
+                pelangganList.length > 0
+                  ? (event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        handleTotalKasbonCardClick();
+                      }
+                    }
+                  : undefined
+              }
               className="flex flex-col gap-1"
-              style={{ boxShadow: '0 8px 20px rgba(36, 22, 52, 0.14)' }}
+              style={{
+                boxShadow: '0 8px 20px rgba(36, 22, 52, 0.14)',
+                border:
+                  filter === 'belum_lunas' && sort === 'terbesar' && summary.countBelumLunas > 0
+                    ? '1.5px solid var(--debt)'
+                    : undefined,
+              }}
             >
               <div
                 className="flex items-center gap-1 text-[11px] font-bold"
@@ -359,7 +399,7 @@ export function BerandaScreen({
                 <span>Total Kasbon</span>
               </div>
               <div
-                className="text-base font-extrabold tabular truncate"
+                className="text-lg font-extrabold tabular truncate"
                 style={{ color: 'var(--text-primary)' }}
               >
                 {formatRupiah(summary.totalKasbon)}
@@ -379,7 +419,7 @@ export function BerandaScreen({
                 <span>Uang Masuk</span>
               </div>
               <div
-                className="text-base font-extrabold tabular truncate"
+                className="text-lg font-extrabold tabular truncate"
                 style={{ color: 'var(--text-primary)' }}
               >
                 {formatRupiah(summary.uangMasuk)}
@@ -389,7 +429,12 @@ export function BerandaScreen({
         </div>
       ) : null}
 
-      <div className="px-4 flex flex-col gap-3.5 pt-1">
+      <div
+        ref={listSectionRef}
+        className={`px-4 flex flex-col gap-3.5 pt-1 ${
+          pelangganList.length === 0 ? 'flex-1 justify-center' : ''
+        }`.trim()}
+      >
         {pelangganList.length === 0 ? (
           <EmptyState
             icon={<Users className="w-6 h-6" />}
@@ -398,7 +443,7 @@ export function BerandaScreen({
             actionLabel="Tambah Pelanggan"
             actionIcon={<Plus className="w-4 h-4" />}
             onAction={onAddPelanggan}
-            className="mt-2"
+            className="my-auto"
           />
         ) : (
           <>

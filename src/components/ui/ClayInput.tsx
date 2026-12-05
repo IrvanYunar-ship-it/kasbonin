@@ -1,5 +1,5 @@
 import { useId, useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
-import { AlertCircle, Calendar, Eye, EyeOff } from 'lucide-react';
+import { AlertCircle, Calendar, Eye, EyeOff, X } from 'lucide-react';
 import { parseRupiah } from '../../services/saldo';
 
 interface BaseClayInputProps {
@@ -147,6 +147,24 @@ export function ClayInput(props: ClayInputProps) {
     onChange?.(event);
   };
 
+  const hasCurrencyValue =
+    isCurrency && typeof displayValue === 'string' && displayValue.length > 0;
+  const showCurrencyClear =
+    hasCurrencyValue && Boolean(onNominalChange) && !inputProps.disabled && !rightSlot;
+  const effectiveRightSlot = showCurrencyClear ? (
+    <button
+      type="button"
+      onClick={() => onNominalChange?.(0)}
+      aria-label="Hapus nominal"
+      className="w-8 h-8 rounded-lg border-0 bg-transparent cursor-pointer inline-flex items-center justify-center"
+      style={{ color: 'var(--text-muted)' }}
+    >
+      <X className="w-4 h-4" />
+    </button>
+  ) : (
+    rightSlot
+  );
+
   return (
     <div className={`flex flex-col gap-1.5 ${containerClassName}`.trim()}>
       {label ? (
@@ -187,7 +205,7 @@ export function ClayInput(props: ClayInputProps) {
           className={`clay-input w-full px-3.5 text-base sm:text-sm font-semibold ${
             isCurrency || isDate ? 'tabular' : ''
           } ${isCurrency ? 'pl-10' : leftIcon ? 'pl-10' : ''} ${
-            isPassword || isDate || rightSlot ? 'pr-11' : ''
+            isPassword || isDate || effectiveRightSlot ? 'pr-11' : ''
           } ${error ? 'clay-input-error' : ''} ${className}`.trim()}
           {...inputProps}
         />
@@ -209,8 +227,8 @@ export function ClayInput(props: ClayInputProps) {
           >
             <Calendar className="w-4 h-4" />
           </span>
-        ) : rightSlot ? (
-          <span className="absolute right-3 flex items-center">{rightSlot}</span>
+        ) : effectiveRightSlot ? (
+          <span className="absolute right-3 flex items-center">{effectiveRightSlot}</span>
         ) : null}
       </div>
 

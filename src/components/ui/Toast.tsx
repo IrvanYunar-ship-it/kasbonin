@@ -32,7 +32,7 @@ export function Toast({ toast, onDismiss }: ToastProps) {
     <div
       role="status"
       aria-live="polite"
-      className="toast w-full rounded-[16px] px-3.5 py-2.5 flex items-center justify-between gap-2.5"
+      className="toast animate-toast-in w-full rounded-[16px] px-3.5 py-2.5 flex items-center justify-between gap-2.5"
       style={{
         background: 'var(--toast-bg)',
         color: 'var(--toast-text)',
@@ -87,7 +87,7 @@ export function ToastViewport({ toasts, onDismiss }: ToastViewportProps) {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="toast fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-[60] w-full max-w-[366px] px-3 flex flex-col gap-2 pointer-events-none">
+    <div className="toast fixed bottom-[calc(8.75rem+env(safe-area-inset-bottom))] sm:bottom-24 left-1/2 -translate-x-1/2 z-[60] w-full max-w-[366px] px-3 flex flex-col gap-2 pointer-events-none">
       {toasts.map((item) => (
         <div key={item.id} className="pointer-events-auto">
           <Toast toast={item} onDismiss={onDismiss} />

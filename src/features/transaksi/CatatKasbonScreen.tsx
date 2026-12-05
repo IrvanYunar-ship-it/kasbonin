@@ -14,7 +14,7 @@ import {
   QuickChip,
 } from '../../components/ui';
 import { localDb } from '../../db/localDb';
-import { useToast } from '../../hooks';
+import { triggerHaptic, useToast } from '../../hooks';
 import { catatTransaksi } from '../../services/kasbonService';
 import { formatRupiah } from '../../services/saldo';
 import {
@@ -75,6 +75,7 @@ export function CatatKasbonScreen({
   };
 
   const handleQuickAdd = (delta: number) => {
+    triggerHaptic(8);
     setNominal((prev) => addQuickNominal(prev, delta));
     if (errors.nominal) {
       setErrors((prev) => ({ ...prev, nominal: undefined }));
@@ -108,6 +109,7 @@ export function CatatKasbonScreen({
         tanggal: dateInputToStoredTanggal(tanggal),
       });
 
+      triggerHaptic(15);
       showToast({
         message: `Kasbon ${formatRupiah(nominal)} berhasil dicatat`,
         tone: 'success',

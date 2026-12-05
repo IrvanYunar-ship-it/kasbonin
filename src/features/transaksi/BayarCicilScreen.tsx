@@ -14,7 +14,7 @@ import {
   QuickChip,
 } from '../../components/ui';
 import { localDb } from '../../db/localDb';
-import { useToast } from '../../hooks';
+import { triggerHaptic, useToast } from '../../hooks';
 import { catatTransaksi } from '../../services/kasbonService';
 import { formatRupiah } from '../../services/saldo';
 import {
@@ -76,6 +76,7 @@ export function BayarCicilScreen({
 
   const handleBayarLunas = () => {
     if (!pelanggan || pelanggan.sisaUtang <= 0) return;
+    triggerHaptic(8);
     setNominal(pelanggan.sisaUtang);
     if (errors.nominal) {
       setErrors((prev) => ({ ...prev, nominal: undefined }));
@@ -83,6 +84,7 @@ export function BayarCicilScreen({
   };
 
   const handleQuickAdd = (delta: number) => {
+    triggerHaptic(8);
     setNominal((prev) => addQuickNominal(prev, delta));
     if (errors.nominal) {
       setErrors((prev) => ({ ...prev, nominal: undefined }));
@@ -117,11 +119,12 @@ export function BayarCicilScreen({
         tanggal: dateInputToStoredTanggal(tanggal),
       });
 
+      const isPaidOff = result.pelanggan.status === 'lunas';
+      triggerHaptic(isPaidOff ? [12, 40, 18] : 15);
       showToast({
-        message:
-          result.pelanggan.status === 'lunas'
-            ? `Pembayaran ${formatRupiah(nominal)} dicatat — Lunas`
-            : `Pembayaran ${formatRupiah(nominal)} berhasil dicatat`,
+        message: isPaidOff
+          ? `Kasbon ${pelanggan.nama} sudah lunas! ✓`
+          : `Pembayaran ${formatRupiah(nominal)} berhasil dicatat`,
         tone: 'success',
       });
       onSuccess();

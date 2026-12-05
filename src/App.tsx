@@ -43,6 +43,13 @@ type WorkspaceRoute =
   | { name: 'pratinjau-nota'; idPelanggan: string }
   | { name: 'pengaturan' };
 
+interface KasboninHistoryState {
+  __kasbonin: true;
+  depth: number;
+  route: WorkspaceRoute;
+  overlay?: boolean;
+}
+
 function consumeShortcutActionFromWindow(): WorkspaceRoute | null {
   if (typeof window === 'undefined') {
     return null;
@@ -115,6 +122,70 @@ function AuthenticatedWorkspace({
 
   const initialSyncWarungIdRef = useRef<string | null>(null);
   const wasOnlineRef = useRef(isOnline);
+  const routeRef = useRef<WorkspaceRoute>(route);
+  const historyDepthRef = useRef(0);
+  const overlayHistoryActiveRef = useRef(false);
+  const ignoringNextPopRef = useRef(false);
+
+  routeRef.current = route;
+
+  const hasAppOverlay =
+    sidebarOpen ||
+    themeSheetOpen ||
+    aboutOpen ||
+    logoutConfirmOpen ||
+    editingTxState !== null;
+
+  const closeAllOverlaysState = useCallback(() => {
+    setSidebarOpen(false);
+    setThemeSheetOpen(false);
+    setAboutOpen(false);
+    setLogoutConfirmOpen(false);
+    setEditingTxState(null);
+  }, []);
+
+  const navigateTo = useCallback(
+    (nextRoute: WorkspaceRoute, options?: { replace?: boolean }) => {
+      closeAllOverlaysState();
+      routeRef.current = nextRoute;
+      setRoute(nextRoute);
+
+      if (typeof window === 'undefined') {
+        return;
+      }
+
+      if (overlayHistoryActiveRef.current || options?.replace) {
+        overlayHistoryActiveRef.current = false;
+        const state: KasboninHistoryState = {
+          __kasbonin: true,
+          depth: historyDepthRef.current,
+          route: nextRoute,
+        };
+        window.history.replaceState(state, '');
+      } else {
+        historyDepthRef.current += 1;
+        const state: KasboninHistoryState = {
+          __kasbonin: true,
+          depth: historyDepthRef.current,
+          route: nextRoute,
+        };
+        window.history.pushState(state, '');
+      }
+    },
+    [closeAllOverlaysState],
+  );
+
+  const goBack = useCallback(
+    (fallbackRoute: WorkspaceRoute) => {
+      closeAllOverlaysState();
+      if (typeof window !== 'undefined' && historyDepthRef.current > 0) {
+        window.history.back();
+        return;
+      }
+      navigateTo(fallbackRoute, { replace: true });
+    },
+    [closeAllOverlaysState, navigateTo],
+  );
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -122,43 +193,105 @@ function AuthenticatedWorkspace({
     }
   }, [route]);
 
-  const applyShortcutRoute = useCallback(() => {
-    const shortcutRoute = consumeShortcutActionFromWindow();
-    if (!shortcutRoute) {
-      return;
-    }
-    setSidebarOpen(false);
-    setThemeSheetOpen(false);
-    setAboutOpen(false);
-    setLogoutConfirmOpen(false);
-    setEditingTxState(null);
-    setRoute(shortcutRoute);
-  }, []);
-
   useEffect(() => {
-    applyShortcutRoute();
     if (typeof window === 'undefined') {
       return;
     }
-    window.addEventListener('popstate', applyShortcutRoute);
-    return () => {
-      window.removeEventListener('popstate', applyShortcutRoute);
+
+    const baseState: KasboninHistoryState = {
+      __kasbonin: true,
+      depth: 0,
+      route: { name: 'beranda' },
     };
-  }, [applyShortcutRoute]);
+    window.history.replaceState(baseState, '');
+    historyDepthRef.current = 0;
+    overlayHistoryActiveRef.current = false;
+
+    const initialShortcutRoute = consumeShortcutActionFromWindow();
+    if (initialShortcutRoute) {
+      navigateTo(initialShortcutRoute);
+    }
+
+    const handlePopState = (event: PopStateEvent) => {
+      const state = (event.state ?? null) as Partial<KasboninHistoryState> | null;
+      const nextDepth =
+        typeof state?.depth === 'number'
+          ? state.depth
+          : Math.max(0, historyDepthRef.current - 1);
+
+      if (ignoringNextPopRef.current) {
+        ignoringNextPopRef.current = false;
+        historyDepthRef.current = nextDepth;
+        return;
+      }
+
+      const shortcutRoute = consumeShortcutActionFromWindow();
+      if (shortcutRoute) {
+        closeAllOverlaysState();
+        overlayHistoryActiveRef.current = false;
+        routeRef.current = shortcutRoute;
+        setRoute(shortcutRoute);
+        return;
+      }
+
+      if (overlayHistoryActiveRef.current) {
+        closeAllOverlaysState();
+        overlayHistoryActiveRef.current = false;
+        historyDepthRef.current = nextDepth;
+        return;
+      }
+
+      closeAllOverlaysState();
+      if (state?.__kasbonin && state.route) {
+        historyDepthRef.current = nextDepth;
+        routeRef.current = state.route;
+        setRoute(state.route);
+      } else {
+        historyDepthRef.current = 0;
+        const berandaRoute: WorkspaceRoute = { name: 'beranda' };
+        routeRef.current = berandaRoute;
+        setRoute(berandaRoute);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [closeAllOverlaysState, navigateTo]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    if (hasAppOverlay && !overlayHistoryActiveRef.current) {
+      historyDepthRef.current += 1;
+      overlayHistoryActiveRef.current = true;
+      const overlayState: KasboninHistoryState = {
+        __kasbonin: true,
+        depth: historyDepthRef.current,
+        route: routeRef.current,
+        overlay: true,
+      };
+      window.history.pushState(overlayState, '');
+    } else if (!hasAppOverlay && overlayHistoryActiveRef.current) {
+      overlayHistoryActiveRef.current = false;
+      ignoringNextPopRef.current = true;
+      window.history.back();
+    }
+  }, [hasAppOverlay]);
 
   const handleSessionExpired = useCallback(async () => {
-    setSidebarOpen(false);
-    setThemeSheetOpen(false);
-    setAboutOpen(false);
-    setLogoutConfirmOpen(false);
-    setEditingTxState(null);
+    overlayHistoryActiveRef.current = false;
+    closeAllOverlaysState();
     await onClearSession();
     clearToasts();
     showToast({
       message: 'Sesi berakhir. Silakan masuk kembali.',
       tone: 'info',
     });
-  }, [clearToasts, onClearSession, showToast]);
+  }, [clearToasts, closeAllOverlaysState, onClearSession, showToast]);
 
   // Sinkronisasi awal saat membuka workspace dalam kondisi online
   useEffect(() => {
@@ -261,8 +394,8 @@ function AuthenticatedWorkspace({
     } finally {
       await onClearSession({ markPendingLogout: !loggedOutServer });
       setIsLoggingOut(false);
-      setLogoutConfirmOpen(false);
-      setSidebarOpen(false);
+      overlayHistoryActiveRef.current = false;
+      closeAllOverlaysState();
       clearToasts();
       showToast({
         message: 'Berhasil keluar dari akun',
@@ -314,7 +447,7 @@ function AuthenticatedWorkspace({
       {route.name === 'pengaturan' ? (
         <PengaturanAkunScreen
           session={session}
-          onBack={() => setRoute({ name: 'beranda' })}
+          onBack={() => goBack({ name: 'beranda' })}
           onSessionUpdated={onSetSession}
           onUpdateNamaLokal={onUpdateNamaWarung}
           onManualSync={handleManualSync}
@@ -324,49 +457,59 @@ function AuthenticatedWorkspace({
       ) : route.name === 'tambah-pelanggan' ? (
         <TambahPelangganScreen
           idWarung={session.idWarung}
-          onBack={() => setRoute({ name: 'beranda' })}
+          onBack={() => goBack({ name: 'beranda' })}
           onSuccess={(created) =>
-            setRoute({ name: 'detail-pelanggan', idPelanggan: created.idPelanggan })
+            navigateTo(
+              { name: 'detail-pelanggan', idPelanggan: created.idPelanggan },
+              { replace: true },
+            )
           }
         />
       ) : route.name === 'catat-kasbon' ? (
         <CatatKasbonScreen
           idWarung={session.idWarung}
           idPelanggan={route.idPelanggan}
-          onBack={() => setRoute({ name: 'detail-pelanggan', idPelanggan: route.idPelanggan })}
-          onSuccess={() => setRoute({ name: 'detail-pelanggan', idPelanggan: route.idPelanggan })}
+          onBack={() =>
+            goBack({ name: 'detail-pelanggan', idPelanggan: route.idPelanggan })
+          }
+          onSuccess={() =>
+            goBack({ name: 'detail-pelanggan', idPelanggan: route.idPelanggan })
+          }
         />
       ) : route.name === 'bayar-cicil' ? (
         <BayarCicilScreen
           idWarung={session.idWarung}
           idPelanggan={route.idPelanggan}
-          onBack={() => setRoute({ name: 'detail-pelanggan', idPelanggan: route.idPelanggan })}
-          onSuccess={() => setRoute({ name: 'detail-pelanggan', idPelanggan: route.idPelanggan })}
+          onBack={() =>
+            goBack({ name: 'detail-pelanggan', idPelanggan: route.idPelanggan })
+          }
+          onSuccess={() =>
+            goBack({ name: 'detail-pelanggan', idPelanggan: route.idPelanggan })
+          }
         />
       ) : route.name === 'pratinjau-nota' ? (
         <PratinjauNotaScreen
           warungName={session.namaWarung}
           idPelanggan={route.idPelanggan}
-          onBack={() => setRoute({ name: 'detail-pelanggan', idPelanggan: route.idPelanggan })}
+          onBack={() =>
+            goBack({ name: 'detail-pelanggan', idPelanggan: route.idPelanggan })
+          }
         />
       ) : route.name === 'detail-pelanggan' ? (
         <DetailPelangganScreen
           idPelanggan={route.idPelanggan}
-          onBack={() => {
-            setEditingTxState(null);
-            setRoute({ name: 'beranda' });
-          }}
+          onBack={() => goBack({ name: 'beranda' })}
           onCatatKasbon={(pelanggan) => {
             setEditingTxState(null);
-            setRoute({ name: 'catat-kasbon', idPelanggan: pelanggan.idPelanggan });
+            navigateTo({ name: 'catat-kasbon', idPelanggan: pelanggan.idPelanggan });
           }}
           onBayarCicil={(pelanggan) => {
             setEditingTxState(null);
-            setRoute({ name: 'bayar-cicil', idPelanggan: pelanggan.idPelanggan });
+            navigateTo({ name: 'bayar-cicil', idPelanggan: pelanggan.idPelanggan });
           }}
           onLihatNota={(pelanggan) => {
             setEditingTxState(null);
-            setRoute({ name: 'pratinjau-nota', idPelanggan: pelanggan.idPelanggan });
+            navigateTo({ name: 'pratinjau-nota', idPelanggan: pelanggan.idPelanggan });
           }}
           onEditTransaksi={(tx, pelanggan) =>
             setEditingTxState({ transaksi: tx, pelanggan })
@@ -376,9 +519,9 @@ function AuthenticatedWorkspace({
         <BerandaScreen
           session={session}
           onOpenSidebar={() => setSidebarOpen(true)}
-          onAddPelanggan={() => setRoute({ name: 'tambah-pelanggan' })}
+          onAddPelanggan={() => navigateTo({ name: 'tambah-pelanggan' })}
           onSelectPelanggan={(pelanggan) =>
-            setRoute({ name: 'detail-pelanggan', idPelanggan: pelanggan.idPelanggan })
+            navigateTo({ name: 'detail-pelanggan', idPelanggan: pelanggan.idPelanggan })
           }
           onManualSync={handleManualSync}
         />
@@ -398,7 +541,7 @@ function AuthenticatedWorkspace({
         isSyncing={isSyncing}
         pendingCount={pendingCount}
         onClose={() => setSidebarOpen(false)}
-        onOpenSettings={() => setRoute({ name: 'pengaturan' })}
+        onOpenSettings={() => navigateTo({ name: 'pengaturan' })}
         onOpenTheme={() => setThemeSheetOpen(true)}
         onSyncNow={() => void handleManualSync()}
         onOpenAbout={() => setAboutOpen(true)}

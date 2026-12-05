@@ -65,7 +65,7 @@ export function Modal({
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="modal-backdrop animate-fade-in fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
       style={{ background: 'var(--backdrop)' }}
       onClick={(event) => {
         if (closeOnBackdrop && event.target === event.currentTarget) {
@@ -77,7 +77,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-[360px] rounded-[24px] p-5 flex flex-col gap-4 max-h-[88dvh] overflow-y-auto"
+        className="animate-sheet-up w-full max-w-[390px] sm:max-w-[360px] rounded-t-[26px] sm:rounded-[24px] px-5 pt-3.5 pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:p-5 flex flex-col gap-4 max-h-[88dvh] overflow-y-auto"
         style={{
           background: 'var(--clay-card-bg)',
           border: '1.5px solid var(--border-clay)',
@@ -85,6 +85,11 @@ export function Modal({
           color: 'var(--text-primary)',
         }}
       >
+        <div
+          aria-hidden="true"
+          className="sm:hidden w-10 h-1 rounded-full mx-auto shrink-0"
+          style={{ background: 'var(--border-input)' }}
+        />
         {title || !hideCloseButton ? (
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -166,7 +171,7 @@ export function BottomSheet({
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-50 flex items-end justify-center"
+      className="modal-backdrop animate-fade-in fixed inset-0 z-50 flex items-end justify-center"
       style={{ background: 'var(--backdrop)' }}
       onClick={(event) => {
         if (closeOnBackdrop && event.target === event.currentTarget) {
@@ -178,7 +183,7 @@ export function BottomSheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-[390px] rounded-t-[26px] px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] flex flex-col gap-4 max-h-[88dvh] overflow-y-auto"
+        className="animate-sheet-up w-full max-w-[390px] rounded-t-[26px] px-5 pt-3 pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:pb-6 flex flex-col gap-4 max-h-[88dvh] overflow-y-auto"
         style={{
           background: 'var(--clay-card-bg)',
           borderTop: '1.5px solid var(--border-clay)',

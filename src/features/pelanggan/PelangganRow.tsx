@@ -29,6 +29,7 @@ export function PelangganRow({
 
   const subtitle = latestNote || pelanggan.catatan || 'Belum ada catatan transaksi';
   const isBelumLunas = pelanggan.status === 'belum_lunas';
+  const hasTransactions = pelanggan.totalUtang > 0 || pelanggan.totalBayar > 0;
 
   return (
     <ClayCard
@@ -126,8 +127,10 @@ export function PelangganRow({
               Belum Lunas
             </span>
           </div>
-        ) : (
+        ) : hasTransactions ? (
           <Badge variant="lunas" />
+        ) : (
+          <Badge variant="neutral" label="Belum ada kasbon" />
         )}
         <span
           className="text-[11px] font-medium tabular"

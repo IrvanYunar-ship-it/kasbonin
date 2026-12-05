@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MoreVertical } from 'lucide-react';
+import { ClayButton } from './ClayButton';
+import { useBodyScrollLock } from './Modal';
 
 export interface PopoverMenuItem {
   id: string;
@@ -17,6 +19,35 @@ export interface PopoverMenuProps {
   align?: 'left' | 'right';
 }
 
+function useIsMobileViewport(): boolean {
+  const [isMobile, setIsMobile] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    return window.matchMedia('(max-width: 639px)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+
+    const mediaQuery = window.matchMedia('(max-width: 639px)');
+    const handleChange = () => setIsMobile(mediaQuery.matches);
+    handleChange();
+
+    if (typeof mediaQuery.addEventListener === 'function') {
+      mediaQuery.addEventListener('change', handleChange);
+      return () => mediaQuery.removeEventListener('change', handleChange);
+    }
+
+    mediaQuery.addListener(handleChange);
+    return () => mediaQuery.removeListener(handleChange);
+  }, []);
+
+  return isMobile;
+}
+
 export function PopoverMenu({
   items,
   trigger,
@@ -25,11 +56,15 @@ export function PopoverMenu({
 }: PopoverMenuProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const isMobile = useIsMobileViewport();
+
+  useBodyScrollLock(open && isMobile);
 
   useEffect(() => {
     if (!open) return;
 
     const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      if (isMobile) return;
       const target = event.target as Node | null;
       if (containerRef.current && target && !containerRef.current.contains(target)) {
         setOpen(false);
@@ -50,7 +85,13 @@ export function PopoverMenu({
       document.removeEventListener('touchstart', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [open]);
+  }, [open, isMobile]);
+
+  const handleSelectItem = (item: PopoverMenuItem) => {
+    if (item.disabled) return;
+    setOpen(false);
+    item.onSelect();
+  };
 
   return (
     <div ref={containerRef} className="relative inline-flex">
@@ -70,7 +111,7 @@ export function PopoverMenu({
         {trigger ?? <MoreVertical className="w-4 h-4" />}
       </button>
 
-      {open ? (
+      {open && !isMobile ? (
         <div
           role="menu"
           className={`absolute top-full mt-2 min-w-[196px] rounded-[18px] p-1.5 z-50 flex flex-col gap-0.5 ${
@@ -88,11 +129,7 @@ export function PopoverMenu({
               type="button"
               role="menuitem"
               disabled={item.disabled}
-              onClick={() => {
-                if (item.disabled) return;
-                setOpen(false);
-                item.onSelect();
-              }}
+              onClick={() => handleSelectItem(item)}
               className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[12px] text-left text-xs font-bold transition bg-transparent hover:bg-[var(--bg-subtle)] ${
                 item.disabled ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'
               }`}
@@ -104,6 +141,66 @@ export function PopoverMenu({
               <span className="truncate">{item.label}</span>
             </button>
           ))}
+        </div>
+      ) : null}
+
+      {open && isMobile ? (
+        <div
+          className="modal-backdrop animate-fade-in fixed inset-0 z-50 flex items-end justify-center"
+          style={{ background: 'var(--backdrop)' }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setOpen(false);
+            }
+          }}
+        >
+          <div
+            role="menu"
+            aria-label={ariaLabel}
+            className="animate-sheet-up w-full max-w-[390px] rounded-t-[26px] px-5 pt-3 pb-[calc(4.25rem+env(safe-area-inset-bottom))] flex flex-col gap-3"
+            style={{
+              background: 'var(--clay-card-bg)',
+              borderTop: '1.5px solid var(--border-clay)',
+              boxShadow: 'var(--clay-sheet-shadow)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            <div
+              aria-hidden="true"
+              className="w-10 h-1 rounded-full mx-auto"
+              style={{ background: 'var(--border-input)' }}
+            />
+
+            <div className="flex flex-col gap-1">
+              {items.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="menuitem"
+                  disabled={item.disabled}
+                  onClick={() => handleSelectItem(item)}
+                  className={`clay-press w-full flex items-center gap-3 px-3.5 py-3 min-h-[48px] rounded-[14px] text-left text-sm font-bold transition bg-transparent hover:bg-[var(--bg-subtle)] ${
+                    item.disabled ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'
+                  }`}
+                  style={{
+                    color: item.danger ? 'var(--debt)' : 'var(--text-primary)',
+                  }}
+                >
+                  {item.icon ? <span className="shrink-0">{item.icon}</span> : null}
+                  <span className="truncate">{item.label}</span>
+                </button>
+              ))}
+            </div>
+
+            <ClayButton
+              variant="secondary"
+              size="md"
+              fullWidth
+              onClick={() => setOpen(false)}
+            >
+              Tutup
+            </ClayButton>
+          </div>
         </div>
       ) : null}
     </div>

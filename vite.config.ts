@@ -21,7 +21,7 @@ export default defineConfig({
         name: 'Kasbonin',
         short_name: 'Kasbonin',
         description: 'Catatan utang & kas warung offline-first',
-        theme_color: '#9333EA',
+        theme_color: '#8B5CF6',
         background_color: '#F7F2FC',
         display: 'standalone',
         lang: 'id',

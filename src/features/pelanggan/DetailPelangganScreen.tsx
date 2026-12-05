@@ -9,7 +9,6 @@ import {
   ChevronRight,
   Clock,
   Pencil,
-  Plus,
   ReceiptText,
   Trash2,
   X,
@@ -26,7 +25,7 @@ import {
   PopoverMenu,
 } from '../../components/ui';
 import { localDb } from '../../db/localDb';
-import { useToast } from '../../hooks';
+import { triggerHaptic, useToast } from '../../hooks';
 import {
   editPelanggan,
   hapusPelanggan,
@@ -282,6 +281,9 @@ export function DetailPelangganScreen({
 
   const enterTxSelectionMode = (initialTxId?: string) => {
     if (transaksiList.length === 0) return;
+    if (initialTxId) {
+      triggerHaptic(15);
+    }
     setTxSelectionMode(true);
     setSelectedTxIds(initialTxId ? new Set([initialTxId]) : new Set());
   };
@@ -460,8 +462,8 @@ export function DetailPelangganScreen({
         )
       }
       bottomBar={
-        txSelectionMode ? (
-          <FixedBottomBar>
+        <FixedBottomBar>
+          {txSelectionMode ? (
             <ClayButton
               variant="danger"
               size="lg"
@@ -472,8 +474,42 @@ export function DetailPelangganScreen({
             >
               {`Hapus Transaksi (${selectedTxIds.size})`}
             </ClayButton>
-          </FixedBottomBar>
-        ) : undefined
+          ) : (
+            <div className="grid grid-cols-3 gap-2.5">
+              <ClayButton
+                variant="debt"
+                size="md"
+                fullWidth
+                onClick={() => onCatatKasbon(pelanggan)}
+                className="flex-col gap-1 py-2 min-h-[54px] px-2 text-xs leading-tight"
+              >
+                <ArrowUpRight className="w-4 h-4 shrink-0" />
+                <span>+ Kasbon</span>
+              </ClayButton>
+              <ClayButton
+                variant="paid"
+                size="md"
+                fullWidth
+                disabled={pelanggan.sisaUtang <= 0}
+                onClick={() => onBayarCicil(pelanggan)}
+                className="flex-col gap-1 py-2 min-h-[54px] px-2 text-xs leading-tight"
+              >
+                <ArrowDownLeft className="w-4 h-4 shrink-0" />
+                <span>- Bayar</span>
+              </ClayButton>
+              <ClayButton
+                variant="secondary"
+                size="md"
+                fullWidth
+                onClick={() => onLihatNota(pelanggan)}
+                className="flex-col gap-1 py-2 min-h-[54px] px-2 text-xs leading-tight"
+              >
+                <ReceiptText className="w-4 h-4 shrink-0" />
+                <span>Lihat Nota</span>
+              </ClayButton>
+            </div>
+          )}
+        </FixedBottomBar>
       }
       overlay={
         <>
@@ -641,41 +677,6 @@ export function DetailPelangganScreen({
         ) : null}
       </ClayCard>
 
-      {!txSelectionMode ? (
-        <div className="grid grid-cols-3 gap-2">
-          <ClayButton
-            variant="debt"
-            size="md"
-            fullWidth
-            onClick={() => onCatatKasbon(pelanggan)}
-            className="flex-col gap-1 py-2.5 min-h-[60px] px-2 text-xs leading-tight"
-          >
-            <ArrowUpRight className="w-4 h-4 shrink-0" />
-            <span>+ Kasbon</span>
-          </ClayButton>
-          <ClayButton
-            variant="paid"
-            size="md"
-            fullWidth
-            onClick={() => onBayarCicil(pelanggan)}
-            className="flex-col gap-1 py-2.5 min-h-[60px] px-2 text-xs leading-tight"
-          >
-            <ArrowDownLeft className="w-4 h-4 shrink-0" />
-            <span>- Bayar</span>
-          </ClayButton>
-          <ClayButton
-            variant="secondary"
-            size="md"
-            fullWidth
-            onClick={() => onLihatNota(pelanggan)}
-            className="flex-col gap-1 py-2.5 min-h-[60px] px-2 text-xs leading-tight"
-          >
-            <ReceiptText className="w-4 h-4 shrink-0" />
-            <span>Lihat Nota</span>
-          </ClayButton>
-        </div>
-      ) : null}
-
       <section className="flex flex-col gap-2.5">
         <div className="flex items-center justify-between gap-2">
           <h2
@@ -695,10 +696,7 @@ export function DetailPelangganScreen({
           <EmptyState
             icon={<ReceiptText className="w-6 h-6" />}
             title="Belum ada transaksi"
-            description="Catat kasbon pertama pelanggan ini agar saldo dan nota tercatat otomatis."
-            actionLabel="Catat Kasbon"
-            actionIcon={<Plus className="w-4 h-4" />}
-            onAction={() => onCatatKasbon(pelanggan)}
+            description="Ketuk tombol + Kasbon di bawah untuk mulai mencatat transaksi pelanggan ini."
           />
         ) : (
           <div className="flex flex-col gap-2.5">

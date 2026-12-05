@@ -2,6 +2,7 @@
  * Custom React hooks lintas fitur (tema Soft Clay, status koneksi online/offline, toast, sesi warung).
  * Mengekspor hooks bersama yang dipakai oleh fitur.
  */
+export { triggerHaptic } from './haptic';
 export { useOnlineStatus } from './useOnlineStatus';
 export {
   detectPwaPlatform,
