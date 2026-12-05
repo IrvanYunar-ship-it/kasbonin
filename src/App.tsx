@@ -192,6 +192,7 @@ function AuthenticatedWorkspace({
   useEffect(() => {
     if (typeof window !== 'undefined') {
       window.scrollTo(0, 0);
+      document.querySelector('.app-shell-frame')?.scrollTo(0, 0);
     }
   }, [route]);
 

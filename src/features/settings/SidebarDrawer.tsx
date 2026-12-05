@@ -97,7 +97,7 @@ export function SidebarDrawer({
 
   return (
     <div
-      className="drawer-backdrop animate-fade-in fixed inset-0 z-50 flex justify-center sm:py-6 sm:px-4"
+      className="drawer-backdrop animate-fade-in fixed inset-0 z-50 flex justify-center sm:items-center sm:py-6 sm:px-4"
       style={{ background: 'var(--backdrop)' }}
       onClick={(event) => {
         if (event.target === event.currentTarget) {
@@ -106,7 +106,7 @@ export function SidebarDrawer({
       }}
     >
       <div
-        className="w-full sm:max-w-[390px] h-full flex sm:rounded-[34px] overflow-hidden"
+        className="w-full sm:max-w-[390px] h-full sm:h-[min(844px,calc(100dvh-3rem))] flex sm:rounded-[34px] overflow-hidden"
         onClick={(event) => {
           if (event.target === event.currentTarget) {
             onClose();
@@ -158,7 +158,7 @@ export function SidebarDrawer({
                 <SidebarMenuRow
                   icon={<BarChart3 className="w-4 h-4" />}
                   label="Rekap Mingguan"
-                  subtitle="Grafik kasbon & uang masuk"
+                  subtitle="Ringkasan & grafik 7 hari"
                   onClick={() => {
                     onClose();
                     onOpenRekap();
@@ -200,7 +200,7 @@ export function SidebarDrawer({
           </div>
 
           <div
-            className="px-4 pt-3 pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:p-4"
+            className="px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-4"
             style={{
               borderTop: '1px solid var(--border-input)',
             }}

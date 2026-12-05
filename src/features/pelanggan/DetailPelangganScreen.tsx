@@ -164,7 +164,7 @@ function TransaksiRow({
           className="text-sm font-extrabold tabular whitespace-nowrap"
           style={{ color: isUtang ? 'var(--debt)' : 'var(--paid)' }}
         >
-          {`${isUtang ? '+' : '-'} ${formatRupiah(tx.nominal)}`}
+          {`${isUtang ? '+' : '-'}${formatRupiah(tx.nominal)}`}
         </span>
         {!selectionMode ? (
           <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
@@ -484,10 +484,12 @@ export function DetailPelangganScreen({
                 size="md"
                 fullWidth
                 onClick={() => onCatatKasbon(pelanggan)}
-                className="flex-col gap-1 py-2 min-h-[54px] px-2 text-xs leading-tight"
+                className="py-2 min-h-[54px] px-2 text-xs leading-tight"
               >
-                <ArrowUpRight className="w-4 h-4 shrink-0" />
-                <span>+ Kasbon</span>
+                <span className="flex flex-col items-center justify-center gap-1">
+                  <ArrowUpRight className="w-4 h-4 shrink-0" />
+                  <span>+ Kasbon</span>
+                </span>
               </ClayButton>
               <ClayButton
                 variant="paid"
@@ -495,20 +497,24 @@ export function DetailPelangganScreen({
                 fullWidth
                 disabled={pelanggan.sisaUtang <= 0}
                 onClick={() => onBayarCicil(pelanggan)}
-                className="flex-col gap-1 py-2 min-h-[54px] px-2 text-xs leading-tight"
+                className="py-2 min-h-[54px] px-2 text-xs leading-tight"
               >
-                <ArrowDownLeft className="w-4 h-4 shrink-0" />
-                <span>- Bayar</span>
+                <span className="flex flex-col items-center justify-center gap-1">
+                  <ArrowDownLeft className="w-4 h-4 shrink-0" />
+                  <span>- Bayar</span>
+                </span>
               </ClayButton>
               <ClayButton
                 variant="secondary"
                 size="md"
                 fullWidth
                 onClick={() => onLihatNota(pelanggan)}
-                className="flex-col gap-1 py-2 min-h-[54px] px-2 text-xs leading-tight"
+                className="py-2 min-h-[54px] px-2 text-xs leading-tight"
               >
-                <ReceiptText className="w-4 h-4 shrink-0" />
-                <span>Lihat Nota</span>
+                <span className="flex flex-col items-center justify-center gap-1">
+                  <ReceiptText className="w-4 h-4 shrink-0" />
+                  <span>Lihat Nota</span>
+                </span>
               </ClayButton>
             </div>
           )}

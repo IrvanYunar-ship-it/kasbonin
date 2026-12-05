@@ -23,6 +23,27 @@ const PLOT_BOTTOM = 144;
 const PLOT_WIDTH = PLOT_RIGHT - PLOT_LEFT;
 const PLOT_HEIGHT = PLOT_BOTTOM - PLOT_TOP;
 
+function buildTopRoundedBarPath(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number,
+): string {
+  const r = Math.max(0, Math.min(radius, width / 2, height));
+  const right = x + width;
+  const bottom = y + height;
+  return [
+    `M ${x} ${bottom}`,
+    `L ${x} ${y + r}`,
+    `Q ${x} ${y} ${x + r} ${y}`,
+    `L ${right - r} ${y}`,
+    `Q ${right} ${y} ${right} ${y + r}`,
+    `L ${right} ${bottom}`,
+    'Z',
+  ].join(' ');
+}
+
 export function WeeklyBarChart({
   days,
   maxNominal,
@@ -90,14 +111,32 @@ export function WeeklyBarChart({
         >
           <defs>
             <linearGradient id={debtGradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--debt)" stopOpacity="0.88" />
+              <stop offset="0%" stopColor="var(--debt)" stopOpacity="0.72" />
               <stop offset="100%" stopColor="var(--debt)" stopOpacity="1" />
             </linearGradient>
             <linearGradient id={paidGradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--paid)" stopOpacity="0.85" />
+              <stop offset="0%" stopColor="var(--paid)" stopOpacity="0.72" />
               <stop offset="100%" stopColor="var(--paid)" stopOpacity="1" />
             </linearGradient>
           </defs>
+
+          {days.map((day, index) => {
+            const colX = PLOT_LEFT + colWidth * index;
+            const isSelected = selectedDay?.dateKey === day.dateKey;
+            return (
+              <rect
+                key={`bg-${day.dateKey}`}
+                x={colX + 2}
+                y={PLOT_TOP - 4}
+                width={Math.max(12, colWidth - 4)}
+                height={PLOT_HEIGHT + 4}
+                rx="8"
+                fill={isSelected ? 'var(--primary-tint)' : 'transparent'}
+                onClick={() => onSelectDay(day.dateKey)}
+                className="cursor-pointer"
+              />
+            );
+          })}
 
           {ticks.map((ratio) => {
             const y = PLOT_TOP + (1 - ratio) * PLOT_HEIGHT;
@@ -130,7 +169,6 @@ export function WeeklyBarChart({
           {days.map((day, index) => {
             const colX = PLOT_LEFT + colWidth * index;
             const centerX = colX + colWidth / 2;
-            const isSelected = selectedDay?.dateKey === day.dateKey;
 
             const utangHeight =
               scaleMax > 0 && day.totalUtang > 0
@@ -141,8 +179,14 @@ export function WeeklyBarChart({
                 ? Math.max(4, (day.totalBayar / scaleMax) * PLOT_HEIGHT)
                 : 0;
 
-            const utangX = centerX - barWidth - barGap / 2;
-            const bayarX = centerX + barGap / 2;
+            const hasUtang = utangHeight > 0;
+            const hasBayar = bayarHeight > 0;
+            const utangX =
+              hasUtang && hasBayar
+                ? centerX - barWidth - barGap / 2
+                : centerX - barWidth / 2;
+            const bayarX =
+              hasUtang && hasBayar ? centerX + barGap / 2 : centerX - barWidth / 2;
 
             return (
               <g
@@ -150,33 +194,28 @@ export function WeeklyBarChart({
                 onClick={() => onSelectDay(day.dateKey)}
                 className="cursor-pointer"
               >
-                <rect
-                  x={colX + 2}
-                  y={PLOT_TOP - 4}
-                  width={Math.max(12, colWidth - 4)}
-                  height={PLOT_HEIGHT + 8}
-                  rx="8"
-                  fill={isSelected ? 'var(--primary-tint)' : 'transparent'}
-                />
-
-                {utangHeight > 0 ? (
-                  <rect
-                    x={utangX}
-                    y={PLOT_BOTTOM - utangHeight}
-                    width={barWidth}
-                    height={utangHeight}
-                    rx="4"
+                {hasUtang ? (
+                  <path
+                    d={buildTopRoundedBarPath(
+                      utangX,
+                      PLOT_BOTTOM - utangHeight,
+                      barWidth,
+                      utangHeight,
+                      4,
+                    )}
                     fill={`url(#${debtGradId})`}
                   />
                 ) : null}
 
-                {bayarHeight > 0 ? (
-                  <rect
-                    x={bayarX}
-                    y={PLOT_BOTTOM - bayarHeight}
-                    width={barWidth}
-                    height={bayarHeight}
-                    rx="4"
+                {hasBayar ? (
+                  <path
+                    d={buildTopRoundedBarPath(
+                      bayarX,
+                      PLOT_BOTTOM - bayarHeight,
+                      barWidth,
+                      bayarHeight,
+                      4,
+                    )}
                     fill={`url(#${paidGradId})`}
                   />
                 ) : null}
@@ -185,7 +224,13 @@ export function WeeklyBarChart({
           })}
         </svg>
 
-        <div className="grid grid-cols-7 gap-1 pl-[38px] pr-1 mt-1">
+        <div
+          className="grid grid-cols-7 gap-0 mt-1"
+          style={{
+            paddingLeft: `${(PLOT_LEFT / SVG_WIDTH) * 100}%`,
+            paddingRight: `${((SVG_WIDTH - PLOT_RIGHT) / SVG_WIDTH) * 100}%`,
+          }}
+        >
           {days.map((day) => {
             const isSelected = selectedDay?.dateKey === day.dateKey;
             return (
@@ -195,7 +240,7 @@ export function WeeklyBarChart({
                 aria-pressed={isSelected}
                 aria-label={`${day.labelHariLengkap} ${day.labelTanggal}`}
                 onClick={() => onSelectDay(day.dateKey)}
-                className="clay-press rounded-[10px] py-1.5 flex flex-col items-center justify-center gap-0.5 text-[11px] cursor-pointer transition"
+                className="clay-press mx-0.5 rounded-[10px] py-1.5 flex flex-col items-center justify-center gap-0.5 text-[11px] cursor-pointer transition"
                 style={{
                   background: isSelected ? 'var(--primary-tint)' : 'transparent',
                   color: isSelected
@@ -254,26 +299,50 @@ export function WeeklyBarChart({
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold tabular"
-                style={{
-                  background: 'var(--debt-tint)',
-                  color: 'var(--debt)',
-                  border: '1px solid var(--debt-border)',
-                }}
+                style={
+                  selectedDay.totalUtang > 0
+                    ? {
+                        background: 'var(--debt-tint)',
+                        color: 'var(--debt)',
+                        border: '1px solid var(--debt-border)',
+                      }
+                    : {
+                        background: 'var(--surface-white)',
+                        color: 'var(--text-muted)',
+                        border: '1px solid var(--border-input)',
+                      }
+                }
               >
                 <ArrowUpRight className="w-3 h-3 shrink-0" />
-                <span>{`+${formatRupiah(selectedDay.totalUtang)}`}</span>
+                <span>
+                  {selectedDay.totalUtang > 0
+                    ? `+${formatRupiah(selectedDay.totalUtang)}`
+                    : 'Rp 0'}
+                </span>
               </span>
 
               <span
                 className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold tabular"
-                style={{
-                  background: 'var(--paid-tint)',
-                  color: 'var(--paid)',
-                  border: '1px solid var(--paid-border)',
-                }}
+                style={
+                  selectedDay.totalBayar > 0
+                    ? {
+                        background: 'var(--paid-tint)',
+                        color: 'var(--paid)',
+                        border: '1px solid var(--paid-border)',
+                      }
+                    : {
+                        background: 'var(--surface-white)',
+                        color: 'var(--text-muted)',
+                        border: '1px solid var(--border-input)',
+                      }
+                }
               >
                 <ArrowDownLeft className="w-3 h-3 shrink-0" />
-                <span>{`-${formatRupiah(selectedDay.totalBayar)}`}</span>
+                <span>
+                  {selectedDay.totalBayar > 0
+                    ? `-${formatRupiah(selectedDay.totalBayar)}`
+                    : 'Rp 0'}
+                </span>
               </span>
             </div>
           ) : (

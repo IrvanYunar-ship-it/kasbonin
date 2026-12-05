@@ -170,21 +170,28 @@ export function RekapMingguanScreen({
           subtitle={session.namaWarung}
           leftAction={
             <IconButton aria-label="Kembali" onClick={onBack}>
-              <ArrowLeft className="w-5 h-5" />
+              <ArrowLeft className="w-4 h-4" />
             </IconButton>
           }
           rightAction={
             rekap.jumlahTransaksi > 0 ? (
-              <IconButton
-                aria-label="Salin ringkasan mingguan"
+              <button
+                type="button"
                 onClick={handleCopySummary}
+                aria-label="Salin ringkasan mingguan"
+                className="clay-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 min-h-[38px] text-xs font-bold cursor-pointer"
+                style={{
+                  background: copied ? 'var(--paid-tint)' : 'var(--surface-white)',
+                  color: copied ? 'var(--paid)' : 'var(--text-primary)',
+                  border: copied
+                    ? '1px solid var(--paid-border)'
+                    : '1px solid var(--border-input)',
+                  boxShadow: 'var(--clay-input-shadow)',
+                }}
               >
-                {copied ? (
-                  <Check className="w-4 h-4" style={{ color: 'var(--paid)' }} />
-                ) : (
-                  <Copy className="w-4 h-4" />
-                )}
-              </IconButton>
+                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copied ? 'Tersalin' : 'Salin'}</span>
+              </button>
             ) : null
           }
         />
@@ -241,7 +248,7 @@ export function RekapMingguanScreen({
           </IconButton>
         </div>
 
-        {weekOffset < 0 ? (
+        {weekOffset < 0 && rekap.jumlahTransaksi > 0 ? (
           <div className="flex justify-center">
             <button
               type="button"
@@ -262,7 +269,13 @@ export function RekapMingguanScreen({
       {rekap.jumlahTransaksi === 0 ? (
         <EmptyState
           icon={<BarChart3 className="w-7 h-7" />}
-          title="Belum ada transaksi pekan ini"
+          title={
+            weekOffset === 0
+              ? 'Belum ada transaksi minggu ini'
+              : weekOffset === -1
+                ? 'Belum ada transaksi minggu lalu'
+                : 'Tidak ada transaksi di pekan ini'
+          }
           description="Catatan kasbon dan pembayaran pada rentang tanggal ini akan muncul otomatis di sini."
           actionLabel={weekOffset < 0 ? 'Kembali ke Minggu Ini' : 'Lihat Minggu Lalu'}
           onAction={() => setWeekOffset((prev) => (prev < 0 ? 0 : -1))}
@@ -292,10 +305,10 @@ export function RekapMingguanScreen({
                 </span>
               </div>
               <div
-                className="text-base font-extrabold tabular tracking-tight"
+                className="text-base font-extrabold tabular tracking-tight truncate"
                 style={{ color: 'var(--debt)' }}
               >
-                {`+${formatRupiah(rekap.totalUtang)}`}
+                {formatRupiah(rekap.totalUtang)}
               </div>
               <div
                 className="text-[11px] font-medium tabular"
@@ -326,10 +339,10 @@ export function RekapMingguanScreen({
                 </span>
               </div>
               <div
-                className="text-base font-extrabold tabular tracking-tight"
+                className="text-base font-extrabold tabular tracking-tight truncate"
                 style={{ color: 'var(--paid)' }}
               >
-                {`-${formatRupiah(rekap.totalBayar)}`}
+                {formatRupiah(rekap.totalBayar)}
               </div>
               <div
                 className="text-[11px] font-medium tabular"
@@ -406,7 +419,7 @@ export function RekapMingguanScreen({
                   borderTop: '1px solid var(--border-input)',
                 }}
               >
-                {`Pekan sebelumnya: Kasbon +${formatRupiah(rekap.prevTotalUtang)} · Bayar -${formatRupiah(rekap.prevTotalBayar)}`}
+                {`Pekan sebelumnya: Kasbon ${formatRupiah(rekap.prevTotalUtang)} · Masuk ${formatRupiah(rekap.prevTotalBayar)}`}
               </div>
             ) : null}
           </ClayCard>
@@ -433,8 +446,8 @@ export function RekapMingguanScreen({
               <Badge variant="neutral" label={`${rekap.jumlahTransaksi} catatan`} />
             </div>
 
-            <div className="flex flex-col gap-2">
-              {visibleActivities.map((item) => {
+            <ClayCard padding="none" className="overflow-hidden">
+              {visibleActivities.map((item, index) => {
                 const isBayar = item.transaksi.tipe === 'bayar';
                 const rowContent = (
                   <>
@@ -484,39 +497,35 @@ export function RekapMingguanScreen({
                   </>
                 );
 
+                const rowDividerStyle = {
+                  borderTop: index > 0 ? '1px solid var(--border-input)' : 'none',
+                };
+
                 if (item.pelangganAda) {
                   return (
-                    <ClayCard
+                    <button
                       key={item.transaksi.idTransaksi}
-                      padding="sm"
-                      interactive
-                      role="button"
-                      tabIndex={0}
+                      type="button"
                       onClick={() => onSelectPelanggan(item.transaksi.idPelanggan)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          onSelectPelanggan(item.transaksi.idPelanggan);
-                        }
-                      }}
-                      className="flex items-center gap-3 select-none"
+                      className="clay-press w-full px-3.5 py-3 flex items-center gap-3 text-left cursor-pointer bg-transparent hover:bg-[var(--bg-subtle)] transition select-none"
+                      style={rowDividerStyle}
                     >
                       {rowContent}
-                    </ClayCard>
+                    </button>
                   );
                 }
 
                 return (
-                  <ClayCard
+                  <div
                     key={item.transaksi.idTransaksi}
-                    padding="sm"
-                    className="flex items-center gap-3 opacity-80"
+                    className="w-full px-3.5 py-3 flex items-center gap-3 opacity-80"
+                    style={rowDividerStyle}
                   >
                     {rowContent}
-                  </ClayCard>
+                  </div>
                 );
               })}
-            </div>
+            </ClayCard>
 
             {rekap.aktivitas.length > INITIAL_ACTIVITY_LIMIT ? (
               <ClayButton

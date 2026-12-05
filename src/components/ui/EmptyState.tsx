@@ -39,7 +39,10 @@ export function EmptyState({
         <h3 className="m-0 text-sm font-extrabold" style={{ color: 'var(--text-primary)' }}>
           {title}
         </h3>
-        <p className="m-0 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+        <p
+          className="m-0 text-xs leading-relaxed text-balance"
+          style={{ color: 'var(--text-secondary)' }}
+        >
           {description}
         </p>
       </div>

@@ -390,10 +390,9 @@ export function BerandaScreen({
               className="flex flex-col gap-1"
               style={{
                 boxShadow: '0 8px 20px rgba(36, 22, 52, 0.14)',
-                border:
-                  filter === 'belum_lunas' && sort === 'terbesar' && summary.countBelumLunas > 0
-                    ? '1.5px solid var(--debt)'
-                    : undefined,
+                ...(filter === 'belum_lunas' && sort === 'terbesar' && summary.countBelumLunas > 0
+                  ? { border: '1.5px solid var(--debt)' }
+                  : {}),
               }}
             >
               <div

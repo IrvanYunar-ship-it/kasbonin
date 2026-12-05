@@ -217,7 +217,8 @@ export function PratinjauNotaScreen({
               size="lg"
               fullWidth
               loading={isSavingImage}
-              leftIcon={<Download className="w-4 h-4" />}
+              leftIcon={<Download className="w-4 h-4 shrink-0" />}
+              className="px-3 text-[13px] whitespace-nowrap"
               onClick={handleSaveImage}
             >
               Simpan Gambar
@@ -226,7 +227,8 @@ export function PratinjauNotaScreen({
               variant="primary"
               size="lg"
               fullWidth
-              leftIcon={<Send className="w-4 h-4" />}
+              leftIcon={<Send className="w-4 h-4 shrink-0" />}
+              className="px-3 text-[13px] whitespace-nowrap"
               onClick={handleSendWhatsApp}
             >
               Kirim WA
@@ -379,7 +381,7 @@ export function PratinjauNotaScreen({
       </article>
 
       <p
-        className="print-hide m-0 text-center text-[11px] leading-relaxed"
+        className="print-hide m-0 text-center text-[11px] leading-relaxed text-balance"
         style={{ color: 'var(--text-muted)' }}
       >
         Simpan struk sebagai gambar PNG atau bagikan langsung lewat WhatsApp.

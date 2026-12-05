@@ -35,26 +35,8 @@ function resolveChipStyle(variant: QuickChipVariant, active: boolean): CSSProper
     };
   }
 
-  if (variant === 'paid') {
-    return {
-      background: 'var(--paid-tint)',
-      color: 'var(--paid)',
-      border: '1.5px solid var(--paid-border)',
-      boxShadow: 'var(--clay-input-shadow)',
-    };
-  }
-
-  if (variant === 'debt') {
-    return {
-      background: 'var(--debt-tint)',
-      color: 'var(--debt)',
-      border: '1.5px solid var(--debt-border)',
-      boxShadow: 'var(--clay-input-shadow)',
-    };
-  }
-
   return {
-    background: 'var(--bg-subtle)',
+    background: 'var(--surface-white)',
     color: 'var(--text-secondary)',
     border: '1.5px solid var(--border-input)',
     boxShadow: 'var(--clay-input-shadow)',

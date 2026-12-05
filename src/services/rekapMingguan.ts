@@ -537,7 +537,7 @@ export function renderRekapCanvas(
   ctx.textAlign = 'center';
   ctx.fillStyle = colors.textPrimary;
   ctx.font = uiFont(16, 800);
-  ctx.fillText(warungName.trim() || 'Warung Kasbonin', width / 2, y);
+  ctx.fillText(warungName.trim() || 'Warung Kasbonin', width / 2, y, contentW);
 
   y += 20;
   ctx.fillStyle = colors.textSecondary;
@@ -564,7 +564,7 @@ export function renderRekapCanvas(
   ctx.font = uiFont(11, 700);
   ctx.fillText('↗ Kasbon Baru', contentLeft + 12, y + 22);
   ctx.font = uiFont(15, 800);
-  ctx.fillText(formatRupiah(rekap.totalUtang), contentLeft + 12, y + 44);
+  ctx.fillText(formatRupiah(rekap.totalUtang), contentLeft + 12, y + 44, boxW - 24);
   ctx.fillStyle = colors.textSecondary;
   ctx.font = uiFont(10.5, 600);
   ctx.fillText(`${rekap.jumlahKasbon} catatan`, contentLeft + 12, y + 61);
@@ -583,7 +583,7 @@ export function renderRekapCanvas(
   ctx.font = uiFont(11, 700);
   ctx.fillText('↙ Uang Masuk', box2X + 12, y + 22);
   ctx.font = uiFont(15, 800);
-  ctx.fillText(formatRupiah(rekap.totalBayar), box2X + 12, y + 44);
+  ctx.fillText(formatRupiah(rekap.totalBayar), box2X + 12, y + 44, boxW - 24);
   ctx.fillStyle = colors.textSecondary;
   ctx.font = uiFont(10.5, 600);
   ctx.fillText(`${rekap.jumlahBayar} pembayaran`, box2X + 12, y + 61);
@@ -610,7 +610,7 @@ export function renderRekapCanvas(
   ctx.textAlign = 'center';
   ctx.fillStyle = isDefisit ? colors.debt : colors.paid;
   ctx.font = uiFont(11.5, 700);
-  ctx.fillText(statusText, width / 2, y + 19);
+  ctx.fillText(statusText, width / 2, y + 19, contentW - 16);
 
   // Judul & Legenda Grafik
   y += 50;

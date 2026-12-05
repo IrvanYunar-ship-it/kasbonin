@@ -51,16 +51,16 @@
     inset 0 -4px 8px rgba(139, 92, 246, 0.08);
 
   --clay-hero-shadow:
-    0 16px 32px rgba(168, 85, 247, 0.28),
-    0 6px 14px rgba(236, 72, 153, 0.2),
-    inset 0 3px 6px rgba(255, 255, 255, 0.42),
-    inset 0 -5px 10px rgba(91, 33, 182, 0.34);
+    0 14px 28px rgba(168, 85, 247, 0.2),
+    0 5px 12px rgba(236, 72, 153, 0.14),
+    inset 0 2px 5px rgba(255, 255, 255, 0.28),
+    inset 0 -4px 8px rgba(91, 33, 182, 0.28);
 
   --clay-btn-shadow:
-    0 10px 20px rgba(168, 85, 247, 0.28),
-    0 4px 10px rgba(236, 72, 153, 0.18),
-    inset 0 2px 4px rgba(255, 255, 255, 0.45),
-    inset 0 -4px 6px rgba(109, 40, 217, 0.3);
+    0 8px 18px rgba(168, 85, 247, 0.2),
+    0 3px 8px rgba(236, 72, 153, 0.13),
+    inset 0 2px 4px rgba(255, 255, 255, 0.3),
+    inset 0 -3px 6px rgba(109, 40, 217, 0.24);
 
   --clay-btn-secondary-bg: linear-gradient(180deg, #FFFFFF 0%, #F7F1FE 100%);
   --clay-btn-secondary-shadow:
@@ -69,16 +69,16 @@
     inset 0 -3px 6px rgba(139, 92, 246, 0.08);
 
   --clay-btn-danger-shadow:
-    0 10px 20px rgba(225, 29, 116, 0.28),
-    0 4px 10px rgba(244, 114, 182, 0.2),
-    inset 0 2px 4px rgba(255, 255, 255, 0.4),
-    inset 0 -4px 6px rgba(159, 18, 57, 0.3);
+    0 8px 18px rgba(225, 29, 116, 0.2),
+    0 3px 8px rgba(244, 114, 182, 0.14),
+    inset 0 2px 4px rgba(255, 255, 255, 0.28),
+    inset 0 -3px 6px rgba(159, 18, 57, 0.24);
 
   --clay-btn-paid-shadow:
-    0 10px 20px rgba(124, 58, 237, 0.26),
-    0 4px 10px rgba(167, 139, 250, 0.2),
-    inset 0 2px 4px rgba(255, 255, 255, 0.4),
-    inset 0 -4px 6px rgba(91, 33, 182, 0.3);
+    0 8px 18px rgba(124, 58, 237, 0.19),
+    0 3px 8px rgba(167, 139, 250, 0.14),
+    inset 0 2px 4px rgba(255, 255, 255, 0.28),
+    inset 0 -3px 6px rgba(91, 33, 182, 0.24);
 
   --clay-input-shadow:
     inset 0 3px 6px rgba(124, 58, 237, 0.06),
@@ -133,15 +133,15 @@
     inset 0 -4px 8px rgba(192, 132, 252, 0.08);
   --clay-btn-secondary-bg: linear-gradient(180deg, #FFFFFF 0%, #FCF4FF 100%);
   --clay-hero-shadow:
-    0 16px 32px rgba(168, 85, 247, 0.28),
-    0 6px 14px rgba(236, 72, 153, 0.2),
-    inset 0 3px 6px rgba(255, 255, 255, 0.44),
-    inset 0 -5px 10px rgba(109, 40, 217, 0.28);
+    0 14px 28px rgba(168, 85, 247, 0.2),
+    0 5px 12px rgba(236, 72, 153, 0.14),
+    inset 0 2px 5px rgba(255, 255, 255, 0.3),
+    inset 0 -4px 8px rgba(109, 40, 217, 0.22);
   --clay-btn-shadow:
-    0 10px 20px rgba(168, 85, 247, 0.26),
-    0 4px 10px rgba(236, 72, 153, 0.18),
-    inset 0 2px 4px rgba(255, 255, 255, 0.44),
-    inset 0 -4px 6px rgba(109, 40, 217, 0.26);
+    0 8px 18px rgba(168, 85, 247, 0.19),
+    0 3px 8px rgba(236, 72, 153, 0.13),
+    inset 0 2px 4px rgba(255, 255, 255, 0.3),
+    inset 0 -3px 6px rgba(109, 40, 217, 0.21);
 }
 
 [data-theme="berry-velvet"] {
@@ -170,15 +170,15 @@
     inset 0 -4px 8px rgba(109, 40, 217, 0.09);
   --clay-btn-secondary-bg: linear-gradient(180deg, #FFFFFF 0%, #F3ECFD 100%);
   --clay-hero-shadow:
-    0 16px 32px rgba(109, 40, 217, 0.32),
-    0 6px 14px rgba(219, 39, 119, 0.22),
-    inset 0 3px 6px rgba(255, 255, 255, 0.36),
-    inset 0 -5px 10px rgba(59, 7, 100, 0.38);
+    0 14px 28px rgba(109, 40, 217, 0.23),
+    0 5px 12px rgba(219, 39, 119, 0.15),
+    inset 0 2px 5px rgba(255, 255, 255, 0.26),
+    inset 0 -4px 8px rgba(59, 7, 100, 0.3);
   --clay-btn-shadow:
-    0 10px 20px rgba(109, 40, 217, 0.3),
-    0 4px 10px rgba(219, 39, 119, 0.2),
-    inset 0 2px 4px rgba(255, 255, 255, 0.38),
-    inset 0 -4px 6px rgba(59, 7, 100, 0.35);
+    0 8px 18px rgba(109, 40, 217, 0.21),
+    0 3px 8px rgba(219, 39, 119, 0.14),
+    inset 0 2px 4px rgba(255, 255, 255, 0.28),
+    inset 0 -3px 6px rgba(59, 7, 100, 0.28);
 }
 
 .tabular {

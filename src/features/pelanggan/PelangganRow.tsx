@@ -110,7 +110,7 @@ export function PelangganRow({
         </div>
       </div>
 
-      <div className="shrink-0 text-right flex flex-col items-end gap-1">
+      <div className="shrink-0 text-right flex flex-col items-end gap-0.5">
         {isBelumLunas ? (
           <div className="flex flex-col items-end">
             <span
