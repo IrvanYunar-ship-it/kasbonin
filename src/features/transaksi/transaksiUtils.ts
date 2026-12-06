@@ -37,10 +37,35 @@ export interface KasbonItemRowError {
   harga?: string;
 }
 
+export type KasbonItemErrorField = keyof KasbonItemRowError;
+
 export interface KasbonItemsFormErrors {
   items?: string;
   itemErrors?: Record<string, KasbonItemRowError>;
   tanggal?: string;
+}
+
+export function clearKasbonItemError(
+  prev: KasbonItemsFormErrors,
+  itemId: string,
+  field: KasbonItemErrorField,
+): KasbonItemsFormErrors {
+  const existingRow = prev.itemErrors?.[itemId];
+  if (!existingRow?.[field]) {
+    return prev;
+  }
+  const nextRow: KasbonItemRowError = { ...existingRow, [field]: undefined };
+  const hasRowErrors = Boolean(nextRow.nama || nextRow.qty || nextRow.harga);
+  const nextItemErrors = { ...(prev.itemErrors ?? {}) };
+  if (hasRowErrors) {
+    nextItemErrors[itemId] = nextRow;
+  } else {
+    delete nextItemErrors[itemId];
+  }
+  return {
+    ...prev,
+    itemErrors: Object.keys(nextItemErrors).length > 0 ? nextItemErrors : undefined,
+  };
 }
 
 export interface KasbonFormErrors {

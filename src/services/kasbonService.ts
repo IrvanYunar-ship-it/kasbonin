@@ -10,12 +10,6 @@ import type {
 import { hitungUlangSaldo } from './saldo';
 import { syncManager } from './syncManager';
 
-export interface TambahPelangganInput {
-  idWarung: string;
-  nama: string;
-  catatan?: string;
-}
-
 export interface EditPelangganInput {
   nama: string;
   catatan?: string;
@@ -130,46 +124,6 @@ async function recalculatePelanggan(idPelanggan: string, now: string): Promise<P
 
   await localDb.pelanggan.put(updated);
   return updated;
-}
-
-export async function tambahPelanggan(input: TambahPelangganInput): Promise<Pelanggan> {
-  const nama = input.nama.trim().slice(0, 120);
-  if (!nama) {
-    throw new Error('Nama pelanggan wajib diisi.');
-  }
-
-  const nowDate = new Date();
-  const now = nowDate.toISOString();
-  const pelanggan: Pelanggan = {
-    idPelanggan: generateId(),
-    idWarung: input.idWarung,
-    nama,
-    catatan: (input.catatan ?? '').trim().slice(0, 500),
-    totalUtang: 0,
-    totalBayar: 0,
-    sisaUtang: 0,
-    status: 'lunas',
-    lastDate: todayNoonUtcIso(nowDate),
-    createdAt: now,
-    updatedAt: now,
-    syncStatus: 'pending',
-  };
-
-  await localDb.transaction(
-    'rw',
-    [localDb.pelanggan, localDb.transaksi, localDb.syncQueue, localDb.sessionMeta],
-    async () => {
-      await localDb.pelanggan.put(pelanggan);
-      await syncManager.simpanLokal({
-        entityType: 'pelanggan',
-        entityId: pelanggan.idPelanggan,
-        action: 'upsert',
-        payload: toCloudPayload(pelanggan),
-      });
-    },
-  );
-
-  return pelanggan;
 }
 
 export async function editPelanggan(

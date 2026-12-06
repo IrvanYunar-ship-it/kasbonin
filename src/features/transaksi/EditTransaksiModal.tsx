@@ -1,13 +1,15 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Trash2 } from 'lucide-react';
 import { ClayButton, ClayInput, Modal } from '../../components/ui';
-import { triggerHaptic, useToast } from '../../hooks';
+import { useToast } from '../../hooks';
 import { editTransaksi, hapusTransaksi, pulihkanTransaksi } from '../../services/kasbonService';
 import { formatRupiah } from '../../services/saldo';
 import type { Pelanggan, Transaksi } from '../../types/domain';
 import { KasbonItemListEditor } from './KasbonItemListEditor';
+import { KasbonModeTabs } from './KasbonModeTabs';
 import {
   buildCatatanBarangFromItems,
+  clearKasbonItemError,
   createEmptyKasbonItemDraft,
   dateInputToStoredTanggal,
   formatTanggalInputHelper,
@@ -19,6 +21,7 @@ import {
   type EditTransaksiFormErrors,
   type KasbonInputMode,
   type KasbonItemDraft,
+  type KasbonItemErrorField,
   type KasbonItemsFormErrors,
 } from './transaksiUtils';
 
@@ -74,23 +77,8 @@ export function EditTransaksiModal({
   const busy = isSaving || isDeleting;
   const todayStr = getTodayDateInputValue();
 
-  const handleClearItemError = (itemId: string, field: 'nama' | 'qty' | 'harga') => {
-    setItemsErrors((prev) => {
-      const existingRow = prev.itemErrors?.[itemId];
-      if (!existingRow?.[field]) return prev;
-      const nextRow = { ...existingRow, [field]: undefined };
-      const hasRowErrors = Boolean(nextRow.nama || nextRow.qty || nextRow.harga);
-      const nextItemErrors = { ...(prev.itemErrors ?? {}) };
-      if (hasRowErrors) {
-        nextItemErrors[itemId] = nextRow;
-      } else {
-        delete nextItemErrors[itemId];
-      }
-      return {
-        ...prev,
-        itemErrors: Object.keys(nextItemErrors).length > 0 ? nextItemErrors : undefined,
-      };
-    });
+  const handleClearItemError = (itemId: string, field: KasbonItemErrorField) => {
+    setItemsErrors((prev) => clearKasbonItemError(prev, itemId, field));
   };
 
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
@@ -267,54 +255,12 @@ export function EditTransaksiModal({
 
         <form id={formId} onSubmit={handleSave} noValidate className="flex flex-col gap-3.5">
           {isUtang ? (
-            <div
-              role="tablist"
-              aria-label="Mode edit kasbon"
-              className="grid grid-cols-2 gap-1.5 p-1.5 rounded-[16px]"
-              style={{
-                background: 'var(--bg-subtle)',
-                border: '1px solid var(--border-input)',
-              }}
-            >
-              {(
-                [
-                  { id: 'items', label: 'Rincian Barang' },
-                  { id: 'direct', label: 'Total Langsung' },
-                ] as const
-              ).map((tab) => {
-                const active = mode === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    disabled={busy}
-                    onClick={() => {
-                      if (mode !== tab.id) {
-                        triggerHaptic(8);
-                        setMode(tab.id);
-                      }
-                    }}
-                    className="clay-press min-h-[40px] rounded-[12px] px-2 py-1.5 text-xs font-extrabold whitespace-nowrap cursor-pointer transition disabled:opacity-55"
-                    style={
-                      active
-                        ? {
-                            background: 'var(--surface-white)',
-                            color: 'var(--text-primary)',
-                            boxShadow: 'var(--clay-btn-secondary-shadow)',
-                          }
-                        : {
-                            background: 'transparent',
-                            color: 'var(--text-secondary)',
-                          }
-                    }
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
+            <KasbonModeTabs
+              mode={mode}
+              onChange={setMode}
+              disabled={busy}
+              ariaLabel="Mode edit kasbon"
+            />
           ) : null}
 
           {isUtang && mode === 'items' ? (

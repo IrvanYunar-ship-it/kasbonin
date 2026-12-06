@@ -1,3 +1,4 @@
+import { copyTextToClipboard, downloadBlobFile } from '../../services/browserExport';
 import type {
   ApiErrorResponse,
   AuthLoginRequest,
@@ -88,37 +89,7 @@ export async function regenerateRecoveryCode(
 }
 
 export async function copyRecoveryCodeToClipboard(code: string): Promise<boolean> {
-  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(code);
-      return true;
-    } catch {
-      // Lanjutkan ke fallback textarea di bawah
-    }
-  }
-
-  if (typeof document === 'undefined') {
-    return false;
-  }
-
-  const textarea = document.createElement('textarea');
-  textarea.value = code;
-  textarea.setAttribute('readonly', '');
-  textarea.style.position = 'fixed';
-  textarea.style.opacity = '0';
-  document.body.appendChild(textarea);
-  textarea.select();
-
-  let copied = false;
-  try {
-    copied = document.execCommand('copy');
-  } catch {
-    copied = false;
-  } finally {
-    document.body.removeChild(textarea);
-  }
-
-  return copied;
+  return copyTextToClipboard(code);
 }
 
 export function downloadRecoveryCodeFile(code: string, namaWarung?: string): void {
@@ -137,14 +108,5 @@ export function downloadRecoveryCodeFile(code: string, namaWarung?: string): voi
   ];
 
   const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
-  const objectUrl = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = objectUrl;
-  anchor.download = 'kode-pemulihan-kasbonin.txt';
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  setTimeout(() => {
-    URL.revokeObjectURL(objectUrl);
-  }, 1000);
+  downloadBlobFile(blob, 'kode-pemulihan-kasbonin.txt');
 }

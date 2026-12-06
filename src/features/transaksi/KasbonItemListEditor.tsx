@@ -9,6 +9,7 @@ import {
   hitungSubtotalItem,
   hitungTotalItems,
   type KasbonItemDraft,
+  type KasbonItemErrorField,
   type KasbonItemsFormErrors,
 } from './transaksiUtils';
 
@@ -16,7 +17,7 @@ export interface KasbonItemListEditorProps {
   items: KasbonItemDraft[];
   onChange: (nextItems: KasbonItemDraft[]) => void;
   errors?: KasbonItemsFormErrors;
-  onClearItemError?: (itemId: string, field: 'nama' | 'qty' | 'harga') => void;
+  onClearItemError?: (itemId: string, field: KasbonItemErrorField) => void;
   onClearGlobalError?: () => void;
   disabled?: boolean;
   autoFocusFirst?: boolean;

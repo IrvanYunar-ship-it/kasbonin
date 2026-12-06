@@ -101,11 +101,31 @@ import {
   editTransaksi,
   hapusTransaksi,
   pulihkanTransaksi,
-  tambahPelanggan,
   ubahNamaWarungLokal,
 } from './kasbonService';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function seedPelanggan(
+  overrides: Partial<Pelanggan> & { idWarung: string; nama: string },
+): Pelanggan {
+  const now = '2026-12-05T10:00:00.000Z';
+  const pelanggan: Pelanggan = {
+    idPelanggan: crypto.randomUUID(),
+    catatan: '',
+    totalUtang: 0,
+    totalBayar: 0,
+    sisaUtang: 0,
+    status: 'lunas',
+    lastDate: '2026-12-05T12:00:00.000Z',
+    createdAt: now,
+    updatedAt: now,
+    syncStatus: 'synced',
+    ...overrides,
+  };
+  state.pelanggan.set(pelanggan.idPelanggan, pelanggan);
+  return pelanggan;
+}
 
 describe('kasbonService', () => {
   beforeEach(() => {
@@ -115,28 +135,8 @@ describe('kasbonService', () => {
     state.sessionMeta.clear();
   });
 
-  it('creates pelanggan with UUID v4, stores in localDb, and queues upsert', async () => {
-    const pelanggan = await tambahPelanggan({
-      idWarung: 'warung-1',
-      nama: 'Pelanggan 1',
-      catatan: 'Rumah sebelah',
-    });
-
-    expect(pelanggan.idPelanggan).toMatch(UUID_REGEX);
-    expect(pelanggan.status).toBe('lunas');
-    expect(pelanggan.sisaUtang).toBe(0);
-    expect(pelanggan.syncStatus).toBe('pending');
-    expect(state.pelanggan.get(pelanggan.idPelanggan)).toEqual(pelanggan);
-    expect(state.syncQueue).toHaveLength(1);
-    expect(state.syncQueue[0]).toMatchObject({
-      entityType: 'pelanggan',
-      entityId: pelanggan.idPelanggan,
-      action: 'upsert',
-    });
-  });
-
   it('records transactions, recalculates saldo, supports delete and undo restore', async () => {
-    const pelanggan = await tambahPelanggan({
+    const pelanggan = seedPelanggan({
       idWarung: 'warung-1',
       nama: 'Pelanggan 2',
     });
@@ -180,7 +180,7 @@ describe('kasbonService', () => {
   });
 
   it('throws without leaving orphan transaction when pulihkanTransaksi runs after customer deletion', async () => {
-    const pelanggan = await tambahPelanggan({
+    const pelanggan = seedPelanggan({
       idWarung: 'warung-1',
       nama: 'Pelanggan Sementara',
     });
@@ -220,7 +220,8 @@ describe('kasbonService', () => {
   });
 
   it('validates input edge cases (empty names, zero nominal, missing records)', async () => {
-    await expect(tambahPelanggan({ idWarung: 'w', nama: '   ' })).rejects.toThrow(
+    const existing = seedPelanggan({ idWarung: 'w', nama: 'Pelanggan Valid' });
+    await expect(editPelanggan(existing.idPelanggan, { nama: '   ' })).rejects.toThrow(
       'Nama pelanggan wajib diisi.',
     );
     await expect(editPelanggan('tidak-ada', { nama: 'Baru' })).rejects.toThrow(
@@ -249,7 +250,7 @@ describe('kasbonService', () => {
   });
 
   it('rejects non-positive nominal and does not queue anything', async () => {
-    const pelanggan = await tambahPelanggan({ idWarung: 'w', nama: 'Pelanggan Nominal' });
+    const pelanggan = seedPelanggan({ idWarung: 'w', nama: 'Pelanggan Nominal' });
     const queueBefore = state.syncQueue.length;
     for (const nominal of [0, -500]) {
       await expect(
@@ -267,22 +268,25 @@ describe('kasbonService', () => {
   });
 
   it('trims and truncates pelanggan name and catatan', async () => {
-    const pelanggan = await tambahPelanggan({
+    const created = await catatKasbonPelangganBaru({
       idWarung: 'w',
-      nama: '  ' + 'A'.repeat(200) + '  ',
-      catatan: 'B'.repeat(900),
+      namaPelanggan: '  ' + 'A'.repeat(200) + '  ',
+      catatanPelanggan: 'B'.repeat(900),
+      nominal: 10_000,
+      catatanBarang: 'Tes',
+      tanggal: '2026-12-05T12:00:00.000Z',
     });
-    expect(pelanggan.nama).toHaveLength(120);
-    expect(pelanggan.catatan).toHaveLength(500);
+    expect(created.pelanggan.nama).toHaveLength(120);
+    expect(created.pelanggan.catatan).toHaveLength(500);
 
-    const edited = await editPelanggan(pelanggan.idPelanggan, { nama: '  Nama Baru  ' });
+    const edited = await editPelanggan(created.pelanggan.idPelanggan, { nama: '  Nama Baru  ' });
     expect(edited.nama).toBe('Nama Baru');
     expect(edited.catatan).toHaveLength(500);
     expect(edited.syncStatus).toBe('pending');
   });
 
   it('flips status to lunas when payments cover the debt and recalculates after edit', async () => {
-    const pelanggan = await tambahPelanggan({ idWarung: 'w', nama: 'Pelanggan Lunas' });
+    const pelanggan = seedPelanggan({ idWarung: 'w', nama: 'Pelanggan Lunas' });
     await catatTransaksi({
       idWarung: 'w',
       idPelanggan: pelanggan.idPelanggan,
@@ -312,7 +316,7 @@ describe('kasbonService', () => {
   });
 
   it('records itemized utang, updates items, clears items with null, and preserves items on restore', async () => {
-    const pelanggan = await tambahPelanggan({ idWarung: 'w', nama: 'Pelanggan Barang' });
+    const pelanggan = seedPelanggan({ idWarung: 'w', nama: 'Pelanggan Barang' });
 
     const created = await catatTransaksi({
       idWarung: 'w',
@@ -384,6 +388,8 @@ describe('kasbonService', () => {
     expect(directRes.pelanggan.sisaUtang).toBe(45_000);
     expect(directRes.pelanggan.status).toBe('belum_lunas');
     expect(directRes.pelanggan.lastDate).toBe('2026-12-06T12:00:00.000Z');
+    expect(directRes.pelanggan.syncStatus).toBe('pending');
+    expect(directRes.transaksi.syncStatus).toBe('pending');
     expect(state.pelanggan.get(directRes.pelanggan.idPelanggan)).toEqual(directRes.pelanggan);
     expect(state.transaksi.get(directRes.transaksi.idTransaksi)).toEqual(directRes.transaksi);
     expect(state.syncQueue.map((item) => item.entityType)).toEqual(['pelanggan', 'transaksi']);

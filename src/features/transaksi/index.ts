@@ -9,10 +9,12 @@ export {
   KasbonItemListEditor,
   type KasbonItemListEditorProps,
 } from './KasbonItemListEditor';
+export { KasbonModeTabs, type KasbonModeTabsProps } from './KasbonModeTabs';
 export {
   addQuickNominal,
   BAYAR_QUICK_CHIPS,
   buildCatatanBarangFromItems,
+  clearKasbonItemError,
   createEmptyKasbonItemDraft,
   dateInputToStoredTanggal,
   formatTanggalInputHelper,
@@ -35,6 +37,7 @@ export {
   type KasbonFormErrors,
   type KasbonInputMode,
   type KasbonItemDraft,
+  type KasbonItemErrorField,
   type KasbonItemRowError,
   type KasbonItemsFormErrors,
   type QuickNominalChip,

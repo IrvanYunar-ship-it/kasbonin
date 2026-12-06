@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AppShell } from './components/layout';
 import { AppLogo, ToastViewport } from './components/ui';
 import {
@@ -7,17 +7,14 @@ import {
   loadPendingRecovery,
   logoutWarung,
 } from './features/auth';
-import { PratinjauNotaScreen } from './features/nota';
 import {
   BerandaScreen,
   DetailPelangganScreen,
   PilihPelangganSheet,
 } from './features/pelanggan';
-import { RekapMingguanScreen } from './features/rekap';
 import {
   AboutAppModal,
   LogoutConfirmDialog,
-  PengaturanAkunScreen,
   SidebarDrawer,
   ThemePickerSheet,
 } from './features/settings';
@@ -41,6 +38,28 @@ import {
 import { syncManager } from './services/syncManager';
 import type { WarungProfile } from './types/api';
 import type { Pelanggan, Transaksi, WarungSession } from './types/domain';
+
+const RekapMingguanScreen = lazy(() =>
+  import('./features/rekap').then((m) => ({ default: m.RekapMingguanScreen })),
+);
+const PratinjauNotaScreen = lazy(() =>
+  import('./features/nota').then((m) => ({ default: m.PratinjauNotaScreen })),
+);
+const PengaturanAkunScreen = lazy(() =>
+  import('./features/settings/PengaturanAkunScreen').then((m) => ({
+    default: m.PengaturanAkunScreen,
+  })),
+);
+
+function RouteLoadingFallback() {
+  return (
+    <AppShell contentClassName="gap-4 pt-4">
+      <div className="clay-skeleton h-12 rounded-[16px]" />
+      <div className="clay-skeleton h-32 rounded-[22px]" />
+      <div className="clay-skeleton h-48 rounded-[22px]" />
+    </AppShell>
+  );
+}
 
 type WorkspaceRoute =
   | { name: 'beranda' }
@@ -521,105 +540,107 @@ function AuthenticatedWorkspace({
 
   return (
     <>
-      {route.name === 'rekap-mingguan' ? (
-        <RekapMingguanScreen
-          key="rekap-mingguan"
-          session={session}
-          onBack={() => goBack({ name: 'beranda' })}
-          onSelectPelanggan={(idPelanggan) =>
-            navigateTo({ name: 'detail-pelanggan', idPelanggan })
-          }
-        />
-      ) : route.name === 'pengaturan' ? (
-        <PengaturanAkunScreen
-          key="pengaturan"
-          session={session}
-          onBack={() => goBack({ name: 'beranda' })}
-          onSessionUpdated={onSetSession}
-          onUpdateNamaLokal={onUpdateNamaWarung}
-          onManualSync={handleManualSync}
-          onRequestLogout={() => setLogoutConfirmOpen(true)}
-          onSessionExpired={handleSessionExpired}
-        />
-      ) : route.name === 'catat-kasbon-baru' ? (
-        <CatatKasbonScreen
-          key={`catat-kasbon-baru-${route.draftPelanggan.nama}`}
-          idWarung={session.idWarung}
-          draftPelanggan={route.draftPelanggan}
-          onBack={() => goBack({ name: 'beranda' })}
-          onSuccess={(createdIdPelanggan) =>
-            navigateTo(
-              { name: 'detail-pelanggan', idPelanggan: createdIdPelanggan },
-              { replace: true },
-            )
-          }
-        />
-      ) : route.name === 'catat-kasbon' ? (
-        <CatatKasbonScreen
-          key={`catat-kasbon-${route.idPelanggan}`}
-          idWarung={session.idWarung}
-          idPelanggan={route.idPelanggan}
-          onBack={() =>
-            goBack({ name: 'detail-pelanggan', idPelanggan: route.idPelanggan })
-          }
-          onSuccess={(targetIdPelanggan) =>
-            goBack({ name: 'detail-pelanggan', idPelanggan: targetIdPelanggan })
-          }
-        />
-      ) : route.name === 'bayar-cicil' ? (
-        <BayarCicilScreen
-          key={`bayar-cicil-${route.idPelanggan}`}
-          idWarung={session.idWarung}
-          idPelanggan={route.idPelanggan}
-          onBack={() =>
-            goBack({ name: 'detail-pelanggan', idPelanggan: route.idPelanggan })
-          }
-          onSuccess={() =>
-            goBack({ name: 'detail-pelanggan', idPelanggan: route.idPelanggan })
-          }
-        />
-      ) : route.name === 'pratinjau-nota' ? (
-        <PratinjauNotaScreen
-          key={`pratinjau-nota-${route.idPelanggan}`}
-          warungName={session.namaWarung}
-          idPelanggan={route.idPelanggan}
-          onBack={() =>
-            goBack({ name: 'detail-pelanggan', idPelanggan: route.idPelanggan })
-          }
-        />
-      ) : route.name === 'detail-pelanggan' ? (
-        <DetailPelangganScreen
-          key={`detail-pelanggan-${route.idPelanggan}`}
-          idPelanggan={route.idPelanggan}
-          onBack={() => goBack({ name: 'beranda' })}
-          onCatatKasbon={(pelanggan) => {
-            setEditingTxState(null);
-            navigateTo({ name: 'catat-kasbon', idPelanggan: pelanggan.idPelanggan });
-          }}
-          onBayarCicil={(pelanggan) => {
-            setEditingTxState(null);
-            navigateTo({ name: 'bayar-cicil', idPelanggan: pelanggan.idPelanggan });
-          }}
-          onLihatNota={(pelanggan) => {
-            setEditingTxState(null);
-            navigateTo({ name: 'pratinjau-nota', idPelanggan: pelanggan.idPelanggan });
-          }}
-          onEditTransaksi={(tx, pelanggan) =>
-            setEditingTxState({ transaksi: tx, pelanggan })
-          }
-        />
-      ) : (
-        <BerandaScreen
-          key="beranda"
-          session={session}
-          onOpenSidebar={() => setSidebarOpen(true)}
-          onOpenCatatKasbon={() => setPilihPelangganOpen(true)}
-          onSelectPelanggan={(pelanggan) =>
-            navigateTo({ name: 'detail-pelanggan', idPelanggan: pelanggan.idPelanggan })
-          }
-          onManualSync={handleManualSync}
-        />
-      )}
+      <Suspense fallback={<RouteLoadingFallback />}>
+        {route.name === 'rekap-mingguan' ? (
+          <RekapMingguanScreen
+            key="rekap-mingguan"
+            session={session}
+            onBack={() => goBack({ name: 'beranda' })}
+            onSelectPelanggan={(idPelanggan) =>
+              navigateTo({ name: 'detail-pelanggan', idPelanggan })
+            }
+          />
+        ) : route.name === 'pengaturan' ? (
+          <PengaturanAkunScreen
+            key="pengaturan"
+            session={session}
+            onBack={() => goBack({ name: 'beranda' })}
+            onSessionUpdated={onSetSession}
+            onUpdateNamaLokal={onUpdateNamaWarung}
+            onManualSync={handleManualSync}
+            onRequestLogout={() => setLogoutConfirmOpen(true)}
+            onSessionExpired={handleSessionExpired}
+          />
+        ) : route.name === 'catat-kasbon-baru' ? (
+          <CatatKasbonScreen
+            key={`catat-kasbon-baru-${route.draftPelanggan.nama}`}
+            idWarung={session.idWarung}
+            draftPelanggan={route.draftPelanggan}
+            onBack={() => goBack({ name: 'beranda' })}
+            onSuccess={(createdIdPelanggan) =>
+              navigateTo(
+                { name: 'detail-pelanggan', idPelanggan: createdIdPelanggan },
+                { replace: true },
+              )
+            }
+          />
+        ) : route.name === 'catat-kasbon' ? (
+          <CatatKasbonScreen
+            key={`catat-kasbon-${route.idPelanggan}`}
+            idWarung={session.idWarung}
+            idPelanggan={route.idPelanggan}
+            onBack={() =>
+              goBack({ name: 'detail-pelanggan', idPelanggan: route.idPelanggan })
+            }
+            onSuccess={(targetIdPelanggan) =>
+              goBack({ name: 'detail-pelanggan', idPelanggan: targetIdPelanggan })
+            }
+          />
+        ) : route.name === 'bayar-cicil' ? (
+          <BayarCicilScreen
+            key={`bayar-cicil-${route.idPelanggan}`}
+            idWarung={session.idWarung}
+            idPelanggan={route.idPelanggan}
+            onBack={() =>
+              goBack({ name: 'detail-pelanggan', idPelanggan: route.idPelanggan })
+            }
+            onSuccess={() =>
+              goBack({ name: 'detail-pelanggan', idPelanggan: route.idPelanggan })
+            }
+          />
+        ) : route.name === 'pratinjau-nota' ? (
+          <PratinjauNotaScreen
+            key={`pratinjau-nota-${route.idPelanggan}`}
+            warungName={session.namaWarung}
+            idPelanggan={route.idPelanggan}
+            onBack={() =>
+              goBack({ name: 'detail-pelanggan', idPelanggan: route.idPelanggan })
+            }
+          />
+        ) : route.name === 'detail-pelanggan' ? (
+          <DetailPelangganScreen
+            key={`detail-pelanggan-${route.idPelanggan}`}
+            idPelanggan={route.idPelanggan}
+            onBack={() => goBack({ name: 'beranda' })}
+            onCatatKasbon={(pelanggan) => {
+              setEditingTxState(null);
+              navigateTo({ name: 'catat-kasbon', idPelanggan: pelanggan.idPelanggan });
+            }}
+            onBayarCicil={(pelanggan) => {
+              setEditingTxState(null);
+              navigateTo({ name: 'bayar-cicil', idPelanggan: pelanggan.idPelanggan });
+            }}
+            onLihatNota={(pelanggan) => {
+              setEditingTxState(null);
+              navigateTo({ name: 'pratinjau-nota', idPelanggan: pelanggan.idPelanggan });
+            }}
+            onEditTransaksi={(tx, pelanggan) =>
+              setEditingTxState({ transaksi: tx, pelanggan })
+            }
+          />
+        ) : (
+          <BerandaScreen
+            key="beranda"
+            session={session}
+            onOpenSidebar={() => setSidebarOpen(true)}
+            onOpenCatatKasbon={() => setPilihPelangganOpen(true)}
+            onSelectPelanggan={(pelanggan) =>
+              navigateTo({ name: 'detail-pelanggan', idPelanggan: pelanggan.idPelanggan })
+            }
+            onManualSync={handleManualSync}
+          />
+        )}
+      </Suspense>
 
       <PilihPelangganSheet
         open={pilihPelangganOpen}

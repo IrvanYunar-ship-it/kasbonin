@@ -1,5 +1,6 @@
 import type { Pelanggan, Transaksi } from '../types/domain';
-import { defaultNotaPrinter, formatTanggalCetak } from './notaPrinter';
+import { copyTextToClipboard, downloadBlobFile } from './browserExport';
+import { formatTanggalCetak } from './notaPrinter';
 import { formatRupiah } from './saldo';
 
 export const HARI_SINGKAT = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'] as const;
@@ -375,7 +376,7 @@ export function buatTeksRekapMingguan(
 }
 
 export async function salinTeksRekap(text: string): Promise<boolean> {
-  return defaultNotaPrinter.salinTeksNota(text);
+  return copyTextToClipboard(text);
 }
 
 interface RekapCanvasThemeColors {
@@ -730,23 +731,10 @@ export async function unduhGambarRekap(
   tanggalCetak?: Date | string,
 ): Promise<boolean> {
   const blob = await eksporRekapPNG(warungName, rekap, tanggalCetak);
-  if (!blob || typeof document === 'undefined' || typeof URL === 'undefined') {
+  if (!blob) {
     return false;
   }
 
   const filename = `rekap-mingguan-${rekap.range.startDateKey}-sd-${rekap.range.endDateKey}.png`;
-  const objectUrl = URL.createObjectURL(blob);
-
-  const anchor = document.createElement('a');
-  anchor.href = objectUrl;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-
-  setTimeout(() => {
-    URL.revokeObjectURL(objectUrl);
-  }, 1000);
-
-  return true;
+  return downloadBlobFile(blob, filename);
 }

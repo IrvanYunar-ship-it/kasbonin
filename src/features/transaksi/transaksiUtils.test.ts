@@ -3,6 +3,7 @@ import {
   addQuickNominal,
   BAYAR_QUICK_CHIPS,
   buildCatatanBarangFromItems,
+  clearKasbonItemError,
   createEmptyKasbonItemDraft,
   dateInputToStoredTanggal,
   formatTanggalInputHelper,
@@ -20,6 +21,7 @@ import {
   validateEditTransaksiForm,
   validateKasbonForm,
   validateKasbonItemsForm,
+  type KasbonItemsFormErrors,
 } from './transaksiUtils';
 
 describe('transaksiUtils', () => {
@@ -250,5 +252,37 @@ describe('transaksiUtils', () => {
       { nama: 'Barang B', qty: 1, harga: 12_000 },
     ]);
     expect(validResult.totalNominal).toBe(22_000);
+  });
+
+  it('clears individual item errors without dropping sibling or global errors', () => {
+    const initial: KasbonItemsFormErrors = {
+      items: 'Global error',
+      tanggal: 'Tanggal tidak valid.',
+      itemErrors: {
+        r1: { nama: 'Nama wajib', harga: 'Harga wajib' },
+        r2: { qty: 'Qty tidak valid' },
+      },
+    };
+
+    expect(clearKasbonItemError(initial, 'r1', 'qty')).toBe(initial);
+    expect(clearKasbonItemError(initial, 'missing', 'nama')).toBe(initial);
+
+    const step1 = clearKasbonItemError(initial, 'r1', 'nama');
+    expect(step1.itemErrors).toEqual({
+      r1: { harga: 'Harga wajib' },
+      r2: { qty: 'Qty tidak valid' },
+    });
+    expect(step1.items).toBe('Global error');
+    expect(step1.tanggal).toBe('Tanggal tidak valid.');
+
+    const step2 = clearKasbonItemError(step1, 'r1', 'harga');
+    expect(step2.itemErrors).toEqual({
+      r2: { qty: 'Qty tidak valid' },
+    });
+
+    const step3 = clearKasbonItemError(step2, 'r2', 'qty');
+    expect(step3.itemErrors).toBeUndefined();
+    expect(step3.items).toBe('Global error');
+    expect(step3.tanggal).toBe('Tanggal tidak valid.');
   });
 });
