@@ -8,13 +8,12 @@ export interface FixedBottomBarProps {
 export function FixedBottomBar({ children, className = '' }: FixedBottomBarProps) {
   return (
     <div
-      className={`bottom-bar sticky bottom-0 z-30 mt-auto px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-4 backdrop-blur-md ${className}`.trim()}
+      className={`bottom-bar sticky bottom-0 z-30 mt-auto px-4 pt-6 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:pb-4 pointer-events-none ${className}`.trim()}
       style={{
-        background: 'var(--clay-bottom-bar-bg)',
-        borderTop: '1px solid var(--border-input)',
+        background: 'linear-gradient(to top, var(--bg-app) 68%, transparent 100%)',
       }}
     >
-      {children}
+      <div className="pointer-events-auto">{children}</div>
     </div>
   );
 }

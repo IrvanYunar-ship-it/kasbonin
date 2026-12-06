@@ -1,5 +1,6 @@
 :root,
 [data-theme="violet-pink"] {
+  color-scheme: light;
   --bg-outer: radial-gradient(circle at 14% 16%, #F3E8FF 0%, #FCE7F3 48%, #EDE9FE 100%);
   --bg-app: #F7F3FB;
   --bg-subtle: #F1EBF8;
@@ -121,6 +122,7 @@
 }
 
 [data-theme="warung-segar"] {
+  color-scheme: light;
   --bg-outer: radial-gradient(circle at 14% 16%, #F3EFE6 0%, #ECFDF5 52%, #F5F0E6 100%);
   --bg-app: #FAF7F2;
   --bg-subtle: #F2ECE1;

@@ -338,129 +338,140 @@ export function BerandaScreen({
     >
       {!selectionMode ? (
         <div className="flex flex-col">
-          <div
-            className="px-4 pt-[calc(0.875rem+env(safe-area-inset-top))] pb-14 rounded-b-[28px]"
-            style={{
-              background: 'var(--brand-grad)',
-              boxShadow: 'var(--clay-hero-shadow)',
-            }}
+          <header
+            className="px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-2 flex items-center justify-between gap-2"
+            style={{ background: 'var(--bg-app)' }}
           >
-            <div className="flex items-center justify-between gap-2">
-              <IconButton
-                variant="onDark"
-                aria-label="Buka menu navigasi"
-                onClick={onOpenSidebar}
+            <IconButton
+              variant="surface"
+              aria-label="Buka menu navigasi"
+              onClick={onOpenSidebar}
+            >
+              <Menu className="w-4 h-4" />
+            </IconButton>
+
+            <div className="flex-1 min-w-0 flex flex-col items-center gap-1">
+              <h1
+                className="m-0 text-base font-extrabold tracking-tight truncate max-w-full"
+                style={{ color: 'var(--text-primary)' }}
               >
-                <Menu className="w-4 h-4" />
-              </IconButton>
-
-              <div className="flex-1 min-w-0 flex flex-col items-center gap-1">
-                <h1
-                  className="m-0 text-base font-extrabold tracking-tight truncate max-w-full"
-                  style={{ color: 'var(--text-on-brand)' }}
-                >
-                  {session.namaWarung}
-                </h1>
-                <ConnectionBadge
-                  isOnline={isOnline}
-                  isSyncing={isSyncing}
-                  pendingCount={pendingCount}
-                  onDark
-                  onClick={canTapSyncBadge ? handleSyncBadgeClick : undefined}
-                />
-              </div>
-
-              {pelangganList.length > 0 ? (
-                <IconButton
-                  variant="onDark"
-                  aria-label="Mode pilih pelanggan"
-                  onClick={() => enterSelectionWith()}
-                >
-                  <CheckSquare className="w-4 h-4" />
-                </IconButton>
-              ) : (
-                <div className="w-11 h-11 shrink-0" aria-hidden="true" />
-              )}
+                {session.namaWarung}
+              </h1>
+              <ConnectionBadge
+                isOnline={isOnline}
+                isSyncing={isSyncing}
+                pendingCount={pendingCount}
+                onClick={canTapSyncBadge ? handleSyncBadgeClick : undefined}
+              />
             </div>
-          </div>
 
-          <div className="px-4 -mt-10 relative z-10 grid grid-cols-2 gap-3">
-            <ClayCard
-              padding="sm"
-              interactive={pelangganList.length > 0}
-              role={pelangganList.length > 0 ? 'button' : undefined}
-              tabIndex={pelangganList.length > 0 ? 0 : undefined}
-              aria-label={pelangganList.length > 0 ? 'Filter kasbon belum lunas terbesar' : undefined}
-              onClick={pelangganList.length > 0 ? handleTotalKasbonCardClick : undefined}
-              onKeyDown={
-                pelangganList.length > 0
-                  ? (event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        handleTotalKasbonCardClick();
-                      }
-                    }
-                  : undefined
-              }
-              className="flex flex-col gap-1"
-              style={
-                isTopDebtFilter
-                  ? {
-                      border: '1.5px solid var(--debt)',
-                      background: 'var(--clay-card-bg)',
-                    }
-                  : undefined
-              }
+            {pelangganList.length > 0 ? (
+              <IconButton
+                variant="surface"
+                aria-label="Mode pilih pelanggan"
+                onClick={() => enterSelectionWith()}
+              >
+                <CheckSquare className="w-4 h-4" />
+              </IconButton>
+            ) : (
+              <div className="w-11 h-11 shrink-0" aria-hidden="true" />
+            )}
+          </header>
+
+          <div className="px-4 pt-1">
+            <div
+              className="rounded-[24px] p-3.5 grid grid-cols-2 gap-2.5"
+              style={{
+                background: 'var(--brand-grad)',
+                boxShadow: 'var(--clay-hero-shadow)',
+              }}
             >
               <div
-                className="flex items-center justify-between gap-1 text-xs font-bold whitespace-nowrap"
-                style={{ color: 'var(--debt)' }}
+                role={pelangganList.length > 0 ? 'button' : undefined}
+                tabIndex={pelangganList.length > 0 ? 0 : undefined}
+                aria-label={pelangganList.length > 0 ? 'Filter kasbon belum lunas terbesar' : undefined}
+                onClick={pelangganList.length > 0 ? handleTotalKasbonCardClick : undefined}
+                onKeyDown={
+                  pelangganList.length > 0
+                    ? (event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          handleTotalKasbonCardClick();
+                        }
+                      }
+                    : undefined
+                }
+                className={`rounded-[16px] p-2.5 flex flex-col gap-1 transition-colors ${
+                  pelangganList.length > 0 ? 'clay-press cursor-pointer' : ''
+                }`.trim()}
+                style={
+                  isTopDebtFilter
+                    ? {
+                        background: 'var(--surface-white)',
+                        border: '1.5px solid var(--debt)',
+                      }
+                    : {
+                        background: 'var(--on-dark-pill-bg)',
+                        border: '1px solid var(--on-dark-pill-border)',
+                      }
+                }
               >
-                <span className="inline-flex items-center gap-1 min-w-0">
-                  <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">Total Kasbon</span>
-                </span>
-                {pelangganList.length > 0 ? (
-                  <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                ) : null}
+                <div
+                  className="flex items-center justify-between gap-1 text-xs font-bold whitespace-nowrap"
+                  style={{ color: isTopDebtFilter ? 'var(--debt)' : 'var(--text-on-brand-soft)' }}
+                >
+                  <span className="inline-flex items-center gap-1 min-w-0">
+                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">Total Kasbon</span>
+                  </span>
+                  {pelangganList.length > 0 ? (
+                    <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  ) : null}
+                </div>
+                <div
+                  className="text-lg font-extrabold tabular tracking-tight truncate"
+                  style={{ color: isTopDebtFilter ? 'var(--text-primary)' : 'var(--text-on-brand)' }}
+                >
+                  {formatRupiah(summary.totalKasbon)}
+                </div>
+                <div
+                  className="text-xs font-medium tabular truncate"
+                  style={{ color: isTopDebtFilter ? 'var(--debt)' : 'var(--text-on-brand-soft)' }}
+                >
+                  {isTopDebtFilter
+                    ? 'Urut kasbon terbesar'
+                    : `${summary.countBelumLunas} belum lunas`}
+                </div>
               </div>
-              <div
-                className="text-xl font-extrabold tabular tracking-tight truncate"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                {formatRupiah(summary.totalKasbon)}
-              </div>
-              <div
-                className="text-xs font-medium tabular truncate"
-                style={{ color: isTopDebtFilter ? 'var(--debt)' : 'var(--text-secondary)' }}
-              >
-                {isTopDebtFilter
-                  ? 'Urut kasbon terbesar'
-                  : `${summary.countBelumLunas} belum lunas`}
-              </div>
-            </ClayCard>
 
-            <ClayCard padding="sm" className="flex flex-col gap-1">
               <div
-                className="flex items-center gap-1 text-xs font-bold whitespace-nowrap"
-                style={{ color: 'var(--paid)' }}
+                className="rounded-[16px] p-2.5 flex flex-col gap-1"
+                style={{
+                  background: 'var(--on-dark-pill-bg)',
+                  border: '1px solid var(--on-dark-pill-border)',
+                }}
               >
-                <ArrowDownLeft className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">Uang Masuk</span>
+                <div
+                  className="flex items-center gap-1 text-xs font-bold whitespace-nowrap"
+                  style={{ color: 'var(--text-on-brand-soft)' }}
+                >
+                  <ArrowDownLeft className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Uang Masuk</span>
+                </div>
+                <div
+                  className="text-lg font-extrabold tabular tracking-tight truncate"
+                  style={{ color: 'var(--text-on-brand)' }}
+                >
+                  {formatRupiah(summary.uangMasuk)}
+                </div>
+                <div
+                  className="text-xs font-medium tabular truncate"
+                  style={{ color: 'var(--text-on-brand-soft)' }}
+                >
+                  {`${summary.countLunas} pelanggan lunas`}
+                </div>
               </div>
-              <div
-                className="text-xl font-extrabold tabular tracking-tight truncate"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                {formatRupiah(summary.uangMasuk)}
-              </div>
-              <div
-                className="text-xs font-medium tabular truncate"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                {`${summary.countLunas} pelanggan lunas`}
-              </div>
-            </ClayCard>
+            </div>
           </div>
         </div>
       ) : null}

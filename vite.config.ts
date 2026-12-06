@@ -21,7 +21,7 @@ export default defineConfig({
         name: 'Kasbonin',
         short_name: 'Kasbonin',
         description: 'Catatan kasbon warung',
-        theme_color: '#7C3AED',
+        theme_color: '#F7F3FB',
         background_color: '#F7F3FB',
         display: 'standalone',
         lang: 'id',

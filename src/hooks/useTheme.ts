@@ -6,8 +6,8 @@ export const DEFAULT_THEME: ThemeName = 'violet-pink';
 const THEME_STORAGE_KEY = 'kasbonin:theme:v2';
 
 const THEME_COLORS: Record<ThemeName, string> = {
-  'violet-pink': '#7C3AED',
-  'warung-segar': '#059669',
+  'violet-pink': '#F7F3FB',
+  'warung-segar': '#FAF7F2',
   'berry-velvet': '#140D1E',
 };
 
