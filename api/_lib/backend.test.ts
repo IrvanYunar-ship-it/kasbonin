@@ -1,7 +1,7 @@
-import type { Context } from '@netlify/functions';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   SESSION_COOKIE_NAME,
+  buildSessionCookie,
   generateRecoveryCode,
   hashSecret,
   isValidRecoveryCode,
@@ -9,8 +9,8 @@ import {
   signSessionToken,
   verifySecret,
   verifySessionToken,
-} from './auth';
-import { authRegisterSchema, syncPushSchema } from './validation';
+} from './auth.js';
+import { authRegisterSchema, syncPushSchema } from './validation.js';
 
 interface MemoryDoc {
   data: Record<string, unknown>;
@@ -194,20 +194,19 @@ const mockFirestore = {
   },
 };
 
-vi.mock('./firebase', () => ({
+vi.mock('./firebase.js', () => ({
   getFirestoreDb: () => mockFirestore,
 }));
 
-import authLoginHandler from '../auth-login';
-import authLogoutHandler from '../auth-logout';
-import authMeHandler from '../auth-me';
-import authPasswordHandler from '../auth-password';
-import authRecoveryCodeHandler from '../auth-recovery-code';
-import authRegisterHandler from '../auth-register';
-import authResetHandler from '../auth-reset';
-import syncHandler from '../sync';
-
-const dummyContext = {} as Context;
+import authLoginHandler from '../auth-login.js';
+import authLogoutHandler from '../auth-logout.js';
+import authMeHandler from '../auth-me.js';
+import authPasswordHandler from '../auth-password.js';
+import authRecoveryCodeHandler from '../auth-recovery-code.js';
+import authRegisterHandler from '../auth-register.js';
+import authResetHandler from '../auth-reset.js';
+import healthHandler from '../health.js';
+import syncHandler from '../sync.js';
 
 function extractSessionCookieHeader(res: Response): string {
   const setCookie = res.headers.get('set-cookie');
@@ -256,18 +255,61 @@ describe('Backend edge cases', () => {
   });
 
   it('rejects unauthenticated sync and me requests', async () => {
-    const syncRes = await syncHandler(
+    const syncRes = await syncHandler.fetch(
       makeJsonRequest('http://localhost/api/sync', 'GET'),
-      dummyContext,
     );
     expect(syncRes.status).toBe(401);
-    const meRes = await authMeHandler(
+    const meRes = await authMeHandler.fetch(
       makeJsonRequest('http://localhost/api/auth-me', 'GET'),
-      dummyContext,
     );
     expect(meRes.status).toBe(401);
   });
+
+  it('adds Secure cookie flag only on HTTPS or hosted Vercel environments', () => {
+    const prevVercelEnv = process.env.VERCEL_ENV;
+    const prevVercel = process.env.VERCEL;
+    try {
+      delete process.env.VERCEL_ENV;
+      delete process.env.VERCEL;
+
+      const localCookie = buildSessionCookie(
+        'tok',
+        new Request('http://localhost/api/auth-login', { method: 'POST' }),
+      );
+      expect(localCookie).not.toContain('; Secure');
+
+      process.env.VERCEL_ENV = 'production';
+      const vercelCookie = buildSessionCookie(
+        'tok',
+        new Request('http://localhost/api/auth-login', { method: 'POST' }),
+      );
+      expect(vercelCookie).toContain('; Secure');
+    } finally {
+      if (prevVercelEnv === undefined) {
+        delete process.env.VERCEL_ENV;
+      } else {
+        process.env.VERCEL_ENV = prevVercelEnv;
+      }
+      if (prevVercel === undefined) {
+        delete process.env.VERCEL;
+      } else {
+        process.env.VERCEL = prevVercel;
+      }
+    }
+  });
+
+  it('returns status ok from GET /api/health', async () => {
+    const res = await healthHandler.fetch(
+      new Request('http://localhost/api/health', { method: 'GET' }),
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { status: string; service: string; timestamp: string };
+    expect(body.status).toBe('ok');
+    expect(body.service).toBe('kasbonin-api');
+    expect(typeof body.timestamp).toBe('string');
+  });
 });
+
 describe('Backend Helpers & Schemas', () => {
   beforeEach(() => {
     process.env.JWT_SECRET = 'test-secret-kasbonin-minimum-32-chars';
@@ -326,7 +368,7 @@ describe('Backend Helpers & Schemas', () => {
   });
 });
 
-describe('Netlify Auth & Sync Endpoints', () => {
+describe('Vercel API Auth & Sync Endpoints', () => {
   beforeEach(() => {
     process.env.JWT_SECRET = 'test-secret-kasbonin-minimum-32-chars';
     memoryStore.clear();
@@ -334,18 +376,16 @@ describe('Netlify Auth & Sync Endpoints', () => {
   });
 
   it('supports register, duplicate rejection, login, me GET/PATCH, and logout without exposing hashes', async () => {
-    const wrongMethodRes = await authRegisterHandler(
+    const wrongMethodRes = await authRegisterHandler.fetch(
       new Request('http://localhost/api/auth-register', { method: 'GET' }),
-      dummyContext,
     );
     expect(wrongMethodRes.status).toBe(405);
 
-    const registerRes = await authRegisterHandler(
+    const registerRes = await authRegisterHandler.fetch(
       makeJsonRequest('http://localhost/api/auth-register', 'POST', {
         namaWarung: 'Warung Nusantara',
         password: 'abcd',
       }),
-      dummyContext,
     );
     expect(registerRes.status).toBe(201);
     const registerBody = (await registerRes.json()) as {
@@ -357,127 +397,114 @@ describe('Netlify Auth & Sync Endpoints', () => {
     expect(JSON.stringify(registerBody)).not.toContain('passwordHash');
     expect(JSON.stringify(registerBody)).not.toContain('recoveryCodeHash');
 
-    const dupRes = await authRegisterHandler(
+    const dupRes = await authRegisterHandler.fetch(
       makeJsonRequest('http://localhost/api/auth-register', 'POST', {
         namaWarung: '  warung nusantara ',
         password: 'abcd',
       }),
-      dummyContext,
     );
     expect(dupRes.status).toBe(409);
 
-    const badLoginRes = await authLoginHandler(
+    const badLoginRes = await authLoginHandler.fetch(
       makeJsonRequest('http://localhost/api/auth-login', 'POST', {
         namaWarung: 'Warung Nusantara',
         password: 'wrong',
       }),
-      dummyContext,
     );
     expect(badLoginRes.status).toBe(401);
 
-    const loginRes = await authLoginHandler(
+    const loginRes = await authLoginHandler.fetch(
       makeJsonRequest('http://localhost/api/auth-login', 'POST', {
         namaWarung: 'warung nusantara',
         password: 'abcd',
       }),
-      dummyContext,
     );
     expect(loginRes.status).toBe(200);
     const cookie = extractSessionCookieHeader(loginRes);
     expect(cookie).toContain(`${SESSION_COOKIE_NAME}=`);
 
-    const unauthMeRes = await authMeHandler(
+    const unauthMeRes = await authMeHandler.fetch(
       new Request('http://localhost/api/auth-me', { method: 'GET' }),
-      dummyContext,
     );
     expect(unauthMeRes.status).toBe(401);
 
-    const meGetRes = await authMeHandler(
+    const meGetRes = await authMeHandler.fetch(
       makeJsonRequest('http://localhost/api/auth-me', 'GET', undefined, cookie),
-      dummyContext,
     );
     expect(meGetRes.status).toBe(200);
     const meGetBody = (await meGetRes.json()) as { warung: { namaWarung: string } };
     expect(meGetBody.warung.namaWarung).toBe('Warung Nusantara');
 
-    const mePatchRes = await authMeHandler(
+    const mePatchRes = await authMeHandler.fetch(
       makeJsonRequest(
         'http://localhost/api/auth-me',
         'PATCH',
         { namaWarung: 'Warung Sejahtera' },
         cookie,
       ),
-      dummyContext,
     );
     expect(mePatchRes.status).toBe(200);
     const mePatchBody = (await mePatchRes.json()) as { warung: { namaWarung: string } };
     expect(mePatchBody.warung.namaWarung).toBe('Warung Sejahtera');
 
-    const logoutRes = await authLogoutHandler(
+    const logoutRes = await authLogoutHandler.fetch(
       makeJsonRequest('http://localhost/api/auth-logout', 'POST', undefined, cookie),
-      dummyContext,
     );
     expect(logoutRes.status).toBe(200);
     expect(logoutRes.headers.get('set-cookie')).toContain('Max-Age=0');
   });
 
   it('supports password change, recovery code regeneration (invalidating old code), and password reset', async () => {
-    const regRes = await authRegisterHandler(
+    const regRes = await authRegisterHandler.fetch(
       makeJsonRequest('http://localhost/api/auth-register', 'POST', {
         namaWarung: 'Warung Harapan',
         password: 'pass1',
       }),
-      dummyContext,
     );
     const regBody = (await regRes.json()) as { recoveryCode: string };
     const cookie = extractSessionCookieHeader(regRes);
 
-    const badPassRes = await authPasswordHandler(
+    const badPassRes = await authPasswordHandler.fetch(
       makeJsonRequest(
         'http://localhost/api/auth-password',
         'POST',
         { passwordLama: 'salah', passwordBaru: 'pass2' },
         cookie,
       ),
-      dummyContext,
     );
     expect(badPassRes.status).toBe(400);
 
-    const passRes = await authPasswordHandler(
+    const passRes = await authPasswordHandler.fetch(
       makeJsonRequest(
         'http://localhost/api/auth-password',
         'POST',
         { passwordLama: 'pass1', passwordBaru: 'pass2' },
         cookie,
       ),
-      dummyContext,
     );
     expect(passRes.status).toBe(200);
     const refreshedCookie = extractSessionCookieHeader(passRes);
     expect(refreshedCookie).toContain(`${SESSION_COOKIE_NAME}=`);
 
     // Cookie lama sebelum ganti password harus ditolak (sessionVersion invalid)
-    const staleMeRes = await authMeHandler(
+    const staleMeRes = await authMeHandler.fetch(
       makeJsonRequest('http://localhost/api/auth-me', 'GET', undefined, cookie),
-      dummyContext,
     );
     expect(staleMeRes.status).toBe(401);
 
     // Cookie baru dari respons ganti password harus tetap aktif
-    const freshMeRes = await authMeHandler(
+    const freshMeRes = await authMeHandler.fetch(
       makeJsonRequest('http://localhost/api/auth-me', 'GET', undefined, refreshedCookie),
-      dummyContext,
     );
     expect(freshMeRes.status).toBe(200);
 
-    const regenRes = await authRecoveryCodeHandler(
+    const regenRes = await authRecoveryCodeHandler.fetch(
       makeJsonRequest(
         'http://localhost/api/auth-recovery-code',
         'POST',
         { password: 'pass2' },
         refreshedCookie,
       ),
-      dummyContext,
     );
     expect(regenRes.status).toBe(200);
     const regenBody = (await regenRes.json()) as { recoveryCode: string };
@@ -485,51 +512,46 @@ describe('Netlify Auth & Sync Endpoints', () => {
 
     // Kode lama tidak boleh berlaku lagi (jika kebetulan sama, lewati cek kode lama)
     if (regenBody.recoveryCode !== regBody.recoveryCode) {
-      const oldCodeReset = await authResetHandler(
+      const oldCodeReset = await authResetHandler.fetch(
         makeJsonRequest('http://localhost/api/auth-reset', 'POST', {
           namaWarung: 'Warung Harapan',
           recoveryCode: regBody.recoveryCode,
           passwordBaru: 'pass3',
         }),
-        dummyContext,
       );
       expect(oldCodeReset.status).toBe(400);
     }
 
-    const resetRes = await authResetHandler(
+    const resetRes = await authResetHandler.fetch(
       makeJsonRequest('http://localhost/api/auth-reset', 'POST', {
         namaWarung: 'Warung Harapan',
         recoveryCode: regenBody.recoveryCode.toLowerCase(),
         passwordBaru: 'pass3',
       }),
-      dummyContext,
     );
     expect(resetRes.status).toBe(200);
 
     // Cookie sebelum reset password harus ikut invalid
-    const staleSyncAfterReset = await syncHandler(
+    const staleSyncAfterReset = await syncHandler.fetch(
       makeJsonRequest('http://localhost/api/sync', 'GET', undefined, refreshedCookie),
-      dummyContext,
     );
     expect(staleSyncAfterReset.status).toBe(401);
 
-    const loginAfterReset = await authLoginHandler(
+    const loginAfterReset = await authLoginHandler.fetch(
       makeJsonRequest('http://localhost/api/auth-login', 'POST', {
         namaWarung: 'Warung Harapan',
         password: 'pass3',
       }),
-      dummyContext,
     );
     expect(loginAfterReset.status).toBe(200);
   });
 
   it('supports idempotent POST /api/sync and GET /api/sync scoped to active warung', async () => {
-    const regRes = await authRegisterHandler(
+    const regRes = await authRegisterHandler.fetch(
       makeJsonRequest('http://localhost/api/auth-register', 'POST', {
         namaWarung: 'Warung Sync',
         password: 'pass1',
       }),
-      dummyContext,
     );
     const regBody = (await regRes.json()) as {
       warung: { idWarung: string; namaWarung: string };
@@ -537,7 +559,7 @@ describe('Netlify Auth & Sync Endpoints', () => {
     const cookie = extractSessionCookieHeader(regRes);
     const idWarung = regBody.warung.idWarung;
 
-    const pushRes = await syncHandler(
+    const pushRes = await syncHandler.fetch(
       makeJsonRequest(
         'http://localhost/api/sync',
         'POST',
@@ -597,7 +619,6 @@ describe('Netlify Auth & Sync Endpoints', () => {
         },
         cookie,
       ),
-      dummyContext,
     );
     expect(pushRes.status).toBe(200);
     const pushBody = (await pushRes.json()) as {
@@ -609,9 +630,8 @@ describe('Netlify Auth & Sync Endpoints', () => {
     expect(pushBody.failedIds).toBeUndefined();
     expect(pushRes.headers.get('set-cookie')).toContain(`${SESSION_COOKIE_NAME}=`);
 
-    const pullRes = await syncHandler(
+    const pullRes = await syncHandler.fetch(
       makeJsonRequest('http://localhost/api/sync', 'GET', undefined, cookie),
-      dummyContext,
     );
     expect(pullRes.status).toBe(200);
     const pullBody = (await pullRes.json()) as {
@@ -626,7 +646,7 @@ describe('Netlify Auth & Sync Endpoints', () => {
     expect(pullBody.transaksi[0].nominal).toBe(50_000);
 
     // Delete transaksi & idempotent re-delete
-    const deleteRes = await syncHandler(
+    const deleteRes = await syncHandler.fetch(
       makeJsonRequest(
         'http://localhost/api/sync',
         'POST',
@@ -654,21 +674,19 @@ describe('Netlify Auth & Sync Endpoints', () => {
         },
         cookie,
       ),
-      dummyContext,
     );
     expect(deleteRes.status).toBe(200);
     const deleteBody = (await deleteRes.json()) as { syncedIds: number[] };
     expect(deleteBody.syncedIds).toEqual([4, 5]);
 
-    const pullAfterDelete = await syncHandler(
+    const pullAfterDelete = await syncHandler.fetch(
       makeJsonRequest('http://localhost/api/sync', 'GET', undefined, cookie),
-      dummyContext,
     );
     const pullAfterBody = (await pullAfterDelete.json()) as { transaksi: unknown[] };
     expect(pullAfterBody.transaksi).toHaveLength(0);
 
     // Path injection on entityId must be rejected with HTTP 400
-    const pathInjectionRes = await syncHandler(
+    const pathInjectionRes = await syncHandler.fetch(
       makeJsonRequest(
         'http://localhost/api/sync',
         'POST',
@@ -687,22 +705,20 @@ describe('Netlify Auth & Sync Endpoints', () => {
         },
         cookie,
       ),
-      dummyContext,
     );
     expect(pathInjectionRes.status).toBe(400);
   });
 
   it('preserves itemized transaksi on sync round-trip, clears items on direct overwrite, and rejects malformed items', async () => {
-    const regRes = await authRegisterHandler(
+    const regRes = await authRegisterHandler.fetch(
       makeJsonRequest('http://localhost/api/auth-register', 'POST', {
         namaWarung: 'Warung Barang Sync',
         password: 'pass1',
       }),
-      dummyContext,
     );
     const cookie = extractSessionCookieHeader(regRes);
 
-    const pushItemizedRes = await syncHandler(
+    const pushItemizedRes = await syncHandler.fetch(
       makeJsonRequest(
         'http://localhost/api/sync',
         'POST',
@@ -753,7 +769,6 @@ describe('Netlify Auth & Sync Endpoints', () => {
         },
         cookie,
       ),
-      dummyContext,
     );
     expect(pushItemizedRes.status).toBe(200);
     const pushItemizedBody = (await pushItemizedRes.json()) as {
@@ -771,9 +786,8 @@ describe('Netlify Auth & Sync Endpoints', () => {
       }),
     ]);
 
-    const pull1 = await syncHandler(
+    const pull1 = await syncHandler.fetch(
       makeJsonRequest('http://localhost/api/sync', 'GET', undefined, cookie),
-      dummyContext,
     );
     const pull1Body = (await pull1.json()) as {
       transaksi: Array<{
@@ -788,7 +802,7 @@ describe('Netlify Auth & Sync Endpoints', () => {
     ]);
 
     // Overwrite same transaction without items (direct total mode) must remove old items in Firestore
-    const pushDirectRes = await syncHandler(
+    const pushDirectRes = await syncHandler.fetch(
       makeJsonRequest(
         'http://localhost/api/sync',
         'POST',
@@ -816,13 +830,11 @@ describe('Netlify Auth & Sync Endpoints', () => {
         },
         cookie,
       ),
-      dummyContext,
     );
     expect(pushDirectRes.status).toBe(200);
 
-    const pull2 = await syncHandler(
+    const pull2 = await syncHandler.fetch(
       makeJsonRequest('http://localhost/api/sync', 'GET', undefined, cookie),
-      dummyContext,
     );
     const pull2Body = (await pull2.json()) as {
       transaksi: Array<{
@@ -836,29 +848,27 @@ describe('Netlify Auth & Sync Endpoints', () => {
   });
 
   it('maintains transactional namaWarungKey uniqueness, releases old name on rename, and supports legacy accounts without sessionVersion', async () => {
-    const regA = await authRegisterHandler(
+    const regA = await authRegisterHandler.fetch(
       makeJsonRequest('http://localhost/api/auth-register', 'POST', {
         namaWarung: 'Warung Pertama',
         password: 'pass1',
       }),
-      dummyContext,
     );
     expect(regA.status).toBe(201);
     const cookieA = extractSessionCookieHeader(regA);
 
-    const regB = await authRegisterHandler(
+    const regB = await authRegisterHandler.fetch(
       makeJsonRequest('http://localhost/api/auth-register', 'POST', {
         namaWarung: 'Warung Kedua',
         password: 'pass1',
       }),
-      dummyContext,
     );
     expect(regB.status).toBe(201);
     const bodyB = (await regB.json()) as { warung: { idWarung: string } };
     const cookieB = extractSessionCookieHeader(regB);
 
     // Sync rename Warung B ke nama Warung Pertama harus mengembalikan failedItems warung_name_conflict
-    const conflictSyncRes = await syncHandler(
+    const conflictSyncRes = await syncHandler.fetch(
       makeJsonRequest(
         'http://localhost/api/sync',
         'POST',
@@ -877,7 +887,6 @@ describe('Netlify Auth & Sync Endpoints', () => {
         },
         cookieB,
       ),
-      dummyContext,
     );
     expect(conflictSyncRes.status).toBe(200);
     const conflictSyncBody = (await conflictSyncRes.json()) as {
@@ -894,23 +903,21 @@ describe('Netlify Auth & Sync Endpoints', () => {
     });
 
     // Rename Warung A ke nama baru melepaskan nama "Warung Pertama" agar bisa dipakai akun lain
-    const renameA = await authMeHandler(
+    const renameA = await authMeHandler.fetch(
       makeJsonRequest(
         'http://localhost/api/auth-me',
         'PATCH',
         { namaWarung: 'Warung Pertama Baru' },
         cookieA,
       ),
-      dummyContext,
     );
     expect(renameA.status).toBe(200);
 
-    const regC = await authRegisterHandler(
+    const regC = await authRegisterHandler.fetch(
       makeJsonRequest('http://localhost/api/auth-register', 'POST', {
         namaWarung: 'Warung Pertama',
         password: 'pass1',
       }),
-      dummyContext,
     );
     expect(regC.status).toBe(201);
 
@@ -929,11 +936,9 @@ describe('Netlify Auth & Sync Endpoints', () => {
       namaWarung: 'Warung Lama',
     });
     const legacyCookie = `${SESSION_COOKIE_NAME}=${encodeURIComponent(legacyToken)}`;
-    const legacyMe = await authMeHandler(
+    const legacyMe = await authMeHandler.fetch(
       makeJsonRequest('http://localhost/api/auth-me', 'GET', undefined, legacyCookie),
-      dummyContext,
     );
     expect(legacyMe.status).toBe(200);
   });
 });
-

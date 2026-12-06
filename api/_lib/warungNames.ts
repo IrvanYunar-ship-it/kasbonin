@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
-import type { WarungDoc } from './validation';
+import type { WarungDoc } from './validation.js';
 
 const WARUNG_NAMES_COLLECTION = 'warung_names';
 

@@ -40,7 +40,7 @@ export interface SyncStatusSnapshot {
 const SYNC_CHUNK_SIZE = 200;
 
 /**
- * Mengelola penyimpanan lokal (IndexedDB) dan sinkronisasi antrean ke Netlify Functions.
+ * Mengelola penyimpanan lokal (IndexedDB) dan sinkronisasi antrean ke Vercel Functions.
  * Selaras dengan class SyncManager pada StarUML.
  */
 export class SyncManager {

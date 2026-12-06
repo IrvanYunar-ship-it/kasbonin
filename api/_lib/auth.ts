@@ -155,6 +155,14 @@ export async function requireSession(req: Request): Promise<SessionPayload | nul
   return verifySessionToken(token);
 }
 
+function isHostedVercelEnv(): boolean {
+  return (
+    process.env.VERCEL_ENV === 'production' ||
+    process.env.VERCEL_ENV === 'preview' ||
+    process.env.VERCEL === '1'
+  );
+}
+
 function isSecureRequest(req?: Request): boolean {
   const forwardedProto = req?.headers
     .get('x-forwarded-proto')
@@ -167,19 +175,10 @@ function isSecureRequest(req?: Request): boolean {
   if (req?.url) {
     if (req.url.startsWith('https://')) return true;
     if (req.url.startsWith('http://')) {
-      return (
-        process.env.CONTEXT === 'production' ||
-        process.env.CONTEXT === 'deploy-preview' ||
-        process.env.CONTEXT === 'branch-deploy'
-      );
+      return isHostedVercelEnv();
     }
   }
-  return (
-    process.env.CONTEXT === 'production' ||
-    process.env.CONTEXT === 'deploy-preview' ||
-    process.env.CONTEXT === 'branch-deploy' ||
-    process.env.NODE_ENV === 'production'
-  );
+  return isHostedVercelEnv() || process.env.NODE_ENV === 'production';
 }
 
 export function buildSessionCookie(token: string, req?: Request): string {

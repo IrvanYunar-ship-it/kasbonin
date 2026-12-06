@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { errorResponse } from './http';
+import { errorResponse } from './http.js';
 
 export interface WarungDoc {
   namaWarung: string;

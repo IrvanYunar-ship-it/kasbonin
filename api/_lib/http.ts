@@ -1,5 +1,5 @@
 /**
- * Helper respons HTTP bersama untuk seluruh Netlify Functions v2.
+ * Helper respons HTTP bersama untuk seluruh Vercel Functions.
  */
 
 export function jsonResponse(data: unknown, init?: ResponseInit): Response {
