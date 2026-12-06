@@ -5,6 +5,7 @@ import {
   hitungUlangSaldo,
   isValidRecoveryCode,
   parseRupiah,
+  splitRupiah,
 } from './saldo';
 
 describe('saldo utilities', () => {
@@ -52,9 +53,11 @@ describe('saldo utilities', () => {
     expect(overpaid.progressPct).toBe(100);
   });
 
-  it('formats and parses Rupiah strings', () => {
+  it('formats, splits, and parses Rupiah strings', () => {
     expect(formatRupiah(50_000)).toBe('Rp 50.000');
     expect(formatRupiah(0)).toBe('Rp 0');
+    expect(splitRupiah(50_000)).toEqual({ prefix: 'Rp', angka: '50.000' });
+    expect(splitRupiah(-100)).toEqual({ prefix: 'Rp', angka: '0' });
     expect(parseRupiah('Rp 50.000')).toBe(50_000);
     expect(parseRupiah('')).toBe(0);
   });

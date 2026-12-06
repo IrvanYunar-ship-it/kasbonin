@@ -393,24 +393,28 @@ interface RekapCanvasThemeColors {
   paidBorder: string;
   primary: string;
   primaryPink: string;
+  brandStart: string;
+  brandEnd: string;
 }
 
 function readRekapThemeColors(): RekapCanvasThemeColors {
   const defaults: RekapCanvasThemeColors = {
-    bgApp: '#F7F3FB',
+    bgApp: '#F8F6FB',
     surfaceWhite: '#FFFFFF',
-    textPrimary: '#241634',
-    textSecondary: '#5C4B70',
-    textMuted: '#73608A',
-    borderInput: '#E6DCF4',
+    textPrimary: '#1F152E',
+    textSecondary: '#5B4E6E',
+    textMuted: '#7C6E90',
+    borderInput: '#EAE3F4',
     debt: '#E11D48',
     debtTint: '#FFF1F2',
     debtBorder: '#FECDD3',
     paid: '#059669',
     paidTint: '#ECFDF5',
     paidBorder: '#A7F3D0',
-    primary: '#7C3AED',
-    primaryPink: '#E11D74',
+    primary: '#6D28D9',
+    primaryPink: '#DB2777',
+    brandStart: '#6D28D9',
+    brandEnd: '#DB2777',
   };
 
   if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') {
@@ -423,6 +427,9 @@ function readRekapThemeColors(): RekapCanvasThemeColors {
     const value = styles.getPropertyValue(name).trim();
     return value || fallback;
   };
+
+  const primary = readVar('--primary', defaults.primary);
+  const primaryPink = readVar('--primary-pink', defaults.primaryPink);
 
   return {
     bgApp: readVar('--bg-app', defaults.bgApp),
@@ -437,8 +444,10 @@ function readRekapThemeColors(): RekapCanvasThemeColors {
     paid: readVar('--paid', defaults.paid),
     paidTint: readVar('--paid-tint', defaults.paidTint),
     paidBorder: readVar('--paid-border', defaults.paidBorder),
-    primary: readVar('--primary', defaults.primary),
-    primaryPink: readVar('--primary-pink', defaults.primaryPink),
+    primary,
+    primaryPink,
+    brandStart: readVar('--brand-start', primary),
+    brandEnd: readVar('--brand-end', primaryPink),
   };
 }
 
@@ -519,8 +528,8 @@ export function renderRekapCanvas(
   ctx.roundRect(cardX, cardY, cardW, cardH, 22);
   ctx.clip();
   const stripGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY);
-  stripGrad.addColorStop(0, colors.primary);
-  stripGrad.addColorStop(1, colors.primaryPink);
+  stripGrad.addColorStop(0, colors.brandStart);
+  stripGrad.addColorStop(1, colors.brandEnd);
   ctx.fillStyle = stripGrad;
   ctx.fillRect(cardX, cardY, cardW, 6);
   ctx.restore();

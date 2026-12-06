@@ -6,9 +6,9 @@ export const DEFAULT_THEME: ThemeName = 'violet-pink';
 const THEME_STORAGE_KEY = 'kasbonin:theme:v2';
 
 const THEME_COLORS: Record<ThemeName, string> = {
-  'violet-pink': '#F7F3FB',
+  'violet-pink': '#F8F6FB',
   'warung-segar': '#FAF7F2',
-  'berry-velvet': '#140D1E',
+  'berry-velvet': '#120C1C',
 };
 
 const themeListeners = new Set<(theme: ThemeName) => void>();
@@ -48,7 +48,7 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
   {
     id: 'warung-segar',
     label: 'Warung Segar',
-    description: 'Krem hangat & hijau',
+    description: 'Krem hangat & teal',
   },
   {
     id: 'berry-velvet',

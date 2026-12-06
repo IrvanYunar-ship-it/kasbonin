@@ -31,7 +31,7 @@ import {
   salinTeksRekap,
   unduhGambarRekap,
 } from '../../services/rekapMingguan';
-import { formatRupiah } from '../../services/saldo';
+import { formatRupiah, splitRupiah } from '../../services/saldo';
 import type { WarungSession } from '../../types/domain';
 import { WeeklyBarChart } from './WeeklyBarChart';
 
@@ -135,6 +135,8 @@ export function RekapMingguanScreen({
   }, [rekap.totalUtang, rekap.totalBayar]);
 
   const hasPrevWeekComparison = rekap.prevTotalUtang > 0 || rekap.prevTotalBayar > 0;
+  const totalUtangParts = splitRupiah(rekap.totalUtang);
+  const totalBayarParts = splitRupiah(rekap.totalBayar);
 
   const handleSelectChartDay = (dateKey: string) => {
     triggerHaptic(8);
@@ -321,14 +323,16 @@ export function RekapMingguanScreen({
                 <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
                 <span>Kasbon Baru</span>
               </div>
-              <div
-                className="text-xl font-extrabold tabular tracking-tight truncate"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                {formatRupiah(rekap.totalUtang)}
+              <div className="flex items-baseline gap-1 tabular truncate" style={{ color: 'var(--text-primary)' }}>
+                <span className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
+                  {totalUtangParts.prefix}
+                </span>
+                <span className="text-[22px] font-extrabold tracking-tight leading-none truncate">
+                  {totalUtangParts.angka}
+                </span>
               </div>
               <div
-                className="text-xs font-medium tabular truncate"
+                className="text-xs font-normal tabular truncate"
                 style={{ color: 'var(--text-secondary)' }}
               >
                 {`${rekap.jumlahKasbon} catatan`}
@@ -343,14 +347,16 @@ export function RekapMingguanScreen({
                 <ArrowDownLeft className="w-3.5 h-3.5 shrink-0" />
                 <span>Uang Masuk</span>
               </div>
-              <div
-                className="text-xl font-extrabold tabular tracking-tight truncate"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                {formatRupiah(rekap.totalBayar)}
+              <div className="flex items-baseline gap-1 tabular truncate" style={{ color: 'var(--text-primary)' }}>
+                <span className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
+                  {totalBayarParts.prefix}
+                </span>
+                <span className="text-[22px] font-extrabold tracking-tight leading-none truncate">
+                  {totalBayarParts.angka}
+                </span>
               </div>
               <div
-                className="text-xs font-medium tabular truncate"
+                className="text-xs font-normal tabular truncate"
                 style={{ color: 'var(--text-secondary)' }}
               >
                 {`${rekap.jumlahBayar} pembayaran`}
@@ -465,6 +471,7 @@ export function RekapMingguanScreen({
               days={rekap.days}
               maxNominal={rekap.maxNominalHarian}
               selectedDayKey={activeDayKey}
+              filteredDayKey={filteredDayKey}
               onSelectDay={handleSelectChartDay}
             />
           </ClayCard>
@@ -532,13 +539,13 @@ export function RekapMingguanScreen({
                       <div className="min-w-0 flex-1 flex flex-col gap-0.5">
                         <div className="flex items-center justify-between gap-2">
                           <span
-                            className="text-sm font-extrabold truncate flex-1 min-w-0"
+                            className="text-sm font-semibold truncate flex-1 min-w-0"
                             style={{ color: 'var(--text-primary)' }}
                           >
                             {item.namaPelanggan}
                           </span>
                           <span
-                            className="text-xs font-medium tabular whitespace-nowrap shrink-0"
+                            className="text-xs font-normal tabular whitespace-nowrap shrink-0"
                             style={{ color: 'var(--text-muted)' }}
                           >
                             {item.labelTanggal}
@@ -547,13 +554,13 @@ export function RekapMingguanScreen({
 
                         <div className="flex items-center justify-between gap-2">
                           <span
-                            className="text-xs truncate flex-1 min-w-0"
+                            className="text-xs font-normal truncate flex-1 min-w-0"
                             style={{ color: 'var(--text-secondary)' }}
                           >
                             {noteText}
                           </span>
                           <span
-                            className="inline-flex items-center gap-0.5 text-sm font-extrabold tabular whitespace-nowrap shrink-0"
+                            className="inline-flex items-center gap-0.5 text-sm font-bold tabular whitespace-nowrap shrink-0"
                             style={{ color: isBayar ? 'var(--paid)' : 'var(--debt)' }}
                           >
                             {isBayar ? (

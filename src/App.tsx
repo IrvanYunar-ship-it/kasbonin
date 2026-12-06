@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppShell } from './components/layout';
-import { AppLogo, ClayCard, ToastViewport } from './components/ui';
+import { AppLogo, ToastViewport } from './components/ui';
 import { AuthFlow, logoutWarung } from './features/auth';
 import { PratinjauNotaScreen } from './features/nota';
 import {
   BerandaScreen,
   DetailPelangganScreen,
-  TambahPelangganScreen,
+  PilihPelangganSheet,
 } from './features/pelanggan';
 import { RekapMingguanScreen } from './features/rekap';
 import {
@@ -20,6 +20,7 @@ import {
   BayarCicilScreen,
   CatatKasbonScreen,
   EditTransaksiModal,
+  type DraftPelangganBaru,
 } from './features/transaksi';
 import {
   ToastProvider,
@@ -30,6 +31,7 @@ import {
   useTheme,
   useToast,
   useWarungSession,
+  type PwaShortcutAction,
 } from './hooks';
 import { syncManager } from './services/syncManager';
 import type { WarungProfile } from './types/api';
@@ -37,9 +39,9 @@ import type { Pelanggan, Transaksi, WarungSession } from './types/domain';
 
 type WorkspaceRoute =
   | { name: 'beranda' }
-  | { name: 'tambah-pelanggan' }
   | { name: 'detail-pelanggan'; idPelanggan: string }
   | { name: 'catat-kasbon'; idPelanggan: string }
+  | { name: 'catat-kasbon-baru'; draftPelanggan: DraftPelangganBaru }
   | { name: 'bayar-cicil'; idPelanggan: string }
   | { name: 'pratinjau-nota'; idPelanggan: string }
   | { name: 'rekap-mingguan' }
@@ -52,7 +54,7 @@ interface KasboninHistoryState {
   overlay?: boolean;
 }
 
-function consumeShortcutActionFromWindow(): WorkspaceRoute | null {
+function consumeShortcutActionFromWindow(): PwaShortcutAction | null {
   if (typeof window === 'undefined') {
     return null;
   }
@@ -68,7 +70,7 @@ function consumeShortcutActionFromWindow(): WorkspaceRoute | null {
     window.location.hash,
   );
   window.history.replaceState(null, '', nextUrl);
-  return { name: action };
+  return action;
 }
 
 function ThemePickerSheetContainer({ onClose }: { onClose: () => void }) {
@@ -112,6 +114,7 @@ function AuthenticatedWorkspace({
   const { showToast, clearToasts } = useToast();
 
   const [route, setRoute] = useState<WorkspaceRoute>({ name: 'beranda' });
+  const [pilihPelangganOpen, setPilihPelangganOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [themeSheetOpen, setThemeSheetOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -132,6 +135,7 @@ function AuthenticatedWorkspace({
   routeRef.current = route;
 
   const hasAppOverlay =
+    pilihPelangganOpen ||
     sidebarOpen ||
     themeSheetOpen ||
     aboutOpen ||
@@ -139,6 +143,7 @@ function AuthenticatedWorkspace({
     editingTxState !== null;
 
   const closeAllOverlaysState = useCallback(() => {
+    setPilihPelangganOpen(false);
     setSidebarOpen(false);
     setThemeSheetOpen(false);
     setAboutOpen(false);
@@ -210,9 +215,11 @@ function AuthenticatedWorkspace({
     historyDepthRef.current = 0;
     overlayHistoryActiveRef.current = false;
 
-    const initialShortcutRoute = consumeShortcutActionFromWindow();
-    if (initialShortcutRoute) {
-      navigateTo(initialShortcutRoute);
+    const initialShortcutAction = consumeShortcutActionFromWindow();
+    if (initialShortcutAction === 'pengaturan') {
+      navigateTo({ name: 'pengaturan' });
+    } else if (initialShortcutAction === 'catat-kasbon') {
+      setPilihPelangganOpen(true);
     }
 
     const handlePopState = (event: PopStateEvent) => {
@@ -228,12 +235,20 @@ function AuthenticatedWorkspace({
         return;
       }
 
-      const shortcutRoute = consumeShortcutActionFromWindow();
-      if (shortcutRoute) {
+      const shortcutAction = consumeShortcutActionFromWindow();
+      if (shortcutAction === 'pengaturan') {
         closeAllOverlaysState();
         overlayHistoryActiveRef.current = false;
-        routeRef.current = shortcutRoute;
-        setRoute(shortcutRoute);
+        routeRef.current = { name: 'pengaturan' };
+        setRoute({ name: 'pengaturan' });
+        return;
+      }
+      if (shortcutAction === 'catat-kasbon') {
+        closeAllOverlaysState();
+        overlayHistoryActiveRef.current = false;
+        routeRef.current = { name: 'beranda' };
+        setRoute({ name: 'beranda' });
+        setPilihPelangganOpen(true);
         return;
       }
 
@@ -449,6 +464,7 @@ function AuthenticatedWorkspace({
     <>
       {route.name === 'rekap-mingguan' ? (
         <RekapMingguanScreen
+          key="rekap-mingguan"
           session={session}
           onBack={() => goBack({ name: 'beranda' })}
           onSelectPelanggan={(idPelanggan) =>
@@ -457,6 +473,7 @@ function AuthenticatedWorkspace({
         />
       ) : route.name === 'pengaturan' ? (
         <PengaturanAkunScreen
+          key="pengaturan"
           session={session}
           onBack={() => goBack({ name: 'beranda' })}
           onSessionUpdated={onSetSession}
@@ -465,30 +482,34 @@ function AuthenticatedWorkspace({
           onRequestLogout={() => setLogoutConfirmOpen(true)}
           onSessionExpired={handleSessionExpired}
         />
-      ) : route.name === 'tambah-pelanggan' ? (
-        <TambahPelangganScreen
+      ) : route.name === 'catat-kasbon-baru' ? (
+        <CatatKasbonScreen
+          key={`catat-kasbon-baru-${route.draftPelanggan.nama}`}
           idWarung={session.idWarung}
+          draftPelanggan={route.draftPelanggan}
           onBack={() => goBack({ name: 'beranda' })}
-          onSuccess={(created) =>
+          onSuccess={(createdIdPelanggan) =>
             navigateTo(
-              { name: 'detail-pelanggan', idPelanggan: created.idPelanggan },
+              { name: 'detail-pelanggan', idPelanggan: createdIdPelanggan },
               { replace: true },
             )
           }
         />
       ) : route.name === 'catat-kasbon' ? (
         <CatatKasbonScreen
+          key={`catat-kasbon-${route.idPelanggan}`}
           idWarung={session.idWarung}
           idPelanggan={route.idPelanggan}
           onBack={() =>
             goBack({ name: 'detail-pelanggan', idPelanggan: route.idPelanggan })
           }
-          onSuccess={() =>
-            goBack({ name: 'detail-pelanggan', idPelanggan: route.idPelanggan })
+          onSuccess={(targetIdPelanggan) =>
+            goBack({ name: 'detail-pelanggan', idPelanggan: targetIdPelanggan })
           }
         />
       ) : route.name === 'bayar-cicil' ? (
         <BayarCicilScreen
+          key={`bayar-cicil-${route.idPelanggan}`}
           idWarung={session.idWarung}
           idPelanggan={route.idPelanggan}
           onBack={() =>
@@ -500,6 +521,7 @@ function AuthenticatedWorkspace({
         />
       ) : route.name === 'pratinjau-nota' ? (
         <PratinjauNotaScreen
+          key={`pratinjau-nota-${route.idPelanggan}`}
           warungName={session.namaWarung}
           idPelanggan={route.idPelanggan}
           onBack={() =>
@@ -508,6 +530,7 @@ function AuthenticatedWorkspace({
         />
       ) : route.name === 'detail-pelanggan' ? (
         <DetailPelangganScreen
+          key={`detail-pelanggan-${route.idPelanggan}`}
           idPelanggan={route.idPelanggan}
           onBack={() => goBack({ name: 'beranda' })}
           onCatatKasbon={(pelanggan) => {
@@ -528,15 +551,28 @@ function AuthenticatedWorkspace({
         />
       ) : (
         <BerandaScreen
+          key="beranda"
           session={session}
           onOpenSidebar={() => setSidebarOpen(true)}
-          onAddPelanggan={() => navigateTo({ name: 'tambah-pelanggan' })}
+          onOpenCatatKasbon={() => setPilihPelangganOpen(true)}
           onSelectPelanggan={(pelanggan) =>
             navigateTo({ name: 'detail-pelanggan', idPelanggan: pelanggan.idPelanggan })
           }
           onManualSync={handleManualSync}
         />
       )}
+
+      <PilihPelangganSheet
+        open={pilihPelangganOpen}
+        idWarung={session.idWarung}
+        onClose={() => setPilihPelangganOpen(false)}
+        onSelectExisting={(pelanggan) =>
+          navigateTo({ name: 'catat-kasbon', idPelanggan: pelanggan.idPelanggan })
+        }
+        onCreateNewDraft={(draftPelanggan) =>
+          navigateTo({ name: 'catat-kasbon-baru', draftPelanggan })
+        }
+      />
 
       <EditTransaksiModal
         open={editingTxState !== null}
@@ -603,12 +639,12 @@ function KasboninRoot() {
     <>
       {isLoading ? (
         <AppShell contentClassName="justify-center items-center py-10">
-          <ClayCard padding="lg" className="w-full text-center flex flex-col items-center gap-3">
+          <div className="flex flex-col items-center gap-3 text-center">
             <AppLogo size="md" />
-            <p className="m-0 text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+            <p className="m-0 text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
               Memuat sesi warung...
             </p>
-          </ClayCard>
+          </div>
         </AppShell>
       ) : !isAuthenticated || !session ? (
         <AuthFlow onAuthenticated={handleAuthenticated} />

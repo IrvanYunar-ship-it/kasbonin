@@ -17,6 +17,7 @@ export interface ClaySingleInputProps
   multiline?: false;
   rows?: never;
   isCurrency?: boolean;
+  currencySize?: 'md' | 'lg';
   onNominalChange?: (nominal: number) => void;
 }
 
@@ -120,12 +121,15 @@ export function ClayInput(props: ClayInputProps) {
     name,
     type = 'text',
     isCurrency = false,
+    currencySize = 'md',
     onNominalChange,
     onChange,
     value,
     multiline: _multiline,
     ...inputProps
   } = props;
+
+  const isLargeCurrency = isCurrency && currencySize === 'lg';
 
   const inputId = id ?? generatedId;
   const isPassword = type === 'password';
@@ -183,8 +187,10 @@ export function ClayInput(props: ClayInputProps) {
       <div className="relative flex items-center">
         {isCurrency ? (
           <span
-            className="absolute left-3.5 text-sm font-extrabold select-none pointer-events-none"
-            style={{ color: 'var(--text-secondary)' }}
+            className={`absolute left-3.5 select-none pointer-events-none ${
+              isLargeCurrency ? 'text-sm font-bold' : 'text-sm font-extrabold'
+            }`}
+            style={{ color: isLargeCurrency ? 'var(--text-muted)' : 'var(--text-secondary)' }}
           >
             Rp
           </span>
@@ -207,9 +213,13 @@ export function ClayInput(props: ClayInputProps) {
           aria-invalid={Boolean(error)}
           maxLength={isCurrency ? (inputProps.maxLength ?? 18) : inputProps.maxLength}
           className={`clay-input w-full px-3.5 ${
-            isCurrency ? 'text-[15px] sm:text-sm font-bold' : 'text-sm font-semibold'
+            isLargeCurrency
+              ? 'min-h-[56px] text-[22px] font-extrabold tracking-tight'
+              : isCurrency
+                ? 'text-[15px] sm:text-sm font-bold'
+                : 'text-sm font-semibold'
           } ${isCurrency || isDate ? 'tabular' : ''} ${
-            isCurrency ? 'pl-10' : leftIcon ? 'pl-10' : ''
+            isLargeCurrency ? 'pl-11' : isCurrency || leftIcon ? 'pl-10' : ''
           } ${isPassword || isDate || effectiveRightSlot ? 'pr-12' : ''} ${
             error ? 'clay-input-error' : ''
           } ${className}`.trim()}

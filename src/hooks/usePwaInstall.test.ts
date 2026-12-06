@@ -72,8 +72,9 @@ describe('detectStandaloneMode', () => {
 });
 
 describe('parsePwaShortcutAction', () => {
-  it('parses valid shortcut actions', () => {
-    expect(parsePwaShortcutAction('?action=tambah-pelanggan')).toBe('tambah-pelanggan');
+  it('parses valid shortcut actions including legacy tambah-pelanggan alias', () => {
+    expect(parsePwaShortcutAction('?action=catat-kasbon')).toBe('catat-kasbon');
+    expect(parsePwaShortcutAction('?action=tambah-pelanggan')).toBe('catat-kasbon');
     expect(parsePwaShortcutAction('?action=pengaturan')).toBe('pengaturan');
     expect(parsePwaShortcutAction('?foo=1&action=pengaturan')).toBe('pengaturan');
     expect(parsePwaShortcutAction('action=pengaturan')).toBe('pengaturan');

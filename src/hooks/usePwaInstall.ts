@@ -10,7 +10,7 @@ export interface BeforeInstallPromptEvent extends Event {
 }
 
 export type PwaPlatform = 'ios' | 'android' | 'desktop';
-export type PwaShortcutAction = 'tambah-pelanggan' | 'pengaturan';
+export type PwaShortcutAction = 'catat-kasbon' | 'pengaturan';
 export type PwaInstallOutcome = 'accepted' | 'dismissed' | 'unavailable';
 
 export interface UsePwaInstallResult {
@@ -30,7 +30,7 @@ interface PwaInstallStore {
 }
 
 const VALID_SHORTCUT_ACTIONS = new Set<PwaShortcutAction>([
-  'tambah-pelanggan',
+  'catat-kasbon',
   'pengaturan',
 ]);
 
@@ -75,6 +75,9 @@ export function parsePwaShortcutAction(search: string): PwaShortcutAction | null
   const rawAction = new URLSearchParams(search).get('action');
   if (!rawAction) {
     return null;
+  }
+  if (rawAction === 'tambah-pelanggan') {
+    return 'catat-kasbon';
   }
   return VALID_SHORTCUT_ACTIONS.has(rawAction as PwaShortcutAction)
     ? (rawAction as PwaShortcutAction)

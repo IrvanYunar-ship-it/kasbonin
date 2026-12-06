@@ -144,7 +144,7 @@ export function BayarCicilScreen({
       <AppShell
         topBar={
           <TopBar
-            title="Bayar Kasbon"
+            title="Catat Pembayaran"
             leftAction={
               <IconButton aria-label="Kembali" onClick={onBack}>
                 <ArrowLeft className="w-4 h-4" />
@@ -165,7 +165,7 @@ export function BayarCicilScreen({
       <AppShell
         topBar={
           <TopBar
-            title="Bayar Kasbon"
+            title="Catat Pembayaran"
             leftAction={
               <IconButton aria-label="Kembali" onClick={onBack}>
                 <ArrowLeft className="w-4 h-4" />
@@ -295,6 +295,7 @@ export function BayarCicilScreen({
           <div className="flex flex-col gap-2.5">
             <ClayInput
               isCurrency
+              currencySize="lg"
               label="Jumlah Bayar (Rp) *"
               placeholder="0"
               autoFocus

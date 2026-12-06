@@ -15,9 +15,9 @@ export interface ClayButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>
 }
 
 const SIZE_CLASS: Record<ClayButtonSize, string> = {
-  sm: 'min-h-[38px] px-3.5 py-2 text-xs rounded-[14px]',
-  md: 'min-h-[46px] px-4 py-2.5 text-sm rounded-[16px]',
-  lg: 'min-h-[50px] px-5 py-3 text-sm rounded-[18px]',
+  sm: 'min-h-[38px] px-3.5 py-2 text-xs rounded-[12px]',
+  md: 'min-h-[46px] px-4 py-2.5 text-sm rounded-[14px]',
+  lg: 'min-h-[50px] px-5 py-3 text-sm rounded-[15px]',
 };
 
 const VARIANT_STYLE: Record<ClayButtonVariant, CSSProperties> = {

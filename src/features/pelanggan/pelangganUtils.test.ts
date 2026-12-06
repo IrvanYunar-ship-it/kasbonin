@@ -6,6 +6,7 @@ import {
   filterAndSortPelanggan,
   formatFullDate,
   formatShortDate,
+  getPelangganDisplayStatus,
 } from './pelangganUtils';
 
 const sampleList: Pelanggan[] = [
@@ -51,15 +52,36 @@ const sampleList: Pelanggan[] = [
     updatedAt: '2026-10-20T08:00:00.000Z',
     syncStatus: 'synced',
   },
+  {
+    idPelanggan: 'p-4',
+    idWarung: 'w-1',
+    nama: 'Pelanggan Baru',
+    catatan: 'Belum pernah belanja',
+    totalUtang: 0,
+    totalBayar: 0,
+    sisaUtang: 0,
+    status: 'lunas',
+    lastDate: '2026-10-26T08:00:00.000Z',
+    createdAt: '2026-10-26T08:00:00.000Z',
+    updatedAt: '2026-10-26T08:00:00.000Z',
+    syncStatus: 'pending',
+  },
 ];
 
 describe('pelangganUtils', () => {
+  it('derives display status distinguishing belum_ada_kasbon from lunas', () => {
+    expect(getPelangganDisplayStatus(sampleList[0])).toBe('belum_lunas');
+    expect(getPelangganDisplayStatus(sampleList[2])).toBe('lunas');
+    expect(getPelangganDisplayStatus(sampleList[3])).toBe('belum_ada_kasbon');
+  });
+
   it('computes warung totals and status counts', () => {
     expect(computeWarungSummary(sampleList)).toEqual({
       totalKasbon: 365_500,
       uangMasuk: 150_000,
-      countSemua: 3,
+      countSemua: 4,
       countBelumLunas: 2,
+      countBelumAdaKasbon: 1,
       countLunas: 1,
     });
   });
@@ -71,7 +93,15 @@ describe('pelangganUtils', () => {
       sort: 'terbaru',
     });
     expect(byTerbaru.belumLunas.map((p) => p.idPelanggan)).toEqual(['p-1', 'p-2']);
+    expect(byTerbaru.belumAdaKasbon.map((p) => p.idPelanggan)).toEqual(['p-4']);
     expect(byTerbaru.lunas.map((p) => p.idPelanggan)).toEqual(['p-3']);
+
+    const byBelumAdaKasbon = filterAndSortPelanggan(sampleList, {
+      query: '',
+      filter: 'belum_ada_kasbon',
+      sort: 'terbaru',
+    });
+    expect(byBelumAdaKasbon.allVisible.map((p) => p.idPelanggan)).toEqual(['p-4']);
 
     const byTerbesar = filterAndSortPelanggan(sampleList, {
       query: '',

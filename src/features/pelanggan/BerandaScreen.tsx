@@ -29,7 +29,7 @@ import {
 import { localDb } from '../../db/localDb';
 import { triggerHaptic, useOnlineStatus, useToast } from '../../hooks';
 import { hapusPelangganMassal } from '../../services/kasbonService';
-import { formatRupiah } from '../../services/saldo';
+import { formatRupiah, splitRupiah } from '../../services/saldo';
 import type { Pelanggan, WarungSession } from '../../types/domain';
 import { PelangganRow } from './PelangganRow';
 import {
@@ -43,7 +43,7 @@ import {
 export interface BerandaScreenProps {
   session: WarungSession;
   onOpenSidebar: () => void;
-  onAddPelanggan: () => void;
+  onOpenCatatKasbon: () => void;
   onSelectPelanggan: (pelanggan: Pelanggan) => void;
   onManualSync: () => Promise<void>;
 }
@@ -51,7 +51,7 @@ export interface BerandaScreenProps {
 export function BerandaScreen({
   session,
   onOpenSidebar,
-  onAddPelanggan,
+  onOpenCatatKasbon,
   onSelectPelanggan,
   onManualSync,
 }: BerandaScreenProps) {
@@ -145,8 +145,24 @@ export function BerandaScreen({
   const handleTotalKasbonCardClick = () => {
     if (pelangganList.length === 0) return;
     triggerHaptic(10);
+    if (filter === 'belum_lunas' && sort === 'terbesar') {
+      setFilter('semua');
+      setSort('terbaru');
+      return;
+    }
     setFilter('belum_lunas');
     setSort('terbesar');
+    listSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleLunasStripClick = () => {
+    if (pelangganList.length === 0) return;
+    triggerHaptic(10);
+    if (filter === 'lunas') {
+      setFilter('semua');
+      return;
+    }
+    setFilter('lunas');
     listSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -164,16 +180,34 @@ export function BerandaScreen({
 
   const showBelumLunasSection =
     (filter === 'semua' || filter === 'belum_lunas') && filtered.belumLunas.length > 0;
+  const showBelumAdaKasbonSection =
+    (filter === 'semua' || filter === 'belum_ada_kasbon') && filtered.belumAdaKasbon.length > 0;
   const showLunasSection =
     (filter === 'semua' || filter === 'lunas') && filtered.lunas.length > 0;
-  const isLunasExpanded = filter === 'lunas' || showLunas || query.trim().length > 0;
+  const isLunasExpanded =
+    filter === 'lunas' ||
+    showLunas ||
+    query.trim().length > 0 ||
+    (filter === 'semua' && filtered.belumLunas.length === 0);
+
+  const matchesInAllCount = useMemo(() => {
+    if (!query.trim() || filter === 'semua' || filtered.allVisible.length > 0) {
+      return 0;
+    }
+    return filterAndSortPelanggan(pelangganList, { query, filter: 'semua', sort }).allVisible.length;
+  }, [filter, filtered.allVisible.length, pelangganList, query, sort]);
+
+  const totalKasbonParts = useMemo(
+    () => splitRupiah(summary.totalKasbon),
+    [summary.totalKasbon],
+  );
 
   const visibleSelectableIds = useMemo(() => {
     if (filter === 'semua' && !isLunasExpanded) {
-      return filtered.belumLunas.map((p) => p.idPelanggan);
+      return [...filtered.belumLunas, ...filtered.belumAdaKasbon].map((p) => p.idPelanggan);
     }
     return filtered.allVisible.map((p) => p.idPelanggan);
-  }, [filter, filtered.allVisible, filtered.belumLunas, isLunasExpanded]);
+  }, [filter, filtered.allVisible, filtered.belumAdaKasbon, filtered.belumLunas, isLunasExpanded]);
 
   useEffect(() => {
     if (!selectionMode) return;
@@ -203,8 +237,8 @@ export function BerandaScreen({
     }
   };
 
-  const isTopDebtFilter =
-    filter === 'belum_lunas' && sort === 'terbesar' && summary.countBelumLunas > 0;
+  const isTopDebtFilter = filter === 'belum_lunas' && sort === 'terbesar';
+  const isLunasFilter = filter === 'lunas';
   const canTapSyncBadge = !isSyncing && (!isOnline || pendingCount > 0);
 
   const handleSyncBadgeClick = async () => {
@@ -296,9 +330,9 @@ export function BerandaScreen({
                 size="lg"
                 fullWidth
                 leftIcon={<Plus className="w-4 h-4" />}
-                onClick={onAddPelanggan}
+                onClick={onOpenCatatKasbon}
               >
-                Tambah Pelanggan
+                Catat Kasbon
               </ClayButton>
             )}
           </FixedBottomBar>
@@ -380,96 +414,132 @@ export function BerandaScreen({
 
           <div className="px-4 pt-1">
             <div
-              className="rounded-[24px] p-3.5 grid grid-cols-2 gap-2.5"
+              className="rounded-[22px] p-4 flex flex-col gap-3"
               style={{
                 background: 'var(--brand-grad)',
                 boxShadow: 'var(--clay-hero-shadow)',
+                color: 'var(--text-on-brand)',
               }}
             >
-              <div
-                role={pelangganList.length > 0 ? 'button' : undefined}
-                tabIndex={pelangganList.length > 0 ? 0 : undefined}
-                aria-label={pelangganList.length > 0 ? 'Filter kasbon belum lunas terbesar' : undefined}
-                onClick={pelangganList.length > 0 ? handleTotalKasbonCardClick : undefined}
-                onKeyDown={
-                  pelangganList.length > 0
-                    ? (event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          handleTotalKasbonCardClick();
-                        }
-                      }
-                    : undefined
-                }
-                className={`rounded-[16px] p-2.5 flex flex-col gap-1 transition-colors ${
-                  pelangganList.length > 0 ? 'clay-press cursor-pointer' : ''
-                }`.trim()}
-                style={
-                  isTopDebtFilter
-                    ? {
-                        background: 'var(--surface-white)',
-                        border: '1.5px solid var(--debt)',
-                      }
-                    : {
-                        background: 'var(--on-dark-pill-bg)',
-                        border: '1px solid var(--on-dark-pill-border)',
-                      }
-                }
-              >
-                <div
-                  className="flex items-center justify-between gap-1 text-xs font-bold whitespace-nowrap"
-                  style={{ color: isTopDebtFilter ? 'var(--debt)' : 'var(--text-on-brand-soft)' }}
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className="inline-flex items-center gap-1.5 text-xs font-bold"
+                  style={{ color: 'var(--text-on-brand-soft)' }}
                 >
-                  <span className="inline-flex items-center gap-1 min-w-0">
-                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">Total Kasbon</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                  <span>Total Kasbon Aktif</span>
+                </span>
+
+                {pelangganList.length > 0 ? (
+                  <button
+                    type="button"
+                    aria-pressed={isTopDebtFilter}
+                    aria-label={
+                      isTopDebtFilter
+                        ? 'Reset filter kasbon terbesar'
+                        : 'Filter kasbon belum lunas terbesar'
+                    }
+                    onClick={handleTotalKasbonCardClick}
+                    className="clay-press inline-flex items-center gap-1 rounded-full px-2.5 py-1 min-h-[32px] text-[11px] font-bold cursor-pointer transition"
+                    style={
+                      isTopDebtFilter
+                        ? {
+                            background: 'var(--surface-white)',
+                            color: 'var(--debt)',
+                            border: '1px solid transparent',
+                          }
+                        : {
+                            background: 'var(--on-dark-pill-bg)',
+                            color: 'var(--text-on-brand)',
+                            border: '1px solid var(--on-dark-pill-border)',
+                          }
+                    }
+                  >
+                    <span>Terbesar</span>
+                    {isTopDebtFilter ? (
+                      <X className="w-3 h-3 shrink-0" />
+                    ) : (
+                      <ChevronRight className="w-3 h-3 shrink-0" />
+                    )}
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <div className="flex items-baseline gap-1.5 tabular">
+                  <span
+                    className="text-sm font-bold"
+                    style={{ color: 'var(--text-on-brand-soft)' }}
+                  >
+                    {totalKasbonParts.prefix}
                   </span>
-                  {pelangganList.length > 0 ? (
-                    <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  ) : null}
+                  <span className="text-[28px] font-extrabold tracking-tight leading-none">
+                    {totalKasbonParts.angka}
+                  </span>
                 </div>
-                <div
-                  className="text-lg font-extrabold tabular tracking-tight truncate"
-                  style={{ color: isTopDebtFilter ? 'var(--text-primary)' : 'var(--text-on-brand)' }}
+                <span
+                  className="text-xs font-medium tabular"
+                  style={{ color: 'var(--text-on-brand-soft)' }}
                 >
-                  {formatRupiah(summary.totalKasbon)}
-                </div>
-                <div
-                  className="text-xs font-medium tabular truncate"
-                  style={{ color: isTopDebtFilter ? 'var(--debt)' : 'var(--text-on-brand-soft)' }}
-                >
-                  {isTopDebtFilter
-                    ? 'Urut kasbon terbesar'
-                    : `${summary.countBelumLunas} belum lunas`}
-                </div>
+                  {summary.countBelumLunas > 0
+                    ? `${summary.countBelumLunas} pelanggan belum lunas`
+                    : pelangganList.length > 0
+                      ? 'Semua kasbon sudah lunas'
+                      : 'Belum ada kasbon aktif'}
+                </span>
               </div>
 
               <div
-                className="rounded-[16px] p-2.5 flex flex-col gap-1"
-                style={{
-                  background: 'var(--on-dark-pill-bg)',
-                  border: '1px solid var(--on-dark-pill-border)',
-                }}
+                className="pt-2.5 flex items-center justify-between gap-2"
+                style={{ borderTop: '1px solid var(--on-dark-pill-border)' }}
               >
                 <div
-                  className="flex items-center gap-1 text-xs font-bold whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 text-xs min-w-0"
                   style={{ color: 'var(--text-on-brand-soft)' }}
                 >
                   <ArrowDownLeft className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">Uang Masuk</span>
+                  <strong
+                    className="font-extrabold tabular whitespace-nowrap"
+                    style={{ color: 'var(--text-on-brand)' }}
+                  >
+                    {formatRupiah(summary.uangMasuk)}
+                  </strong>
                 </div>
-                <div
-                  className="text-lg font-extrabold tabular tracking-tight truncate"
-                  style={{ color: 'var(--text-on-brand)' }}
-                >
-                  {formatRupiah(summary.uangMasuk)}
-                </div>
-                <div
-                  className="text-xs font-medium tabular truncate"
-                  style={{ color: 'var(--text-on-brand-soft)' }}
-                >
-                  {`${summary.countLunas} pelanggan lunas`}
-                </div>
+
+                {pelangganList.length > 0 ? (
+                  <button
+                    type="button"
+                    aria-pressed={isLunasFilter}
+                    aria-label={
+                      isLunasFilter
+                        ? 'Tampilkan semua status pelanggan'
+                        : 'Filter pelanggan lunas'
+                    }
+                    onClick={handleLunasStripClick}
+                    className="clay-press inline-flex items-center gap-0.5 rounded-full px-2.5 py-1 min-h-[32px] text-[11px] font-bold tabular whitespace-nowrap cursor-pointer shrink-0 transition"
+                    style={
+                      isLunasFilter
+                        ? {
+                            background: 'var(--surface-white)',
+                            color: 'var(--paid)',
+                            border: '1px solid transparent',
+                          }
+                        : {
+                            background: 'var(--on-dark-pill-bg)',
+                            color: 'var(--text-on-brand)',
+                            border: '1px solid var(--on-dark-pill-border)',
+                          }
+                    }
+                  >
+                    <span>{`${summary.countLunas} lunas`}</span>
+                    {isLunasFilter ? (
+                      <X className="w-3 h-3 shrink-0" />
+                    ) : (
+                      <ChevronRight className="w-3 h-3 shrink-0" />
+                    )}
+                  </button>
+                ) : null}
               </div>
             </div>
           </div>
@@ -485,11 +555,11 @@ export function BerandaScreen({
         {pelangganList.length === 0 ? (
           <EmptyState
             icon={<Users className="w-6 h-6" />}
-            title="Belum ada pelanggan"
-            description="Tambahkan pelanggan pertama untuk mulai mencatat kasbon."
-            actionLabel="Tambah Pelanggan"
+            title="Belum ada catatan kasbon"
+            description="Mulai catat kasbon pertama pelanggan warung Anda."
+            actionLabel="Catat Kasbon"
             actionIcon={<Plus className="w-4 h-4" />}
-            onAction={onAddPelanggan}
+            onAction={onOpenCatatKasbon}
             className="my-auto"
           />
         ) : (
@@ -526,6 +596,14 @@ export function BerandaScreen({
               >
                 {`Belum Lunas (${summary.countBelumLunas})`}
               </QuickChip>
+              {summary.countBelumAdaKasbon > 0 || filter === 'belum_ada_kasbon' ? (
+                <QuickChip
+                  active={filter === 'belum_ada_kasbon'}
+                  onClick={() => setFilter('belum_ada_kasbon')}
+                >
+                  {`Belum Ada Kasbon (${summary.countBelumAdaKasbon})`}
+                </QuickChip>
+              ) : null}
               <QuickChip
                 active={filter === 'lunas'}
                 variant="paid"
@@ -540,12 +618,26 @@ export function BerandaScreen({
                 icon={<Search className="w-6 h-6" />}
                 title="Pelanggan tidak ditemukan"
                 description={
-                  query.trim()
-                    ? `Tidak ada pelanggan yang cocok dengan "${query.trim()}".`
-                    : 'Belum ada pelanggan pada status ini.'
+                  matchesInAllCount > 0
+                    ? `Tidak ada hasil di filter ini, namun ditemukan ${matchesInAllCount} pelanggan di status lain.`
+                    : query.trim()
+                      ? `Tidak ada pelanggan yang cocok dengan "${query.trim()}".`
+                      : 'Belum ada pelanggan pada status ini.'
                 }
-                actionLabel={query.trim() ? 'Reset Pencarian' : undefined}
-                onAction={query.trim() ? () => setQuery('') : undefined}
+                actionLabel={
+                  matchesInAllCount > 0
+                    ? 'Cari di Semua Pelanggan'
+                    : query.trim()
+                      ? 'Reset Pencarian'
+                      : undefined
+                }
+                onAction={
+                  matchesInAllCount > 0
+                    ? () => setFilter('semua')
+                    : query.trim()
+                      ? () => setQuery('')
+                      : undefined
+                }
               />
             ) : (
               <div className="flex flex-col gap-4">
@@ -603,6 +695,41 @@ export function BerandaScreen({
                   </section>
                 ) : null}
 
+                {showBelumAdaKasbonSection ? (
+                  <section className="flex flex-col gap-2.5">
+                    <h2
+                      className="tabular m-0 text-xs font-extrabold tracking-tight"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      {`Belum Ada Kasbon (${filtered.belumAdaKasbon.length})`}
+                    </h2>
+
+                    <ClayCard padding="none" className="overflow-hidden">
+                      {filtered.belumAdaKasbon.map((item, idx) => (
+                        <PelangganRow
+                          key={item.idPelanggan}
+                          pelanggan={item}
+                          latestNote={latestNoteByPelanggan.get(item.idPelanggan)}
+                          selectionMode={selectionMode}
+                          selected={selectedIds.has(item.idPelanggan)}
+                          grouped
+                          hasDivider={idx > 0}
+                          onSelect={(selectedItem) => {
+                            if (selectionMode) {
+                              toggleSelectId(selectedItem.idPelanggan);
+                            } else {
+                              onSelectPelanggan(selectedItem);
+                            }
+                          }}
+                          onLongPress={(selectedItem) =>
+                            enterSelectionWith(selectedItem.idPelanggan)
+                          }
+                        />
+                      ))}
+                    </ClayCard>
+                  </section>
+                ) : null}
+
                 {showLunasSection ? (
                   <section className="flex flex-col gap-2.5">
                     {isLunasExpanded ? (
@@ -615,7 +742,7 @@ export function BerandaScreen({
                             {`Lunas (${filtered.lunas.length})`}
                           </h2>
 
-                          {filter === 'semua' && !query.trim() ? (
+                          {filter === 'semua' && !query.trim() && filtered.belumLunas.length > 0 ? (
                             <button
                               type="button"
                               onClick={() => setShowLunas(false)}

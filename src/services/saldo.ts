@@ -47,6 +47,14 @@ export function formatRupiah(amount: number): string {
   return `Rp ${formatted}`;
 }
 
+export function splitRupiah(amount: number): { prefix: string; angka: string } {
+  const formatted = formatRupiah(amount);
+  return {
+    prefix: 'Rp',
+    angka: formatted.replace(/^Rp\s*/, ''),
+  };
+}
+
 export function parseRupiah(input: string): number {
   const digits = input.replace(/\D/g, '');
   if (!digits) return 0;

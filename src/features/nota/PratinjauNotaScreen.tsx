@@ -238,7 +238,7 @@ export function PratinjauNotaScreen({
       }
       contentClassName="gap-3 pt-4"
     >
-      <article className="receipt-paper flex flex-col gap-3">
+      <article className="receipt-paper relative overflow-hidden flex flex-col gap-3">
         <header className="text-center pb-2.5" style={{ borderBottom: '1px solid var(--receipt-divider)' }}>
           <h2
             className="m-0 text-[15px] font-bold tracking-wide break-words"
@@ -357,23 +357,57 @@ export function PratinjauNotaScreen({
           )}
         </div>
 
-        <div
-          className="py-2.5 flex items-center justify-between gap-2"
-          style={{
-            borderTop: '1.5px solid var(--receipt-divider)',
-            borderBottom: '1.5px solid var(--receipt-divider)',
-          }}
-        >
-          <span className="text-xs font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
-            TOTAL SISA KASBON
-          </span>
+        <div className="relative">
           <span
-            className="text-[13px] font-bold tabular whitespace-nowrap"
-            style={{ color: pelanggan.sisaUtang > 0 ? 'var(--debt)' : 'var(--paid)' }}
+            aria-hidden="true"
+            className="print-hide absolute -top-2.5 -left-[26px] w-5 h-5 rounded-full"
+            style={{
+              background: 'var(--bg-app)',
+              border: '1.5px dashed var(--receipt-border)',
+            }}
+          />
+          <span
+            aria-hidden="true"
+            className="print-hide absolute -top-2.5 -right-[26px] w-5 h-5 rounded-full"
+            style={{
+              background: 'var(--bg-app)',
+              border: '1.5px dashed var(--receipt-border)',
+            }}
+          />
+
+          <div
+            className="py-2.5 flex items-center justify-between gap-2"
+            style={{
+              borderTop: '1.5px solid var(--receipt-divider)',
+              borderBottom: '1.5px solid var(--receipt-divider)',
+            }}
           >
-            {formatRupiah(pelanggan.sisaUtang)}
-          </span>
+            <span className="text-xs font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
+              TOTAL SISA KASBON
+            </span>
+            <span
+              className="text-[13px] font-bold tabular whitespace-nowrap"
+              style={{ color: pelanggan.sisaUtang > 0 ? 'var(--debt)' : 'var(--paid)' }}
+            >
+              {formatRupiah(pelanggan.sisaUtang)}
+            </span>
+          </div>
         </div>
+
+        {pelanggan.sisaUtang === 0 && transaksiChrono.length > 0 ? (
+          <div className="flex justify-center pt-0.5">
+            <span
+              className="inline-flex items-center gap-1 -rotate-2 rounded-[8px] px-3 py-1 text-xs font-bold tracking-widest uppercase"
+              style={{
+                background: 'var(--paid-tint)',
+                color: 'var(--paid)',
+                border: '2px solid var(--paid)',
+              }}
+            >
+              ✓ LUNAS
+            </span>
+          </div>
+        ) : null}
 
         <footer className="pt-1 text-center text-[11px]" style={{ color: 'var(--text-secondary)' }}>
           Terima kasih telah berbelanja

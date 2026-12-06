@@ -1,5 +1,9 @@
 export { BayarCicilScreen, type BayarCicilScreenProps } from './BayarCicilScreen';
-export { CatatKasbonScreen, type CatatKasbonScreenProps } from './CatatKasbonScreen';
+export {
+  CatatKasbonScreen,
+  type CatatKasbonScreenProps,
+  type DraftPelangganBaru,
+} from './CatatKasbonScreen';
 export { EditTransaksiModal, type EditTransaksiModalProps } from './EditTransaksiModal';
 export {
   KasbonItemListEditor,

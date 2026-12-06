@@ -26,7 +26,7 @@ export function AppShell({
       <div className="app-shell-frame relative w-full sm:max-w-[390px] min-h-dvh sm:min-h-0 sm:h-[min(844px,calc(100dvh-3rem))] sm:rounded-[34px] flex flex-col overflow-x-clip sm:overflow-y-auto sm:overflow-x-hidden">
         {topBar}
 
-        <main className={`${mainBaseClass} ${contentClassName}`.trim()}>
+        <main className={`animate-screen-enter ${mainBaseClass} ${contentClassName}`.trim()}>
           {children}
         </main>
 

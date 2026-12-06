@@ -31,6 +31,16 @@ export interface CatatTransaksiInput {
   tanggal: string;
 }
 
+export interface CatatKasbonPelangganBaruInput {
+  idWarung: string;
+  namaPelanggan: string;
+  catatanPelanggan?: string;
+  nominal: number;
+  catatanBarang: string;
+  items?: TransaksiItem[];
+  tanggal: string;
+}
+
 export interface EditTransaksiInput {
   tipe?: TransaksiTipe;
   nominal: number;
@@ -306,6 +316,84 @@ export async function catatTransaksi(
       return { transaksi, pelanggan };
     },
   );
+}
+
+export async function catatKasbonPelangganBaru(
+  input: CatatKasbonPelangganBaruInput,
+): Promise<{ transaksi: Transaksi; pelanggan: Pelanggan }> {
+  const namaPelanggan = input.namaPelanggan.trim().slice(0, 120);
+  if (!namaPelanggan) {
+    throw new Error('Nama pelanggan wajib diisi.');
+  }
+
+  const sanitizedItems = sanitizeTransaksiItems(input.items);
+  const computedNominal = sanitizedItems
+    ? sanitizedItems.reduce((sum, item) => sum + item.qty * item.harga, 0)
+    : input.nominal;
+  const nominal = Math.round(computedNominal);
+  if (!Number.isFinite(nominal) || nominal <= 0) {
+    throw new Error('Nominal harus lebih dari Rp 0.');
+  }
+
+  const nowDate = new Date();
+  const now = nowDate.toISOString();
+  const idPelanggan = generateId();
+  const tanggal = input.tanggal || todayNoonUtcIso(nowDate);
+  const fallbackNote = sanitizedItems ? formatRingkasanBarang(sanitizedItems) : 'Catatan kasbon';
+
+  const transaksi: Transaksi = {
+    idTransaksi: generateId(),
+    idPelanggan,
+    idWarung: input.idWarung,
+    tipe: 'utang',
+    nominal,
+    catatanBarang: (input.catatanBarang.trim() || fallbackNote || 'Catatan kasbon').slice(0, 500),
+    ...(sanitizedItems ? { items: sanitizedItems } : {}),
+    tanggal,
+    createdAt: now,
+    updatedAt: now,
+    syncStatus: 'pending',
+  };
+
+  const summary = hitungUlangSaldo([transaksi]);
+  const pelanggan: Pelanggan = {
+    idPelanggan,
+    idWarung: input.idWarung,
+    nama: namaPelanggan,
+    catatan: (input.catatanPelanggan ?? '').trim().slice(0, 500),
+    totalUtang: summary.totalUtang,
+    totalBayar: summary.totalBayar,
+    sisaUtang: summary.sisaUtang,
+    status: summary.status,
+    lastDate: tanggal,
+    createdAt: now,
+    updatedAt: now,
+    syncStatus: 'pending',
+  };
+
+  await localDb.transaction(
+    'rw',
+    [localDb.pelanggan, localDb.transaksi, localDb.syncQueue, localDb.sessionMeta],
+    async () => {
+      await localDb.pelanggan.put(pelanggan);
+      await localDb.transaksi.put(transaksi);
+
+      await syncManager.simpanLokal({
+        entityType: 'pelanggan',
+        entityId: pelanggan.idPelanggan,
+        action: 'upsert',
+        payload: toCloudPayload(pelanggan),
+      });
+      await syncManager.simpanLokal({
+        entityType: 'transaksi',
+        entityId: transaksi.idTransaksi,
+        action: 'upsert',
+        payload: toCloudPayload(transaksi),
+      });
+    },
+  );
+
+  return { transaksi, pelanggan };
 }
 
 export async function editTransaksi(

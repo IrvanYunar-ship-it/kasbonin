@@ -77,7 +77,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="animate-sheet-up w-full max-w-[390px] sm:max-w-[360px] rounded-t-[26px] sm:rounded-[24px] px-5 pt-3.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-5 flex flex-col gap-4 max-h-[88dvh] overflow-y-auto"
+        className="animate-sheet-up w-full max-w-[390px] sm:max-w-[360px] rounded-t-[24px] sm:rounded-[22px] flex flex-col max-h-[88dvh] overflow-hidden"
         style={{
           background: 'var(--clay-card-bg)',
           border: '1.5px solid var(--border-clay)',
@@ -86,48 +86,73 @@ export function Modal({
         }}
       >
         <div
-          aria-hidden="true"
-          className="sm:hidden w-10 h-1 rounded-full mx-auto shrink-0"
-          style={{ background: 'var(--border-input)' }}
-        />
-        {title || !hideCloseButton ? (
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              {title ? (
-                <h2
-                  className="m-0 text-base font-extrabold tracking-tight"
-                  style={{ color: 'var(--text-primary)' }}
+          className="shrink-0 px-5 pt-3.5 pb-3 flex flex-col gap-3"
+          style={
+            title || !hideCloseButton
+              ? { borderBottom: '1px solid var(--border-input)' }
+              : undefined
+          }
+        >
+          <div
+            aria-hidden="true"
+            className="sm:hidden w-10 h-1 rounded-full mx-auto shrink-0"
+            style={{ background: 'var(--border-input)' }}
+          />
+          {title || !hideCloseButton ? (
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                {title ? (
+                  <h2
+                    className="m-0 text-base font-extrabold tracking-tight"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    {title}
+                  </h2>
+                ) : null}
+                {subtitle ? (
+                  <p className="m-0 mt-1 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                    {subtitle}
+                  </p>
+                ) : null}
+              </div>
+              {!hideCloseButton ? (
+                <button
+                  type="button"
+                  aria-label="Tutup"
+                  onClick={onClose}
+                  className="clay-press w-10 h-10 rounded-[12px] inline-flex items-center justify-center shrink-0 cursor-pointer"
+                  style={{
+                    background: 'var(--bg-subtle)',
+                    color: 'var(--text-secondary)',
+                    border: '1px solid var(--border-input)',
+                  }}
                 >
-                  {title}
-                </h2>
-              ) : null}
-              {subtitle ? (
-                <p className="m-0 mt-1 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                  {subtitle}
-                </p>
+                  <X className="w-4 h-4" />
+                </button>
               ) : null}
             </div>
-            {!hideCloseButton ? (
-              <button
-                type="button"
-                aria-label="Tutup"
-                onClick={onClose}
-                className="clay-press w-10 h-10 rounded-[12px] inline-flex items-center justify-center shrink-0 cursor-pointer"
-                style={{
-                  background: 'var(--bg-subtle)',
-                  color: 'var(--text-secondary)',
-                  border: '1px solid var(--border-input)',
-                }}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            ) : null}
+          ) : null}
+        </div>
+
+        <div
+          className={`flex-1 min-h-0 overflow-y-auto px-5 py-3.5 ${
+            !footer ? 'pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5' : ''
+          }`.trim()}
+        >
+          {children}
+        </div>
+
+        {footer ? (
+          <div
+            className="shrink-0 px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-4 flex items-center gap-2.5"
+            style={{
+              background: 'var(--clay-card-bg)',
+              borderTop: '1px solid var(--border-input)',
+            }}
+          >
+            {footer}
           </div>
         ) : null}
-
-        <div>{children}</div>
-
-        {footer ? <div className="flex items-center gap-2.5 pt-1">{footer}</div> : null}
       </div>
     </div>
   );
@@ -183,7 +208,7 @@ export function BottomSheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="animate-sheet-up w-full max-w-[390px] rounded-t-[26px] px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6 flex flex-col gap-4 max-h-[88dvh] overflow-y-auto"
+        className="animate-sheet-up w-full max-w-[390px] rounded-t-[24px] flex flex-col max-h-[88dvh] overflow-hidden"
         style={{
           background: 'var(--clay-card-bg)',
           borderTop: '1.5px solid var(--border-clay)',
@@ -192,45 +217,66 @@ export function BottomSheet({
         }}
       >
         <div
-          aria-hidden="true"
-          className="w-10 h-1 rounded-full mx-auto"
-          style={{ background: 'var(--border-input)' }}
-        />
+          className="shrink-0 px-5 pt-3 pb-3 flex flex-col gap-3"
+          style={title ? { borderBottom: '1px solid var(--border-input)' } : undefined}
+        >
+          <div
+            aria-hidden="true"
+            className="w-10 h-1 rounded-full mx-auto shrink-0"
+            style={{ background: 'var(--border-input)' }}
+          />
 
-        {title ? (
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2
-                className="m-0 text-base font-extrabold tracking-tight"
-                style={{ color: 'var(--text-primary)' }}
+          {title ? (
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2
+                  className="m-0 text-base font-extrabold tracking-tight"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  {title}
+                </h2>
+                {subtitle ? (
+                  <p className="m-0 mt-1 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                    {subtitle}
+                  </p>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                aria-label="Tutup"
+                onClick={onClose}
+                className="clay-press w-10 h-10 rounded-[12px] inline-flex items-center justify-center shrink-0 cursor-pointer"
+                style={{
+                  background: 'var(--bg-subtle)',
+                  color: 'var(--text-secondary)',
+                  border: '1px solid var(--border-input)',
+                }}
               >
-                {title}
-              </h2>
-              {subtitle ? (
-                <p className="m-0 mt-1 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                  {subtitle}
-                </p>
-              ) : null}
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <button
-              type="button"
-              aria-label="Tutup"
-              onClick={onClose}
-              className="clay-press w-10 h-10 rounded-[12px] inline-flex items-center justify-center shrink-0 cursor-pointer"
-              style={{
-                background: 'var(--bg-subtle)',
-                color: 'var(--text-secondary)',
-                border: '1px solid var(--border-input)',
-              }}
-            >
-              <X className="w-4 h-4" />
-            </button>
+          ) : null}
+        </div>
+
+        <div
+          className={`flex-1 min-h-0 overflow-y-auto px-5 py-3.5 ${
+            !footer ? 'pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6' : ''
+          }`.trim()}
+        >
+          {children}
+        </div>
+
+        {footer ? (
+          <div
+            className="shrink-0 px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5 flex items-center gap-2.5"
+            style={{
+              background: 'var(--clay-card-bg)',
+              borderTop: '1px solid var(--border-input)',
+            }}
+          >
+            {footer}
           </div>
         ) : null}
-
-        <div>{children}</div>
-
-        {footer ? <div className="flex items-center gap-2.5 pt-1">{footer}</div> : null}
       </div>
     </div>
   );

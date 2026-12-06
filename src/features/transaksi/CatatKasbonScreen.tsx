@@ -4,6 +4,7 @@ import { ArrowLeft, ReceiptText } from 'lucide-react';
 import { AppShell, FixedBottomBar, TopBar } from '../../components/layout';
 import {
   AvatarSquircle,
+  Badge,
   ClayButton,
   ClayCard,
   ClayInput,
@@ -15,7 +16,7 @@ import {
 } from '../../components/ui';
 import { localDb } from '../../db/localDb';
 import { triggerHaptic, useToast } from '../../hooks';
-import { catatTransaksi } from '../../services/kasbonService';
+import { catatKasbonPelangganBaru, catatTransaksi } from '../../services/kasbonService';
 import { formatRupiah } from '../../services/saldo';
 import { KasbonItemListEditor } from './KasbonItemListEditor';
 import {
@@ -37,27 +38,38 @@ import {
   type KasbonItemsFormErrors,
 } from './transaksiUtils';
 
+export interface DraftPelangganBaru {
+  nama: string;
+  catatan?: string;
+}
+
 export interface CatatKasbonScreenProps {
   idWarung: string;
-  idPelanggan: string;
+  idPelanggan?: string;
+  draftPelanggan?: DraftPelangganBaru;
   onBack: () => void;
-  onSuccess: () => void;
+  onSuccess: (idPelanggan: string) => void;
 }
 
 export function CatatKasbonScreen({
   idWarung,
   idPelanggan,
+  draftPelanggan,
   onBack,
   onSuccess,
 }: CatatKasbonScreenProps) {
   const formId = useId();
   const { showToast } = useToast();
   const initialTanggal = useMemo(() => getTodayDateInputValue(), []);
+  const isDraftMode = Boolean(draftPelanggan && !idPelanggan);
 
   const pelanggan = useLiveQuery(
-    async () => (await localDb.pelanggan.get(idPelanggan)) ?? null,
+    async () => {
+      if (!idPelanggan) return null;
+      return (await localDb.pelanggan.get(idPelanggan)) ?? null;
+    },
     [idPelanggan],
-    undefined,
+    idPelanggan ? undefined : null,
   );
 
   const [mode, setMode] = useState<KasbonInputMode>('items');
@@ -121,7 +133,7 @@ export function CatatKasbonScreen({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isSubmitting || !pelanggan) return;
+    if (isSubmitting || (!isDraftMode && !pelanggan)) return;
 
     if (mode === 'items') {
       const validation = validateKasbonItemsForm({ items, tanggal });
@@ -135,22 +147,36 @@ export function CatatKasbonScreen({
       setIsSubmitting(true);
 
       try {
-        await catatTransaksi({
-          idWarung,
-          idPelanggan,
-          tipe: 'utang',
-          nominal: validation.totalNominal,
-          catatanBarang: buildCatatanBarangFromItems(validation.validItems),
-          items: validation.validItems,
-          tanggal: dateInputToStoredTanggal(tanggal),
-        });
+        let targetPelangganId = idPelanggan ?? '';
+        if (isDraftMode && draftPelanggan) {
+          const created = await catatKasbonPelangganBaru({
+            idWarung,
+            namaPelanggan: draftPelanggan.nama,
+            catatanPelanggan: draftPelanggan.catatan,
+            nominal: validation.totalNominal,
+            catatanBarang: buildCatatanBarangFromItems(validation.validItems),
+            items: validation.validItems,
+            tanggal: dateInputToStoredTanggal(tanggal),
+          });
+          targetPelangganId = created.pelanggan.idPelanggan;
+        } else if (idPelanggan) {
+          await catatTransaksi({
+            idWarung,
+            idPelanggan,
+            tipe: 'utang',
+            nominal: validation.totalNominal,
+            catatanBarang: buildCatatanBarangFromItems(validation.validItems),
+            items: validation.validItems,
+            tanggal: dateInputToStoredTanggal(tanggal),
+          });
+        }
 
         triggerHaptic(15);
         showToast({
           message: `Kasbon ${formatRupiah(validation.totalNominal)} berhasil dicatat`,
           tone: 'success',
         });
-        onSuccess();
+        onSuccess(targetPelangganId);
       } catch (error) {
         showToast({
           message: error instanceof Error ? error.message : 'Gagal mencatat kasbon.',
@@ -177,21 +203,34 @@ export function CatatKasbonScreen({
     setIsSubmitting(true);
 
     try {
-      await catatTransaksi({
-        idWarung,
-        idPelanggan,
-        tipe: 'utang',
-        nominal,
-        catatanBarang: catatanBarang.trim(),
-        tanggal: dateInputToStoredTanggal(tanggal),
-      });
+      let targetPelangganId = idPelanggan ?? '';
+      if (isDraftMode && draftPelanggan) {
+        const created = await catatKasbonPelangganBaru({
+          idWarung,
+          namaPelanggan: draftPelanggan.nama,
+          catatanPelanggan: draftPelanggan.catatan,
+          nominal,
+          catatanBarang: catatanBarang.trim(),
+          tanggal: dateInputToStoredTanggal(tanggal),
+        });
+        targetPelangganId = created.pelanggan.idPelanggan;
+      } else if (idPelanggan) {
+        await catatTransaksi({
+          idWarung,
+          idPelanggan,
+          tipe: 'utang',
+          nominal,
+          catatanBarang: catatanBarang.trim(),
+          tanggal: dateInputToStoredTanggal(tanggal),
+        });
+      }
 
       triggerHaptic(15);
       showToast({
         message: `Kasbon ${formatRupiah(nominal)} berhasil dicatat`,
         tone: 'success',
       });
-      onSuccess();
+      onSuccess(targetPelangganId);
     } catch (error) {
       showToast({
         message: error instanceof Error ? error.message : 'Gagal mencatat kasbon.',
@@ -202,7 +241,7 @@ export function CatatKasbonScreen({
     }
   };
 
-  if (pelanggan === undefined) {
+  if (!isDraftMode && pelanggan === undefined) {
     return (
       <AppShell
         topBar={
@@ -223,7 +262,7 @@ export function CatatKasbonScreen({
     );
   }
 
-  if (pelanggan === null) {
+  if (!isDraftMode && pelanggan === null) {
     return (
       <AppShell
         topBar={
@@ -247,6 +286,13 @@ export function CatatKasbonScreen({
       </AppShell>
     );
   }
+
+  const contextNama = isDraftMode ? (draftPelanggan?.nama ?? '') : (pelanggan?.nama ?? '');
+  const contextCatatan = isDraftMode
+    ? (draftPelanggan?.catatan?.trim() || 'Pelanggan baru')
+    : (pelanggan?.catatan.trim() || 'Pelanggan');
+  const contextAvatarKey = isDraftMode ? contextNama : (pelanggan?.idPelanggan ?? '');
+  const contextSisaUtang = isDraftMode ? 0 : (pelanggan?.sisaUtang ?? 0);
 
   return (
     <AppShell
@@ -294,19 +340,22 @@ export function CatatKasbonScreen({
       <ClayCard padding="sm" className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <AvatarSquircle
-            name={pelanggan.nama}
-            tone={pickAvatarTone(pelanggan.idPelanggan)}
+            name={contextNama}
+            tone={pickAvatarTone(contextAvatarKey)}
             size="sm"
           />
           <div className="min-w-0">
-            <div
-              className="text-sm font-extrabold truncate"
-              style={{ color: 'var(--text-primary)' }}
-            >
-              {pelanggan.nama}
+            <div className="flex items-center gap-1.5 min-w-0">
+              <div
+                className="text-sm font-semibold truncate"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                {contextNama}
+              </div>
+              {isDraftMode ? <Badge variant="brand" label="Baru" /> : null}
             </div>
-            <div className="text-xs font-medium truncate" style={{ color: 'var(--text-secondary)' }}>
-              {pelanggan.catatan.trim() || 'Pelanggan'}
+            <div className="text-xs font-normal truncate" style={{ color: 'var(--text-secondary)' }}>
+              {contextCatatan}
             </div>
           </div>
         </div>
@@ -317,9 +366,9 @@ export function CatatKasbonScreen({
           </div>
           <div
             className="text-sm font-extrabold tabular"
-            style={{ color: pelanggan.sisaUtang > 0 ? 'var(--debt)' : 'var(--paid)' }}
+            style={{ color: contextSisaUtang > 0 ? 'var(--debt)' : 'var(--paid)' }}
           >
-            {formatRupiah(pelanggan.sisaUtang)}
+            {formatRupiah(contextSisaUtang)}
           </div>
         </div>
       </ClayCard>
@@ -394,6 +443,7 @@ export function CatatKasbonScreen({
               <div className="flex flex-col gap-2.5">
                 <ClayInput
                   isCurrency
+                  currencySize="lg"
                   label="Jumlah Kasbon (Rp) *"
                   placeholder="0"
                   autoFocus

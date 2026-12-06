@@ -2,13 +2,13 @@
 [data-theme="violet-pink"] {
   color-scheme: light;
   --bg-outer: radial-gradient(circle at 14% 16%, #F3E8FF 0%, #FCE7F3 48%, #EDE9FE 100%);
-  --bg-app: #F7F3FB;
-  --bg-subtle: #F1EBF8;
+  --bg-app: #F8F6FB;
+  --bg-subtle: #F1ECF8;
   --surface-white: #FFFFFF;
   --text-on-brand: #FFFFFF;
   --text-on-brand-soft: rgba(255, 255, 255, 0.94);
   --border-clay: rgba(255, 255, 255, 0.96);
-  --border-input: #E6DCF4;
+  --border-input: #EAE3F4;
   --receipt-bg: #FFFFFF;
   --receipt-border: #C4B5FD;
   --receipt-divider: #241634;
@@ -20,16 +20,20 @@
   --toast-info: #C4B5FD;
   --toast-shadow: 0 12px 24px rgba(36, 22, 52, 0.24);
 
-  --text-primary: #241634;
-  --text-secondary: #5C4B70;
-  --text-muted: #73608A;
+  --text-primary: #1F152E;
+  --text-secondary: #5B4E6E;
+  --text-muted: #7C6E90;
 
-  --primary: #7C3AED;
-  --primary-pink: #E11D74;
+  --primary: #6D28D9;
+  --primary-pink: #DB2777;
   --primary-tint: #F4EEFF;
-  --primary-ring: rgba(124, 58, 237, 0.22);
-  --brand-grad: linear-gradient(135deg, #7C3AED 0%, #C026D3 52%, #E11D74 100%);
+  --primary-ring: rgba(109, 40, 217, 0.22);
+  --brand-start: #6D28D9;
+  --brand-end: #DB2777;
+  --brand-grad: linear-gradient(135deg, #6D28D9 0%, #DB2777 100%);
   --brand-grad-soft: linear-gradient(135deg, #F4EEFF 0%, #FCE7F3 100%);
+  --chip-active-bg: #6D28D9;
+  --chip-active-text: #FFFFFF;
 
   /* Semantic: Warm Rose-Red (Kasbon) vs Soft Emerald (Bayar / Lunas / Uang Masuk) */
   --debt: #E11D48;
@@ -43,7 +47,7 @@
   --paid-tint: #ECFDF5;
   --paid-border: #A7F3D0;
 
-  --clay-bottom-bar-bg: rgba(247, 243, 251, 0.94);
+  --clay-bottom-bar-bg: rgba(248, 246, 251, 0.94);
   --clay-shell-shadow: 0 22px 52px rgba(91, 33, 182, 0.14);
   --clay-sheet-shadow: 0 -10px 28px rgba(36, 22, 52, 0.16);
   --clay-popover-shadow:
@@ -145,37 +149,41 @@
   --text-secondary: #57635C;
   --text-muted: #707C75;
 
-  --primary: #0F766E;
-  --primary-pink: #059669;
-  --primary-tint: #ECFDF5;
-  --primary-ring: rgba(15, 118, 110, 0.22);
-  --brand-grad: linear-gradient(135deg, #0F766E 0%, #059669 100%);
-  --brand-grad-soft: linear-gradient(135deg, #ECFDF5 0%, #F0FDF4 100%);
+  --primary: #115E67;
+  --primary-pink: #0F766E;
+  --primary-tint: #E6F6F5;
+  --primary-ring: rgba(17, 94, 103, 0.22);
+  --brand-start: #115E67;
+  --brand-end: #0F766E;
+  --brand-grad: linear-gradient(135deg, #115E67 0%, #0F766E 100%);
+  --brand-grad-soft: linear-gradient(135deg, #E6F6F5 0%, #F0FDFA 100%);
+  --chip-active-bg: #115E67;
+  --chip-active-text: #FFFFFF;
 
   --clay-bottom-bar-bg: rgba(250, 247, 242, 0.94);
-  --clay-shell-shadow: 0 22px 52px rgba(15, 118, 110, 0.12);
+  --clay-shell-shadow: 0 22px 52px rgba(17, 94, 103, 0.12);
   --clay-sheet-shadow: 0 -10px 28px rgba(31, 41, 36, 0.14);
   --clay-popover-shadow:
     0 14px 28px rgba(31, 41, 36, 0.12),
-    0 3px 8px rgba(15, 118, 110, 0.06);
+    0 3px 8px rgba(17, 94, 103, 0.06);
 
   --clay-card-shadow:
     0 8px 20px rgba(31, 41, 36, 0.06),
-    0 2px 6px rgba(15, 118, 110, 0.04),
+    0 2px 6px rgba(17, 94, 103, 0.04),
     inset 0 2px 4px rgba(255, 255, 255, 0.96),
     inset 0 -3px 6px rgba(200, 187, 166, 0.14);
 
   --clay-hero-shadow:
-    0 12px 24px rgba(15, 118, 110, 0.2),
-    0 4px 10px rgba(5, 150, 105, 0.12),
+    0 12px 24px rgba(17, 94, 103, 0.2),
+    0 4px 10px rgba(15, 118, 110, 0.12),
     inset 0 2px 4px rgba(255, 255, 255, 0.26),
-    inset 0 -3px 6px rgba(17, 94, 89, 0.22);
+    inset 0 -3px 6px rgba(13, 79, 86, 0.24);
 
   --clay-btn-shadow:
-    0 7px 16px rgba(15, 118, 110, 0.18),
-    0 2px 6px rgba(5, 150, 105, 0.12),
+    0 7px 16px rgba(17, 94, 103, 0.18),
+    0 2px 6px rgba(15, 118, 110, 0.12),
     inset 0 2px 4px rgba(255, 255, 255, 0.28),
-    inset 0 -3px 5px rgba(17, 94, 89, 0.2);
+    inset 0 -3px 5px rgba(13, 79, 86, 0.22);
 
   --clay-btn-secondary-bg: linear-gradient(180deg, #FFFFFF 0%, #F7F2E9 100%);
   --clay-btn-secondary-shadow:
@@ -196,11 +204,11 @@
 [data-theme="berry-velvet"] {
   color-scheme: dark;
   --bg-outer: radial-gradient(circle at 14% 16%, #0C0714 0%, #1B1028 52%, #0F0918 100%);
-  --bg-app: #140D1E;
-  --bg-subtle: #2A1E3D;
-  --surface-white: #211730;
-  --clay-card-bg: #211730;
-  --border-clay: rgba(255, 255, 255, 0.1);
+  --bg-app: #120C1C;
+  --bg-subtle: #281E3B;
+  --surface-white: #1D152B;
+  --clay-card-bg: #1D152B;
+  --border-clay: rgba(255, 255, 255, 0.09);
   --border-input: #35264A;
   --receipt-bg: #1D142B;
   --receipt-border: #523D70;
@@ -223,8 +231,12 @@
   --primary-pink: #F472B6;
   --primary-tint: rgba(147, 51, 234, 0.22);
   --primary-ring: rgba(192, 132, 252, 0.34);
-  --brand-grad: linear-gradient(135deg, #9333EA 0%, #C026D3 52%, #EC4899 100%);
-  --brand-grad-soft: linear-gradient(135deg, rgba(147, 51, 234, 0.22) 0%, rgba(236, 72, 153, 0.18) 100%);
+  --brand-start: #7E22CE;
+  --brand-end: #DB2777;
+  --brand-grad: linear-gradient(135deg, #7E22CE 0%, #DB2777 100%);
+  --brand-grad-soft: linear-gradient(135deg, rgba(126, 34, 206, 0.22) 0%, rgba(219, 39, 119, 0.18) 100%);
+  --chip-active-bg: #7E22CE;
+  --chip-active-text: #FFFFFF;
 
   /* Semantic Dark Mode: Rose-Red & Soft Emerald */
   --debt: #FB7185;
@@ -238,7 +250,7 @@
   --paid-tint: rgba(16, 185, 129, 0.16);
   --paid-border: rgba(52, 211, 153, 0.34);
 
-  --clay-bottom-bar-bg: rgba(20, 13, 30, 0.94);
+  --clay-bottom-bar-bg: rgba(18, 12, 28, 0.94);
   --clay-shell-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
   --clay-sheet-shadow: 0 -12px 32px rgba(0, 0, 0, 0.45);
   --clay-popover-shadow:
@@ -247,7 +259,7 @@
 
   --clay-card-shadow:
     0 10px 24px rgba(0, 0, 0, 0.34),
-    inset 0 1px 2px rgba(255, 255, 255, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
     inset 0 -3px 6px rgba(0, 0, 0, 0.24);
 
   --clay-hero-shadow:
@@ -268,10 +280,10 @@
     inset 0 1px 3px rgba(255, 255, 255, 0.24),
     inset 0 -3px 5px rgba(59, 7, 100, 0.32);
 
-  --clay-btn-secondary-bg: linear-gradient(180deg, #2A1E3D 0%, #211730 100%);
+  --clay-btn-secondary-bg: linear-gradient(180deg, #281E3B 0%, #1D152B 100%);
   --clay-btn-secondary-shadow:
     0 6px 14px rgba(0, 0, 0, 0.28),
-    inset 0 1px 2px rgba(255, 255, 255, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
     inset 0 -2px 4px rgba(0, 0, 0, 0.22);
 
   --clay-btn-danger-shadow:
@@ -325,7 +337,7 @@
 .clay-input {
   background: var(--surface-white);
   border: 1.5px solid var(--border-input);
-  border-radius: 16px;
+  border-radius: 14px;
   min-height: 48px;
   color: var(--text-primary);
   box-shadow: var(--clay-input-shadow);

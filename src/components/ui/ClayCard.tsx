@@ -59,7 +59,7 @@ export function ClayCard({
   children,
   ...rest
 }: ClayCardProps) {
-  const radiusClass = variant === 'hero' ? 'rounded-[24px]' : 'rounded-[22px]';
+  const radiusClass = variant === 'hero' ? 'rounded-[22px]' : 'rounded-[20px]';
   const interactiveClass = interactive ? 'clay-press cursor-pointer' : '';
 
   return (

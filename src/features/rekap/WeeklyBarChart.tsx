@@ -11,6 +11,7 @@ export interface WeeklyBarChartProps {
   days: ReadonlyArray<RekapHarian>;
   maxNominal: number;
   selectedDayKey: string | null;
+  filteredDayKey?: string | null;
   onSelectDay: (dateKey: string) => void;
 }
 
@@ -48,6 +49,7 @@ export function WeeklyBarChart({
   days,
   maxNominal,
   selectedDayKey,
+  filteredDayKey = null,
   onSelectDay,
 }: WeeklyBarChartProps) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
@@ -62,6 +64,7 @@ export function WeeklyBarChart({
 
   const selectedDay =
     days.find((day) => day.dateKey === selectedDayKey) ?? days[0] ?? null;
+  const isSelectedFiltered = Boolean(selectedDay && filteredDayKey === selectedDay.dateKey);
 
   const ticks = [1, 0.5, 0] as const;
 
@@ -278,15 +281,29 @@ export function WeeklyBarChart({
           }}
         >
           <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span
+                className="text-xs font-extrabold tabular truncate"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                {`${selectedDay.labelHariLengkap}, ${selectedDay.labelTanggal}`}
+                {selectedDay.isToday ? ' (Hari ini)' : ''}
+              </span>
+              {isSelectedFiltered ? (
+                <span
+                  className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0"
+                  style={{
+                    background: 'var(--primary-tint)',
+                    color: 'var(--primary)',
+                    border: '1px solid var(--border-input)',
+                  }}
+                >
+                  Filter aktif
+                </span>
+              ) : null}
+            </div>
             <span
-              className="text-xs font-extrabold tabular"
-              style={{ color: 'var(--text-primary)' }}
-            >
-              {`${selectedDay.labelHariLengkap}, ${selectedDay.labelTanggal}`}
-              {selectedDay.isToday ? ' (Hari ini)' : ''}
-            </span>
-            <span
-              className="text-xs font-semibold tabular"
+              className="text-xs font-semibold tabular shrink-0"
               style={{ color: 'var(--text-secondary)' }}
             >
               {selectedDay.jumlahTransaksi > 0

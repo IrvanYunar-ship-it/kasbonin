@@ -1,18 +1,33 @@
 import type { Pelanggan } from '../../types/domain';
 
-export type PelangganFilter = 'semua' | 'belum_lunas' | 'lunas';
+export type PelangganFilter = 'semua' | 'belum_lunas' | 'belum_ada_kasbon' | 'lunas';
+export type PelangganDisplayStatus = 'belum_lunas' | 'belum_ada_kasbon' | 'lunas';
 export type PelangganSort = 'terbaru' | 'terbesar';
+
+export function getPelangganDisplayStatus(
+  pelanggan: Pick<Pelanggan, 'status' | 'totalUtang' | 'totalBayar' | 'sisaUtang'>,
+): PelangganDisplayStatus {
+  if (pelanggan.status === 'belum_lunas' || pelanggan.sisaUtang > 0) {
+    return 'belum_lunas';
+  }
+  if (pelanggan.totalUtang === 0 && pelanggan.totalBayar === 0) {
+    return 'belum_ada_kasbon';
+  }
+  return 'lunas';
+}
 
 export interface WarungSummary {
   totalKasbon: number;
   uangMasuk: number;
   countSemua: number;
   countBelumLunas: number;
+  countBelumAdaKasbon: number;
   countLunas: number;
 }
 
 export interface FilteredPelangganResult {
   belumLunas: Pelanggan[];
+  belumAdaKasbon: Pelanggan[];
   lunas: Pelanggan[];
   allVisible: Pelanggan[];
 }
@@ -28,13 +43,17 @@ export function computeWarungSummary(pelangganList: ReadonlyArray<Pelanggan>): W
   let totalKasbon = 0;
   let uangMasuk = 0;
   let countBelumLunas = 0;
+  let countBelumAdaKasbon = 0;
   let countLunas = 0;
 
   for (const item of pelangganList) {
     totalKasbon += Math.max(0, item.sisaUtang);
     uangMasuk += Math.max(0, item.totalBayar);
-    if (item.status === 'belum_lunas') {
+    const displayStatus = getPelangganDisplayStatus(item);
+    if (displayStatus === 'belum_lunas') {
       countBelumLunas += 1;
+    } else if (displayStatus === 'belum_ada_kasbon') {
+      countBelumAdaKasbon += 1;
     } else {
       countLunas += 1;
     }
@@ -45,6 +64,7 @@ export function computeWarungSummary(pelangganList: ReadonlyArray<Pelanggan>): W
     uangMasuk,
     countSemua: pelangganList.length,
     countBelumLunas,
+    countBelumAdaKasbon,
     countLunas,
   };
 }
@@ -88,18 +108,24 @@ export function filterAndSortPelanggan(
 
   const sorted = [...matchingQuery].sort((a, b) => comparePelanggan(a, b, options.sort));
 
-  const belumLunas = sorted.filter((item) => item.status === 'belum_lunas');
-  const lunas = sorted.filter((item) => item.status === 'lunas');
+  const belumLunas = sorted.filter((item) => getPelangganDisplayStatus(item) === 'belum_lunas');
+  const belumAdaKasbon = sorted.filter(
+    (item) => getPelangganDisplayStatus(item) === 'belum_ada_kasbon',
+  );
+  const lunas = sorted.filter((item) => getPelangganDisplayStatus(item) === 'lunas');
 
   const allVisible =
     options.filter === 'belum_lunas'
       ? belumLunas
-      : options.filter === 'lunas'
-        ? lunas
-        : sorted;
+      : options.filter === 'belum_ada_kasbon'
+        ? belumAdaKasbon
+        : options.filter === 'lunas'
+          ? lunas
+          : sorted;
 
   return {
     belumLunas,
+    belumAdaKasbon,
     lunas,
     allVisible,
   };

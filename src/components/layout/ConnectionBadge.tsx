@@ -29,6 +29,37 @@ export function ConnectionBadge({
     return 'Tersinkron';
   })();
 
+  const isCalmSynced = isOnline && !isSyncing && pendingCount === 0;
+
+  if (isCalmSynced) {
+    const calmClass = `tabular inline-flex max-w-full items-center gap-1.5 text-[11px] font-medium whitespace-nowrap ${
+      onClick ? 'clay-press cursor-pointer bg-transparent border-0 p-0' : ''
+    } ${className}`.trim();
+
+    const calmContent = (
+      <>
+        <span
+          aria-hidden="true"
+          className="w-2 h-2 rounded-full shrink-0"
+          style={{ background: onDark ? 'var(--toast-success)' : 'var(--paid)' }}
+        />
+        <span className="truncate" style={{ color: onDark ? 'var(--text-on-brand-soft)' : 'var(--text-muted)' }}>
+          {label}
+        </span>
+      </>
+    );
+
+    if (onClick) {
+      return (
+        <button type="button" onClick={onClick} className={calmClass}>
+          {calmContent}
+        </button>
+      );
+    }
+
+    return <span className={calmClass}>{calmContent}</span>;
+  }
+
   const icon = isSyncing ? (
     <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
   ) : isOnline ? (
@@ -61,7 +92,7 @@ export function ConnectionBadge({
             border: '1px solid var(--paid-border)',
           };
 
-  const baseClass = `tabular inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold whitespace-nowrap ${
+  const baseClass = `tabular inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold whitespace-nowrap ${
     onClick ? 'clay-press cursor-pointer' : ''
   } ${className}`.trim();
 
@@ -69,7 +100,7 @@ export function ConnectionBadge({
     return (
       <button type="button" onClick={onClick} className={baseClass} style={style}>
         {icon}
-        <span>{label}</span>
+        <span className="truncate">{label}</span>
       </button>
     );
   }
@@ -77,7 +108,7 @@ export function ConnectionBadge({
   return (
     <span className={baseClass} style={style}>
       {icon}
-      <span>{label}</span>
+      <span className="truncate">{label}</span>
     </span>
   );
 }

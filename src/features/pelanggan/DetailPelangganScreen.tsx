@@ -31,7 +31,7 @@ import {
   hapusPelanggan,
   hapusTransaksiMassal,
 } from '../../services/kasbonService';
-import { formatRupiah, hitungUlangSaldo } from '../../services/saldo';
+import { formatRupiah, hitungUlangSaldo, splitRupiah } from '../../services/saldo';
 import type { Pelanggan, Transaksi } from '../../types/domain';
 import { formatFullDate } from './pelangganUtils';
 import { useLongPress } from './useLongPress';
@@ -142,13 +142,13 @@ function TransaksiRow({
       <div className="min-w-0 flex-1 flex flex-col gap-1">
         <div className="flex items-start justify-between gap-2">
           <div
-            className="text-sm font-bold leading-snug line-clamp-2 flex-1 min-w-0"
+            className="text-sm font-semibold leading-snug line-clamp-2 flex-1 min-w-0"
             style={{ color: 'var(--text-primary)' }}
           >
             {noteLabel}
           </div>
           <span
-            className="text-sm font-extrabold tabular whitespace-nowrap shrink-0"
+            className="text-sm font-bold tabular whitespace-nowrap shrink-0"
             style={{ color: isUtang ? 'var(--debt)' : 'var(--paid)' }}
           >
             {`${isUtang ? '+' : '-'}${formatRupiah(tx.nominal)}`}
@@ -157,7 +157,7 @@ function TransaksiRow({
 
         <div className="flex items-center justify-between gap-2">
           <span
-            className="text-xs font-medium tabular truncate flex-1 min-w-0"
+            className="text-xs font-normal tabular truncate flex-1 min-w-0"
             style={{ color: 'var(--text-secondary)' }}
           >
             {`${formatFullDate(tx.tanggal)} · ${isUtang ? 'Kasbon' : 'Bayar'}${
@@ -355,13 +355,12 @@ export function DetailPelangganScreen({
         }
         contentClassName="gap-4 pt-4"
       >
-        <div className="clay-skeleton h-36 rounded-[24px]" />
-        <div className="grid grid-cols-3 gap-2">
-          <div className="clay-skeleton h-[60px] rounded-[18px]" />
-          <div className="clay-skeleton h-[60px] rounded-[18px]" />
-          <div className="clay-skeleton h-[60px] rounded-[18px]" />
+        <div className="clay-skeleton h-36 rounded-[22px]" />
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="clay-skeleton h-[50px] rounded-[15px]" />
+          <div className="clay-skeleton h-[50px] rounded-[15px]" />
         </div>
-        <div className="clay-skeleton h-20 rounded-[22px]" />
+        <div className="clay-skeleton h-20 rounded-[20px]" />
       </AppShell>
     );
   }
@@ -393,6 +392,7 @@ export function DetailPelangganScreen({
 
   const isLunas = pelanggan.status === 'lunas';
   const hasTransactions = transaksiList.length > 0;
+  const sisaParts = splitRupiah(pelanggan.sisaUtang);
 
   return (
     <AppShell
@@ -434,31 +434,48 @@ export function DetailPelangganScreen({
               </IconButton>
             }
             rightAction={
-              <PopoverMenu
-                ariaLabel="Menu aksi pelanggan"
-                items={[
-                  {
-                    id: 'edit-pelanggan',
-                    label: 'Edit Pelanggan',
-                    icon: <Pencil className="w-4 h-4" />,
-                    onSelect: openEditModal,
-                  },
-                  {
-                    id: 'pilih-transaksi',
-                    label: 'Pilih Transaksi',
-                    icon: <CheckSquare className="w-4 h-4" />,
-                    disabled: transaksiList.length === 0,
-                    onSelect: () => enterTxSelectionMode(),
-                  },
-                  {
-                    id: 'hapus-pelanggan',
-                    label: 'Hapus Pelanggan',
-                    icon: <Trash2 className="w-4 h-4" />,
-                    danger: true,
-                    onSelect: () => setConfirmDeletePelanggan(true),
-                  },
-                ]}
-              />
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onLihatNota(pelanggan)}
+                  aria-label="Lihat nota pelanggan"
+                  className="clay-press inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-[12px] text-xs font-bold cursor-pointer whitespace-nowrap"
+                  style={{
+                    background: 'var(--surface-white)',
+                    color: 'var(--text-primary)',
+                    border: '1px solid var(--border-input)',
+                    boxShadow: 'var(--clay-input-shadow)',
+                  }}
+                >
+                  <ReceiptText className="w-4 h-4 shrink-0" />
+                  <span>Nota</span>
+                </button>
+                <PopoverMenu
+                  ariaLabel="Menu aksi pelanggan"
+                  items={[
+                    {
+                      id: 'edit-pelanggan',
+                      label: 'Edit Pelanggan',
+                      icon: <Pencil className="w-4 h-4" />,
+                      onSelect: openEditModal,
+                    },
+                    {
+                      id: 'pilih-transaksi',
+                      label: 'Pilih Transaksi',
+                      icon: <CheckSquare className="w-4 h-4" />,
+                      disabled: transaksiList.length === 0,
+                      onSelect: () => enterTxSelectionMode(),
+                    },
+                    {
+                      id: 'hapus-pelanggan',
+                      label: 'Hapus Pelanggan',
+                      icon: <Trash2 className="w-4 h-4" />,
+                      danger: true,
+                      onSelect: () => setConfirmDeletePelanggan(true),
+                    },
+                  ]}
+                />
+              </div>
             }
           />
         )
@@ -476,44 +493,56 @@ export function DetailPelangganScreen({
             >
               {`Hapus Transaksi (${selectedTxIds.size})`}
             </ClayButton>
-          ) : (
-            <div className="grid grid-cols-3 gap-2">
+          ) : !hasTransactions ? (
+            <ClayButton
+              variant="primary"
+              size="lg"
+              fullWidth
+              leftIcon={<ArrowUpRight className="w-4 h-4" />}
+              onClick={() => onCatatKasbon(pelanggan)}
+            >
+              + Kasbon
+            </ClayButton>
+          ) : !isLunas ? (
+            <div className="grid grid-cols-2 gap-2.5">
               <ClayButton
-                variant="danger"
-                size="md"
+                variant="debt"
+                size="lg"
                 fullWidth
+                leftIcon={<ArrowUpRight className="w-4 h-4" />}
                 onClick={() => onCatatKasbon(pelanggan)}
-                className="py-2 min-h-[56px] px-1.5 text-xs leading-tight"
               >
-                <span className="flex flex-col items-center justify-center gap-1">
-                  <ArrowUpRight className="w-4 h-4 shrink-0" />
-                  <span className="whitespace-nowrap">+ Kasbon</span>
-                </span>
+                + Kasbon
               </ClayButton>
               <ClayButton
                 variant="paid"
-                size="md"
+                size="lg"
                 fullWidth
-                disabled={pelanggan.sisaUtang <= 0}
+                leftIcon={<ArrowDownLeft className="w-4 h-4" />}
                 onClick={() => onBayarCicil(pelanggan)}
-                className="py-2 min-h-[56px] px-1.5 text-xs leading-tight"
               >
-                <span className="flex flex-col items-center justify-center gap-1">
-                  <ArrowDownLeft className="w-4 h-4 shrink-0" />
-                  <span className="whitespace-nowrap">- Bayar</span>
-                </span>
+                Bayar / Cicil
+              </ClayButton>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2.5">
+              <ClayButton
+                variant="primary"
+                size="lg"
+                fullWidth
+                leftIcon={<ArrowUpRight className="w-4 h-4" />}
+                onClick={() => onCatatKasbon(pelanggan)}
+              >
+                + Kasbon
               </ClayButton>
               <ClayButton
                 variant="secondary"
-                size="md"
+                size="lg"
                 fullWidth
-                onClick={() => onLihatNota(pelanggan)}
-                className="py-2 min-h-[56px] px-1.5 text-xs leading-tight"
+                disabled
+                leftIcon={<Check className="w-4 h-4" />}
               >
-                <span className="flex flex-col items-center justify-center gap-1">
-                  <ReceiptText className="w-4 h-4 shrink-0" />
-                  <span className="whitespace-nowrap">Lihat Nota</span>
-                </span>
+                Sudah Lunas
               </ClayButton>
             </div>
           )}
@@ -669,12 +698,20 @@ export function DetailPelangganScreen({
         </div>
 
         <div>
-          <div className="text-[28px] font-extrabold tracking-tight tabular leading-tight">
-            {formatRupiah(pelanggan.sisaUtang)}
+          <div className="flex items-baseline gap-1.5 tabular">
+            <span
+              className="text-base font-bold"
+              style={{ color: 'var(--text-on-brand-soft)' }}
+            >
+              {sisaParts.prefix}
+            </span>
+            <span className="text-[32px] font-extrabold tracking-tight leading-none">
+              {sisaParts.angka}
+            </span>
           </div>
           {pelanggan.catatan ? (
             <p
-              className="m-0 mt-1 text-xs leading-relaxed"
+              className="m-0 mt-1.5 text-xs leading-relaxed"
               style={{ color: 'var(--text-on-brand-soft)' }}
             >
               {pelanggan.catatan}

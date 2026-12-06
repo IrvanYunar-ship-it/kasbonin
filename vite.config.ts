@@ -21,8 +21,8 @@ export default defineConfig({
         name: 'Kasbonin',
         short_name: 'Kasbonin',
         description: 'Catatan kasbon warung',
-        theme_color: '#F7F3FB',
-        background_color: '#F7F3FB',
+        theme_color: '#F8F6FB',
+        background_color: '#F8F6FB',
         display: 'standalone',
         lang: 'id',
         scope: '/',
@@ -55,10 +55,10 @@ export default defineConfig({
         ],
         shortcuts: [
           {
-            name: 'Tambah Pelanggan',
-            short_name: 'Tambah',
-            description: 'Catat pelanggan kasbon baru',
-            url: '/?action=tambah-pelanggan',
+            name: 'Catat Kasbon',
+            short_name: 'Kasbon',
+            description: 'Catat kasbon pelanggan baru atau lama',
+            url: '/?action=catat-kasbon',
             icons: [
               {
                 src: 'pwa-192x192.png',

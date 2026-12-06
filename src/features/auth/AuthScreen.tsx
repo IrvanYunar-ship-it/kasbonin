@@ -140,7 +140,7 @@ export function AuthScreen({
         <div
           role="tablist"
           aria-label="Pilih mode autentikasi"
-          className="grid grid-cols-2 gap-1.5 p-1.5 rounded-[16px]"
+          className="grid grid-cols-2 gap-1.5 p-1 rounded-[14px]"
           style={{
             background: 'var(--bg-subtle)',
             border: '1px solid var(--border-input)',
@@ -151,7 +151,7 @@ export function AuthScreen({
             role="tab"
             aria-selected={tab === 'login'}
             onClick={() => handleSwitchTab('login')}
-            className="clay-press py-2.5 px-3 rounded-[12px] text-xs font-bold cursor-pointer transition"
+            className="clay-press py-2.5 px-3 rounded-[10px] text-xs font-bold cursor-pointer transition"
             style={
               tab === 'login'
                 ? {
@@ -175,7 +175,7 @@ export function AuthScreen({
             role="tab"
             aria-selected={tab === 'register'}
             onClick={() => handleSwitchTab('register')}
-            className="clay-press py-2.5 px-3 rounded-[12px] text-xs font-bold cursor-pointer transition"
+            className="clay-press py-2.5 px-3 rounded-[10px] text-xs font-bold cursor-pointer transition"
             style={
               tab === 'register'
                 ? {

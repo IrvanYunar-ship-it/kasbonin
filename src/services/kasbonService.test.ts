@@ -94,6 +94,7 @@ vi.mock('../db/localDb', () => {
 
 import {
   bersihkanAntreanNamaWarung,
+  catatKasbonPelangganBaru,
   catatTransaksi,
   hapusPelanggan,
   editPelanggan,
@@ -363,6 +364,71 @@ describe('kasbonService', () => {
     expect(clearedItemsRes.transaksi.items).toBeUndefined();
     expect('items' in clearedItemsRes.transaksi).toBe(false);
     expect(clearedItemsRes.pelanggan.sisaUtang).toBe(30_000);
+  });
+
+  it('atomically creates pelanggan and first kasbon transaction via catatKasbonPelangganBaru', async () => {
+    const directRes = await catatKasbonPelangganBaru({
+      idWarung: 'warung-1',
+      namaPelanggan: 'Pelanggan Atomic',
+      catatanPelanggan: 'Depan pos',
+      nominal: 45_000,
+      catatanBarang: 'Beras 3kg',
+      tanggal: '2026-12-06T12:00:00.000Z',
+    });
+
+    expect(directRes.pelanggan.idPelanggan).toMatch(UUID_REGEX);
+    expect(directRes.transaksi.idTransaksi).toMatch(UUID_REGEX);
+    expect(directRes.pelanggan.nama).toBe('Pelanggan Atomic');
+    expect(directRes.pelanggan.catatan).toBe('Depan pos');
+    expect(directRes.pelanggan.totalUtang).toBe(45_000);
+    expect(directRes.pelanggan.sisaUtang).toBe(45_000);
+    expect(directRes.pelanggan.status).toBe('belum_lunas');
+    expect(directRes.pelanggan.lastDate).toBe('2026-12-06T12:00:00.000Z');
+    expect(state.pelanggan.get(directRes.pelanggan.idPelanggan)).toEqual(directRes.pelanggan);
+    expect(state.transaksi.get(directRes.transaksi.idTransaksi)).toEqual(directRes.transaksi);
+    expect(state.syncQueue.map((item) => item.entityType)).toEqual(['pelanggan', 'transaksi']);
+
+    const itemizedRes = await catatKasbonPelangganBaru({
+      idWarung: 'warung-1',
+      namaPelanggan: 'Pelanggan Rincian',
+      nominal: 0,
+      catatanBarang: '',
+      items: [
+        { nama: 'Gula', qty: 2, harga: 15_000 },
+        { nama: 'Kopi', qty: 1, harga: 10_000 },
+      ],
+      tanggal: '2026-12-06T12:00:00.000Z',
+    });
+
+    expect(itemizedRes.transaksi.nominal).toBe(40_000);
+    expect(itemizedRes.transaksi.catatanBarang).toBe('Gula ×2, Kopi');
+    expect(itemizedRes.pelanggan.sisaUtang).toBe(40_000);
+  });
+
+  it('does not create orphan pelanggan or sync items when catatKasbonPelangganBaru fails validation', async () => {
+    await expect(
+      catatKasbonPelangganBaru({
+        idWarung: 'warung-1',
+        namaPelanggan: '   ',
+        nominal: 20_000,
+        catatanBarang: 'Mie',
+        tanggal: '2026-12-06T12:00:00.000Z',
+      }),
+    ).rejects.toThrow('Nama pelanggan wajib diisi.');
+
+    await expect(
+      catatKasbonPelangganBaru({
+        idWarung: 'warung-1',
+        namaPelanggan: 'Pelanggan Valid',
+        nominal: 0,
+        catatanBarang: 'Mie',
+        tanggal: '2026-12-06T12:00:00.000Z',
+      }),
+    ).rejects.toThrow('Nominal harus lebih dari Rp 0.');
+
+    expect(state.pelanggan.size).toBe(0);
+    expect(state.transaksi.size).toBe(0);
+    expect(state.syncQueue).toHaveLength(0);
   });
 });
 

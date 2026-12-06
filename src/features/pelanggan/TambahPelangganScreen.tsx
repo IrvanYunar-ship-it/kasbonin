@@ -1,15 +1,17 @@
 import { useId, useState, type FormEvent } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { AppShell, FixedBottomBar, TopBar } from '../../components/layout';
 import { ClayButton, ClayCard, ClayInput, IconButton } from '../../components/ui';
 import { useToast } from '../../hooks';
 import { tambahPelanggan } from '../../services/kasbonService';
 import type { Pelanggan } from '../../types/domain';
 
+export type TambahPelangganNextAction = 'catat-kasbon' | 'beranda';
+
 export interface TambahPelangganScreenProps {
   idWarung: string;
   onBack: () => void;
-  onSuccess: (pelanggan: Pelanggan) => void;
+  onSuccess: (pelanggan: Pelanggan, nextAction: TambahPelangganNextAction) => void;
 }
 
 export function TambahPelangganScreen({
@@ -23,10 +25,10 @@ export function TambahPelangganScreen({
   const [nama, setNama] = useState('');
   const [catatan, setCatatan] = useState('');
   const [namaError, setNamaError] = useState<string | undefined>(undefined);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submittingAction, setSubmittingAction] = useState<TambahPelangganNextAction | null>(null);
+  const isSubmitting = submittingAction !== null;
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submitPelanggan = async (nextAction: TambahPelangganNextAction) => {
     if (isSubmitting) return;
 
     const trimmedNama = nama.trim();
@@ -36,7 +38,7 @@ export function TambahPelangganScreen({
     }
 
     setNamaError(undefined);
-    setIsSubmitting(true);
+    setSubmittingAction(nextAction);
 
     try {
       const created = await tambahPelanggan({
@@ -46,18 +48,26 @@ export function TambahPelangganScreen({
       });
 
       showToast({
-        message: 'Pelanggan berhasil ditambahkan',
+        message:
+          nextAction === 'catat-kasbon'
+            ? 'Pelanggan ditambahkan, lanjut catat kasbon'
+            : 'Pelanggan berhasil ditambahkan',
         tone: 'success',
       });
-      onSuccess(created);
+      onSuccess(created, nextAction);
     } catch (error) {
       showToast({
         message: error instanceof Error ? error.message : 'Gagal menyimpan pelanggan.',
         tone: 'danger',
       });
     } finally {
-      setIsSubmitting(false);
+      setSubmittingAction(null);
     }
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void submitPelanggan('catat-kasbon');
   };
 
   return (
@@ -74,16 +84,31 @@ export function TambahPelangganScreen({
       }
       bottomBar={
         <FixedBottomBar>
-          <ClayButton
-            type="submit"
-            form={formId}
-            variant="primary"
-            size="lg"
-            fullWidth
-            loading={isSubmitting}
-          >
-            Simpan Pelanggan
-          </ClayButton>
+          <div className="flex flex-col gap-2">
+            <ClayButton
+              type="submit"
+              form={formId}
+              variant="primary"
+              size="lg"
+              fullWidth
+              loading={submittingAction === 'catat-kasbon'}
+              disabled={submittingAction === 'beranda'}
+              leftIcon={<ArrowUpRight className="w-4 h-4" />}
+            >
+              Simpan & Catat Kasbon
+            </ClayButton>
+            <ClayButton
+              type="button"
+              variant="secondary"
+              size="md"
+              fullWidth
+              loading={submittingAction === 'beranda'}
+              disabled={submittingAction === 'catat-kasbon'}
+              onClick={() => void submitPelanggan('beranda')}
+            >
+              Simpan Saja
+            </ClayButton>
+          </div>
         </FixedBottomBar>
       }
       contentClassName="pt-4"
@@ -112,6 +137,10 @@ export function TambahPelangganScreen({
             onChange={(event) => setCatatan(event.target.value)}
             disabled={isSubmitting}
           />
+
+          <p className="m-0 text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+            Pelanggan tanpa transaksi akan ditandai Belum ada kasbon.
+          </p>
         </form>
       </ClayCard>
     </AppShell>

@@ -2,7 +2,7 @@ import { ArrowUpRight, Check } from 'lucide-react';
 import { AvatarSquircle, Badge, ClayCard, pickAvatarTone } from '../../components/ui';
 import { formatRupiah } from '../../services/saldo';
 import type { Pelanggan } from '../../types/domain';
-import { formatShortDate } from './pelangganUtils';
+import { formatShortDate, getPelangganDisplayStatus } from './pelangganUtils';
 import { useLongPress } from './useLongPress';
 
 export interface PelangganRowProps {
@@ -34,8 +34,7 @@ export function PelangganRow({
   });
 
   const subtitle = latestNote || pelanggan.catatan || 'Belum ada catatan transaksi';
-  const isBelumLunas = pelanggan.status === 'belum_lunas';
-  const hasTransactions = pelanggan.totalUtang > 0 || pelanggan.totalBayar > 0;
+  const displayStatus = getPelangganDisplayStatus(pelanggan);
 
   const content = (
     <>
@@ -71,13 +70,13 @@ export function PelangganRow({
 
       <div className="min-w-0 flex-1">
         <div
-          className="text-sm font-extrabold truncate"
+          className="text-sm font-semibold truncate"
           style={{ color: 'var(--text-primary)' }}
         >
           {pelanggan.nama}
         </div>
         <div
-          className="text-xs truncate mt-0.5"
+          className="text-xs font-normal truncate mt-0.5"
           style={{ color: 'var(--text-secondary)' }}
         >
           {subtitle}
@@ -85,7 +84,7 @@ export function PelangganRow({
       </div>
 
       <div className="shrink-0 text-right flex flex-col items-end gap-0.5">
-        {isBelumLunas ? (
+        {displayStatus === 'belum_lunas' ? (
           <div className="flex flex-col items-end">
             <span
               className="inline-flex items-center gap-0.5 text-sm font-extrabold tabular whitespace-nowrap"
@@ -103,13 +102,13 @@ export function PelangganRow({
               </span>
             ) : null}
           </div>
-        ) : hasTransactions ? (
+        ) : displayStatus === 'lunas' ? (
           <Badge variant="lunas" />
         ) : (
           <Badge variant="neutral" label="Belum ada kasbon" />
         )}
         <span
-          className="text-xs font-medium tabular"
+          className="text-xs font-normal tabular"
           style={{ color: 'var(--text-muted)' }}
         >
           {formatShortDate(pelanggan.lastDate)}

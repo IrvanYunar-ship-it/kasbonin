@@ -13,25 +13,25 @@ function resolveChipStyle(variant: QuickChipVariant, active: boolean): CSSProper
   if (active) {
     if (variant === 'paid') {
       return {
-        background: 'var(--paid-grad)',
-        color: 'var(--text-on-brand)',
-        border: '1.5px solid transparent',
-        boxShadow: 'var(--clay-btn-paid-shadow)',
+        background: 'var(--paid-tint)',
+        color: 'var(--paid)',
+        border: '1.5px solid var(--paid)',
+        boxShadow: 'none',
       };
     }
     if (variant === 'debt') {
       return {
-        background: 'var(--debt-grad)',
-        color: 'var(--text-on-brand)',
-        border: '1.5px solid transparent',
-        boxShadow: 'var(--clay-btn-danger-shadow)',
+        background: 'var(--debt-tint)',
+        color: 'var(--debt)',
+        border: '1.5px solid var(--debt)',
+        boxShadow: 'none',
       };
     }
     return {
-      background: 'var(--brand-grad)',
-      color: 'var(--text-on-brand)',
+      background: 'var(--chip-active-bg)',
+      color: 'var(--chip-active-text)',
       border: '1.5px solid transparent',
-      boxShadow: 'var(--clay-btn-shadow)',
+      boxShadow: 'none',
     };
   }
 
