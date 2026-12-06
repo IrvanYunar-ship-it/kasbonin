@@ -54,7 +54,7 @@ export function BerandaScreen({
   onSelectPelanggan,
   onManualSync,
 }: BerandaScreenProps) {
-  const { isOnline, isSyncing, pendingCount } = useOnlineStatus();
+  const { isOnline, isSyncing, pendingCount, failedCount } = useOnlineStatus();
   const { showToast } = useToast();
 
   const [query, setQuery] = useState('');
@@ -67,11 +67,13 @@ export function BerandaScreen({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const pelangganList = useLiveQuery(
+  const rawPelangganList = useLiveQuery(
     () => localDb.pelanggan.where('idWarung').equals(session.idWarung).toArray(),
     [session.idWarung],
-    [],
+    undefined,
   );
+  const isLoadingPelanggan = rawPelangganList === undefined;
+  const pelangganList = useMemo(() => rawPelangganList ?? [], [rawPelangganList]);
 
   const transaksiList = useLiveQuery(
     () => localDb.transaksi.where('idWarung').equals(session.idWarung).toArray(),
@@ -209,7 +211,7 @@ export function BerandaScreen({
     }
   };
 
-  const canTapSyncBadge = !isSyncing && (!isOnline || pendingCount > 0);
+  const canTapSyncBadge = !isSyncing && (!isOnline || pendingCount > 0 || failedCount > 0);
 
   const handleSyncBadgeClick = async () => {
     if (isSyncing) return;
@@ -220,7 +222,7 @@ export function BerandaScreen({
       });
       return;
     }
-    if (pendingCount > 0) {
+    if (pendingCount > 0 || failedCount > 0) {
       await onManualSync();
     }
   };
@@ -365,6 +367,7 @@ export function BerandaScreen({
                 isOnline={isOnline}
                 isSyncing={isSyncing}
                 pendingCount={pendingCount}
+                failedCount={failedCount}
                 onClick={canTapSyncBadge ? handleSyncBadgeClick : undefined}
               />
             </div>
@@ -383,86 +386,97 @@ export function BerandaScreen({
           </header>
 
           <div className="px-4 pt-1">
-            <div
-              className="rounded-[22px] p-4 flex flex-col gap-3"
-              style={{
-                background: 'var(--brand-grad)',
-                boxShadow: 'var(--clay-hero-shadow)',
-                color: 'var(--text-on-brand)',
-              }}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className="inline-flex items-center gap-1.5 text-xs font-bold"
-                  style={{ color: 'var(--text-on-brand-soft)' }}
-                >
-                  <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
-                  <span>Total Kasbon Aktif</span>
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <div className="flex items-baseline gap-1.5 tabular">
-                  <span
-                    className="text-sm font-bold"
-                    style={{ color: 'var(--text-on-brand-soft)' }}
-                  >
-                    {totalKasbonParts.prefix}
-                  </span>
-                  <span className="text-[28px] font-extrabold tracking-tight leading-none">
-                    {totalKasbonParts.angka}
-                  </span>
-                </div>
-                <span
-                  className="text-xs font-medium tabular"
-                  style={{ color: 'var(--text-on-brand-soft)' }}
-                >
-                  {summary.countBelumLunas > 0
-                    ? `${summary.countBelumLunas} pelanggan belum lunas`
-                    : pelangganList.length > 0
-                      ? 'Semua kasbon sudah lunas'
-                      : 'Belum ada kasbon aktif'}
-                </span>
-              </div>
-
+            {isLoadingPelanggan ? (
+              <div className="clay-skeleton h-[144px] rounded-[22px]" />
+            ) : (
               <div
-                className="pt-2.5 flex items-center justify-between gap-2"
-                style={{ borderTop: '1px solid var(--on-dark-pill-border)' }}
+                className="rounded-[22px] p-4 flex flex-col gap-3"
+                style={{
+                  background: 'var(--brand-grad)',
+                  boxShadow: 'var(--clay-hero-shadow)',
+                  color: 'var(--text-on-brand)',
+                }}
               >
-                <div
-                  className="inline-flex items-center gap-1.5 text-xs min-w-0"
-                  style={{ color: 'var(--text-on-brand-soft)' }}
-                >
-                  <ArrowDownLeft className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">Uang Masuk</span>
-                  <strong
-                    className="font-extrabold tabular whitespace-nowrap"
-                    style={{ color: 'var(--text-on-brand)' }}
-                  >
-                    {formatRupiah(summary.uangMasuk)}
-                  </strong>
-                </div>
-
-                {pelangganList.length > 0 ? (
+                <div className="flex items-center justify-between gap-2">
                   <span
-                    className="text-xs font-semibold tabular whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold"
                     style={{ color: 'var(--text-on-brand-soft)' }}
                   >
-                    {`${summary.countLunas} lunas`}
+                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                    <span>Total Kasbon Aktif</span>
                   </span>
-                ) : null}
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-baseline gap-1.5 tabular">
+                    <span
+                      className="text-sm font-bold"
+                      style={{ color: 'var(--text-on-brand-soft)' }}
+                    >
+                      {totalKasbonParts.prefix}
+                    </span>
+                    <span className="text-[28px] font-extrabold tracking-tight leading-none">
+                      {totalKasbonParts.angka}
+                    </span>
+                  </div>
+                  <span
+                    className="text-xs font-medium tabular"
+                    style={{ color: 'var(--text-on-brand-soft)' }}
+                  >
+                    {summary.countBelumLunas > 0
+                      ? `${summary.countBelumLunas} pelanggan belum lunas`
+                      : pelangganList.length > 0
+                        ? 'Semua kasbon sudah lunas'
+                        : 'Belum ada kasbon aktif'}
+                  </span>
+                </div>
+
+                <div
+                  className="pt-2.5 flex items-center justify-between gap-2"
+                  style={{ borderTop: '1px solid var(--on-dark-pill-border)' }}
+                >
+                  <div
+                    className="inline-flex items-center gap-1.5 text-xs min-w-0"
+                    style={{ color: 'var(--text-on-brand-soft)' }}
+                  >
+                    <ArrowDownLeft className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">Uang Masuk</span>
+                    <strong
+                      className="font-extrabold tabular whitespace-nowrap"
+                      style={{ color: 'var(--text-on-brand)' }}
+                    >
+                      {formatRupiah(summary.uangMasuk)}
+                    </strong>
+                  </div>
+
+                  {pelangganList.length > 0 ? (
+                    <span
+                      className="text-xs font-semibold tabular whitespace-nowrap shrink-0"
+                      style={{ color: 'var(--text-on-brand-soft)' }}
+                    >
+                      {`${summary.countLunas} lunas`}
+                    </span>
+                  ) : null}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       ) : null}
 
       <div
         className={`px-4 flex flex-col gap-3.5 pt-1 ${
-          pelangganList.length === 0 ? 'flex-1 justify-center' : ''
+          !isLoadingPelanggan && pelangganList.length === 0 ? 'flex-1 justify-center' : ''
         }`.trim()}
       >
-        {pelangganList.length === 0 ? (
+        {isLoadingPelanggan ? (
+          <div className="flex flex-col gap-3">
+            <div className="clay-skeleton h-12 rounded-[14px]" />
+            <div className="clay-skeleton h-[72px] rounded-[20px]" />
+            <div className="clay-skeleton h-[72px] rounded-[20px]" />
+            <div className="clay-skeleton h-[72px] rounded-[20px]" />
+          </div>
+        ) : pelangganList.length === 0 ? (
           <EmptyState
             icon={<Users className="w-6 h-6" />}
             title="Belum ada catatan kasbon"

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Copy, Download, Info } from 'lucide-react';
 import { AppShell, FixedBottomBar, TopBar } from '../../components/layout';
 import { ClayButton, ClayCard, IconButton } from '../../components/ui';
@@ -21,16 +21,28 @@ export function RecoveryCodeScreen({
   const { showToast } = useToast();
   const [copied, setCopied] = useState(false);
   const [isContinuing, setIsContinuing] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleCopy = async () => {
     const ok = await copyRecoveryCodeToClipboard(recoveryCode);
     if (ok) {
       setCopied(true);
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
       showToast({
         message: 'Kode pemulihan berhasil disalin',
         tone: 'success',
       });
-      setTimeout(() => setCopied(false), 2000);
     } else {
       showToast({
         message: 'Gagal menyalin kode. Catat kode secara manual.',

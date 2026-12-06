@@ -108,24 +108,28 @@ interface NotaCanvasThemeColors {
   paidTint: string;
   primary: string;
   primaryPink: string;
+  brandStart: string;
+  brandEnd: string;
 }
 
 function readNotaThemeColors(): NotaCanvasThemeColors {
   const defaults: NotaCanvasThemeColors = {
-    bgApp: '#F7F3FB',
+    bgApp: '#F8F6FB',
     receiptBg: '#FFFFFF',
     receiptBorder: '#C4B5FD',
     receiptDivider: '#241634',
-    textPrimary: '#241634',
-    textSecondary: '#5C4B70',
-    textMuted: '#73608A',
-    borderInput: '#E6DCF4',
+    textPrimary: '#1F152E',
+    textSecondary: '#5B4E6E',
+    textMuted: '#7C6E90',
+    borderInput: '#EAE3F4',
     debt: '#E11D48',
     debtTint: '#FFF1F2',
     paid: '#059669',
     paidTint: '#ECFDF5',
-    primary: '#7C3AED',
-    primaryPink: '#E11D74',
+    primary: '#6D28D9',
+    primaryPink: '#DB2777',
+    brandStart: '#6D28D9',
+    brandEnd: '#DB2777',
   };
 
   if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') {
@@ -138,6 +142,9 @@ function readNotaThemeColors(): NotaCanvasThemeColors {
     const value = styles.getPropertyValue(name).trim();
     return value || fallback;
   };
+
+  const primary = readVar('--primary', defaults.primary);
+  const primaryPink = readVar('--primary-pink', defaults.primaryPink);
 
   return {
     bgApp: readVar('--bg-app', defaults.bgApp),
@@ -152,8 +159,10 @@ function readNotaThemeColors(): NotaCanvasThemeColors {
     debtTint: readVar('--debt-tint', defaults.debtTint),
     paid: readVar('--paid', defaults.paid),
     paidTint: readVar('--paid-tint', defaults.paidTint),
-    primary: readVar('--primary', defaults.primary),
-    primaryPink: readVar('--primary-pink', defaults.primaryPink),
+    primary,
+    primaryPink,
+    brandStart: readVar('--brand-start', primary),
+    brandEnd: readVar('--brand-end', primaryPink),
   };
 }
 
@@ -368,9 +377,19 @@ export class NotaPrinter {
             return acc + mainH + subH + 10;
           }, 0)
         : 28;
+    const hasDebt = pelanggan.sisaUtang > 0;
+    const showStatusPill = hasDebt || preparedRows.length > 0;
+    const statusSectionHeight = showStatusPill ? 132 : 96;
     const totalHeight = Math.max(
-      400,
-      outerPad * 2 + 34 + warungHeaderHeight + 48 + pelangganMetaHeight + 54 + rowsHeight + 132,
+      showStatusPill ? 400 : 364,
+      outerPad * 2 +
+        34 +
+        warungHeaderHeight +
+        48 +
+        pelangganMetaHeight +
+        54 +
+        rowsHeight +
+        statusSectionHeight,
     );
 
     const canvas = document.createElement('canvas');
@@ -410,8 +429,8 @@ export class NotaPrinter {
     ctx.roundRect(cardX, cardY, cardW, cardH, radius);
     ctx.clip();
     const stripGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY);
-    stripGrad.addColorStop(0, colors.primary);
-    stripGrad.addColorStop(1, colors.primaryPink);
+    stripGrad.addColorStop(0, colors.brandStart);
+    stripGrad.addColorStop(1, colors.brandEnd);
     ctx.fillStyle = stripGrad;
     ctx.fillRect(cardX, cardY, cardW, 5);
     ctx.restore();
@@ -559,7 +578,6 @@ export class NotaPrinter {
     ctx.font = monoFont(12, 700);
     ctx.fillText('TOTAL SISA KASBON', contentLeft, y);
 
-    const hasDebt = pelanggan.sisaUtang > 0;
     ctx.textAlign = 'right';
     ctx.fillStyle = hasDebt ? colors.debt : colors.paid;
     ctx.font = monoFont(13, 700);
@@ -573,28 +591,32 @@ export class NotaPrinter {
     ctx.lineTo(contentRight, y);
     ctx.stroke();
 
-    // Status pill
-    y += 14;
-    const statusLabel = hasDebt ? 'BELUM LUNAS' : '✓ LUNAS';
-    ctx.font = monoFont(10, 700);
-    const pillW = ctx.measureText(statusLabel).width + 20;
-    const pillH = 22;
-    const pillX = (width - pillW) / 2;
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(pillX, y, pillW, pillH, 11);
-    ctx.fillStyle = hasDebt ? colors.debtTint : colors.paidTint;
-    ctx.fill();
-    ctx.strokeStyle = hasDebt ? colors.debt : colors.paid;
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.fillStyle = hasDebt ? colors.debt : colors.paid;
-    ctx.textAlign = 'center';
-    ctx.fillText(statusLabel, width / 2, y + 14.5);
-    ctx.restore();
+    if (showStatusPill) {
+      // Status pill
+      y += 14;
+      const statusLabel = hasDebt ? 'BELUM LUNAS' : '✓ LUNAS';
+      ctx.font = monoFont(10, 700);
+      const pillW = ctx.measureText(statusLabel).width + 20;
+      const pillH = 22;
+      const pillX = (width - pillW) / 2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(pillX, y, pillW, pillH, 11);
+      ctx.fillStyle = hasDebt ? colors.debtTint : colors.paidTint;
+      ctx.fill();
+      ctx.strokeStyle = hasDebt ? colors.debt : colors.paid;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = hasDebt ? colors.debt : colors.paid;
+      ctx.textAlign = 'center';
+      ctx.fillText(statusLabel, width / 2, y + 14.5);
+      ctx.restore();
+      y += 42;
+    } else {
+      y += 22;
+    }
 
     // Footer
-    y += 42;
     ctx.textAlign = 'center';
     ctx.fillStyle = colors.textSecondary;
     ctx.font = monoFont(11, 500);

@@ -3,6 +3,11 @@ import type { WarungProfile } from '../../types/api';
 import { AuthScreen } from './AuthScreen';
 import { RecoveryCodeScreen } from './RecoveryCodeScreen';
 import { ResetPasswordScreen } from './ResetPasswordScreen';
+import {
+  clearPendingRecovery,
+  loadPendingRecovery,
+  savePendingRecovery,
+} from './pendingRecovery';
 import type { AuthTab } from './validation';
 
 type AuthStep = 'auth' | 'recovery' | 'reset';
@@ -12,18 +17,24 @@ export interface AuthFlowProps {
 }
 
 export function AuthFlow({ onAuthenticated }: AuthFlowProps) {
-  const [step, setStep] = useState<AuthStep>('auth');
+  const [initialPending] = useState(() => loadPendingRecovery());
+  const [step, setStep] = useState<AuthStep>(() => (initialPending ? 'recovery' : 'auth'));
   const [authTab, setAuthTab] = useState<AuthTab>('login');
   const [prefillNamaWarung, setPrefillNamaWarung] = useState('');
-  const [pendingWarung, setPendingWarung] = useState<WarungProfile | null>(null);
-  const [recoveryCode, setRecoveryCode] = useState('');
+  const [pendingWarung, setPendingWarung] = useState<WarungProfile | null>(
+    () => initialPending?.warung ?? null,
+  );
+  const [recoveryCode, setRecoveryCode] = useState(() => initialPending?.recoveryCode ?? '');
 
   if (step === 'recovery' && pendingWarung && recoveryCode) {
     return (
       <RecoveryCodeScreen
         recoveryCode={recoveryCode}
         namaWarung={pendingWarung.namaWarung}
-        onContinue={() => onAuthenticated(pendingWarung)}
+        onContinue={() => {
+          clearPendingRecovery();
+          return onAuthenticated(pendingWarung);
+        }}
       />
     );
   }
@@ -51,6 +62,7 @@ export function AuthFlow({ onAuthenticated }: AuthFlowProps) {
       initialNamaWarung={prefillNamaWarung}
       onLoginSuccess={onAuthenticated}
       onRegisterSuccess={(warung, code) => {
+        savePendingRecovery({ warung, recoveryCode: code });
         setPendingWarung(warung);
         setRecoveryCode(code);
         setStep('recovery');

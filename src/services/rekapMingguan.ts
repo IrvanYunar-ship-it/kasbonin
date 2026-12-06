@@ -366,7 +366,7 @@ export function buatTeksRekapMingguan(
     `Rekap Mingguan (${rekap.range.labelRentang})`,
     '--------------------------------',
     `Kasbon Baru: +${formatRupiah(rekap.totalUtang)} (${rekap.jumlahKasbon} catatan)`,
-    `Uang Masuk: -${formatRupiah(rekap.totalBayar)} (${rekap.jumlahBayar} pembayaran)`,
+    `Uang Masuk: ↙ ${formatRupiah(rekap.totalBayar)} (${rekap.jumlahBayar} pembayaran)`,
     statusLine,
     ...(dailyLines.length > 0 ? ['Rincian Harian:', ...dailyLines] : ['- Belum ada transaksi']),
     '--------------------------------',

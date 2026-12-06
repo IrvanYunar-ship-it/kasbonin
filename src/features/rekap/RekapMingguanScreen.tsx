@@ -89,30 +89,28 @@ export function RekapMingguanScreen({
     [transaksiList, pelangganList, weekOffset],
   );
 
-  // Pilih hari default yang paling relevan setiap kali pekan berubah
+  // Reset pilihan & filter hanya ketika rentang pekan berubah (bukan saat useLiveQuery refresh)
   useEffect(() => {
     setShowAllActivities(false);
     setFilteredDayKey(null);
-    const todaySlot = rekap.days.find((day) => day.isToday);
-    if (todaySlot && todaySlot.jumlahTransaksi > 0) {
-      setSelectedDayKey(todaySlot.dateKey);
-      return;
-    }
-    const lastActiveSlot = [...rekap.days]
-      .reverse()
-      .find((day) => day.jumlahTransaksi > 0);
-    if (lastActiveSlot) {
-      setSelectedDayKey(lastActiveSlot.dateKey);
-      return;
-    }
-    setSelectedDayKey(todaySlot?.dateKey ?? rekap.days[0]?.dateKey ?? null);
-  }, [rekap.range.startDateKey, rekap.days]);
+    setSelectedDayKey(null);
+  }, [rekap.range.startDateKey]);
 
   const activeDayKey = useMemo(() => {
     if (selectedDayKey && rekap.days.some((day) => day.dateKey === selectedDayKey)) {
       return selectedDayKey;
     }
-    return rekap.days[0]?.dateKey ?? null;
+    const todaySlot = rekap.days.find((day) => day.isToday);
+    if (todaySlot && todaySlot.jumlahTransaksi > 0) {
+      return todaySlot.dateKey;
+    }
+    const lastActiveSlot = [...rekap.days]
+      .reverse()
+      .find((day) => day.jumlahTransaksi > 0);
+    if (lastActiveSlot) {
+      return lastActiveSlot.dateKey;
+    }
+    return todaySlot?.dateKey ?? rekap.days[0]?.dateKey ?? null;
   }, [rekap.days, selectedDayKey]);
 
   const filteredDay = useMemo(

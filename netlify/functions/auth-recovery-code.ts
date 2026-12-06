@@ -3,6 +3,7 @@ import {
   buildClearSessionCookie,
   generateRecoveryCode,
   hashSecret,
+  isSessionVersionValid,
   requireSession,
   verifySecret,
 } from './_lib/auth';
@@ -48,6 +49,14 @@ export default async function handler(req: Request, _context: Context): Promise<
     }
 
     const data = doc.data() as Partial<WarungDoc>;
+    if (!isSessionVersionValid(session, data)) {
+      return jsonWithCookie(
+        { error: 'Sesi sudah berakhir. Silakan masuk kembali.' },
+        buildClearSessionCookie(req),
+        401,
+      );
+    }
+
     if (!data.passwordHash || !(await verifySecret(parsed.data.password, data.passwordHash))) {
       return errorResponse('Password tidak sesuai.', 400);
     }

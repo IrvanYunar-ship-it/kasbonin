@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { AlertCircle, WifiOff } from 'lucide-react';
+import { AlertCircle, CloudOff, WifiOff } from 'lucide-react';
 import { AppShell } from '../../components/layout';
 import { AppLogo, ClayButton, ClayCard, ClayInput } from '../../components/ui';
 import { useOnlineStatus, useToast } from '../../hooks';
@@ -27,7 +27,7 @@ export function AuthScreen({
   onRegisterSuccess,
   onForgotPassword,
 }: AuthScreenProps) {
-  const { isOnline } = useOnlineStatus();
+  const { isOnline, pendingCount } = useOnlineStatus();
   const { showToast } = useToast();
 
   const [tab, setTab] = useState<AuthTab>(initialTab);
@@ -133,6 +133,23 @@ export function AuthScreen({
         >
           <WifiOff className="w-3.5 h-3.5 shrink-0" />
           <span className="truncate">Mode offline · Masuk &amp; daftar butuh internet</span>
+        </div>
+      ) : null}
+
+      {pendingCount > 0 ? (
+        <div
+          role="status"
+          className="rounded-[14px] px-3 py-2 flex items-start gap-2 text-xs font-semibold leading-snug"
+          style={{
+            background: 'var(--primary-tint)',
+            border: '1.5px solid var(--border-input)',
+            color: 'var(--primary)',
+          }}
+        >
+          <CloudOff className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+          <span>
+            {`${pendingCount} catatan offline tersimpan aman di HP dan akan disinkronkan setelah masuk kembali.`}
+          </span>
         </div>
       ) : null}
 

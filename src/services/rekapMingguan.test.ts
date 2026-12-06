@@ -292,7 +292,8 @@ describe('ekspor teks & PNG rekap mingguan', () => {
     expect(teks).toContain('*WARUNG MAJU*');
     expect(teks).toContain('Rekap Mingguan (30 Nov – 6 Des 2026)');
     expect(teks).toContain('Kasbon Baru: +Rp 45.000 (1 catatan)');
-    expect(teks).toContain('Uang Masuk: -Rp 60.000 (1 pembayaran)');
+    expect(teks).toContain('Uang Masuk: ↙ Rp 60.000 (1 pembayaran)');
+    expect(teks).not.toContain('Uang Masuk: -');
     expect(teks).toContain('- Sel (01 Des):');
     expect(teks).toContain('- Sab (05 Des):');
     expect(teks).not.toContain('- Sen (30 Nov):');

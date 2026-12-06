@@ -1,6 +1,7 @@
 import type { Context } from '@netlify/functions';
 import {
   buildSessionCookie,
+  resolveSessionVersion,
   signSessionToken,
   toNamaWarungKey,
   verifySecret,
@@ -50,6 +51,7 @@ export default async function handler(req: Request, _context: Context): Promise<
     const token = await signSessionToken({
       idWarung: warung.idWarung,
       namaWarung: warung.namaWarung,
+      sessionVersion: resolveSessionVersion(data.sessionVersion),
     });
     const cookie = buildSessionCookie(token, req);
 

@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppShell } from './components/layout';
 import { AppLogo, ToastViewport } from './components/ui';
-import { AuthFlow, logoutWarung } from './features/auth';
+import {
+  AuthFlow,
+  clearPendingRecovery,
+  loadPendingRecovery,
+  logoutWarung,
+} from './features/auth';
 import { PratinjauNotaScreen } from './features/nota';
 import {
   BerandaScreen,
@@ -101,6 +106,7 @@ interface AuthenticatedWorkspaceProps {
   onUpdateNamaWarung: (namaWarung: string) => Promise<WarungSession | null>;
   onRefreshSession: () => Promise<WarungSession | null>;
   onClearSession: (options?: { markPendingLogout?: boolean }) => Promise<void>;
+  onExpireSession: () => Promise<{ preservedOfflineData: boolean; pendingCount: number }>;
 }
 
 function AuthenticatedWorkspace({
@@ -109,8 +115,10 @@ function AuthenticatedWorkspace({
   onUpdateNamaWarung,
   onRefreshSession,
   onClearSession,
+  onExpireSession,
 }: AuthenticatedWorkspaceProps) {
-  const { isOnline, pendingCount, triggerSync, pullCloud } = useOnlineStatus();
+  const { isOnline, isSyncing, pendingCount, latestRetryableId, triggerSync, pullCloud } =
+    useOnlineStatus();
   const { showToast, clearToasts } = useToast();
 
   const [route, setRoute] = useState<WorkspaceRoute>({ name: 'beranda' });
@@ -127,12 +135,15 @@ function AuthenticatedWorkspace({
 
   const initialSyncWarungIdRef = useRef<string | null>(null);
   const wasOnlineRef = useRef(isOnline);
+  const latestRetryableIdRef = useRef<number | null>(latestRetryableId);
+  const lastAutoSyncedIdRef = useRef<number | null>(null);
   const routeRef = useRef<WorkspaceRoute>(route);
   const historyDepthRef = useRef(0);
   const overlayHistoryActiveRef = useRef(false);
   const ignoringNextPopRef = useRef(false);
 
   routeRef.current = route;
+  latestRetryableIdRef.current = latestRetryableId;
 
   const hasAppOverlay =
     pilihPelangganOpen ||
@@ -303,13 +314,20 @@ function AuthenticatedWorkspace({
   const handleSessionExpired = useCallback(async () => {
     overlayHistoryActiveRef.current = false;
     closeAllOverlaysState();
-    await onClearSession();
+    const { preservedOfflineData, pendingCount: remainingPending } = await onExpireSession();
     clearToasts();
     showToast({
-      message: 'Sesi berakhir. Silakan masuk kembali.',
+      message: preservedOfflineData
+        ? `Sesi berakhir. ${remainingPending} catatan offline tetap aman di HP — silakan masuk kembali.`
+        : 'Sesi berakhir. Silakan masuk kembali.',
       tone: 'info',
     });
-  }, [clearToasts, closeAllOverlaysState, onClearSession, showToast]);
+  }, [clearToasts, closeAllOverlaysState, onExpireSession, showToast]);
+
+  const runPushSync = useCallback(async () => {
+    lastAutoSyncedIdRef.current = latestRetryableIdRef.current;
+    return triggerSync();
+  }, [triggerSync]);
 
   // Sinkronisasi awal saat membuka workspace dalam kondisi online
   useEffect(() => {
@@ -317,7 +335,7 @@ function AuthenticatedWorkspace({
 
     let active = true;
     async function syncInitial() {
-      const pushResult = await triggerSync();
+      const pushResult = await runPushSync();
       if (!active) return;
       if (pushResult.error === 'HTTP 401') {
         await handleSessionExpired();
@@ -338,7 +356,7 @@ function AuthenticatedWorkspace({
     return () => {
       active = false;
     };
-  }, [handleSessionExpired, isOnline, pullCloud, session.idWarung, triggerSync]);
+  }, [handleSessionExpired, isOnline, pullCloud, runPushSync, session.idWarung]);
 
   // Auto-sync & verifikasi sesi ketika perangkat kembali online
   useEffect(() => {
@@ -349,9 +367,10 @@ function AuthenticatedWorkspace({
       return;
     }
 
+    lastAutoSyncedIdRef.current = null;
     let active = true;
     async function handleReconnect() {
-      const pushResult = await triggerSync();
+      const pushResult = await runPushSync();
       if (!active) return;
 
       if (pushResult.error === 'HTTP 401') {
@@ -394,9 +413,41 @@ function AuthenticatedWorkspace({
     isOnline,
     onRefreshSession,
     pullCloud,
+    runPushSync,
     showToast,
-    triggerSync,
   ]);
+
+  // Auto-sync debounce ringan (~650ms) setiap kali ada antrean retryable saat online
+  useEffect(() => {
+    if (!isOnline || isSyncing) {
+      return;
+    }
+
+    if (latestRetryableId === null) {
+      lastAutoSyncedIdRef.current = null;
+      return;
+    }
+
+    if (latestRetryableId === lastAutoSyncedIdRef.current) {
+      return;
+    }
+
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        const pushResult = await runPushSync();
+        if (!active) return;
+        if (pushResult.error === 'HTTP 401') {
+          await handleSessionExpired();
+        }
+      })();
+    }, 650);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [handleSessionExpired, isOnline, isSyncing, latestRetryableId, runPushSync]);
 
   const handleLogoutConfirm = async () => {
     if (isLoggingOut) return;
@@ -431,7 +482,7 @@ function AuthenticatedWorkspace({
       return;
     }
 
-    const pushResult = await triggerSync();
+    const pushResult = await runPushSync();
     if (pushResult.error === 'HTTP 401') {
       await handleSessionExpired();
       return;
@@ -440,6 +491,14 @@ function AuthenticatedWorkspace({
     const pullResult = await pullCloud();
     if (pullResult.error === 'HTTP 401') {
       await handleSessionExpired();
+      return;
+    }
+
+    if ((pushResult.permanentFailedCount ?? 0) > 0) {
+      showToast({
+        message: `${pushResult.permanentFailedCount} perubahan ditolak server. Periksa di Pengaturan Akun.`,
+        tone: 'danger',
+      });
       return;
     }
 
@@ -585,6 +644,7 @@ function AuthenticatedWorkspace({
         open={sidebarOpen}
         namaWarung={session.namaWarung}
         onClose={() => setSidebarOpen(false)}
+        onManualSync={handleManualSync}
         onOpenRekap={() => navigateTo({ name: 'rekap-mingguan' })}
         onOpenSettings={() => navigateTo({ name: 'pengaturan' })}
         onOpenTheme={() => setThemeSheetOpen(true)}
@@ -624,10 +684,25 @@ function KasboninRoot() {
     updateNamaWarung,
     refreshSession,
     clearSession,
+    expireSession,
   } = useWarungSession();
   const { toasts, dismissToast } = useToast();
+  const [hasPendingRecovery, setHasPendingRecovery] = useState(
+    () => loadPendingRecovery() !== null,
+  );
+
+  useEffect(() => {
+    if (isLoading || !session) return;
+    const pending = loadPendingRecovery();
+    if (pending && pending.warung.idWarung !== session.idWarung) {
+      clearPendingRecovery();
+      setHasPendingRecovery(false);
+    }
+  }, [isLoading, session]);
 
   const handleAuthenticated = async (warung: WarungProfile) => {
+    clearPendingRecovery();
+    setHasPendingRecovery(false);
     await setSession({
       idWarung: warung.idWarung,
       namaWarung: warung.namaWarung,
@@ -646,7 +721,7 @@ function KasboninRoot() {
             </p>
           </div>
         </AppShell>
-      ) : !isAuthenticated || !session ? (
+      ) : !isAuthenticated || !session || hasPendingRecovery ? (
         <AuthFlow onAuthenticated={handleAuthenticated} />
       ) : (
         <AuthenticatedWorkspace
@@ -655,6 +730,7 @@ function KasboninRoot() {
           onUpdateNamaWarung={updateNamaWarung}
           onRefreshSession={refreshSession}
           onClearSession={clearSession}
+          onExpireSession={expireSession}
         />
       )}
 

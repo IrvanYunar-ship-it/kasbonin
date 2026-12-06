@@ -2,8 +2,10 @@ import type { Context } from '@netlify/functions';
 import {
   buildClearSessionCookie,
   buildSessionCookie,
+  isSessionVersionValid,
   normalizeNamaWarung,
   requireSession,
+  resolveSessionVersion,
   signSessionToken,
   toNamaWarungKey,
 } from './_lib/auth';
@@ -16,6 +18,11 @@ import {
   methodNotAllowedResponse,
 } from './_lib/http';
 import { authMePatchSchema, parseJsonBody, toWarungProfile, type WarungDoc } from './_lib/validation';
+import {
+  WarungNameConflictError,
+  WarungNotFoundError,
+  renameWarungAtomic,
+} from './_lib/warungNames';
 
 /**
  * GET /api/auth-me — Cek sesi aktif warung.
@@ -46,6 +53,14 @@ export default async function handler(req: Request, _context: Context): Promise<
 
     const data = doc.data() as Partial<WarungDoc>;
 
+    if (!isSessionVersionValid(session, data)) {
+      return jsonWithCookie(
+        { error: 'Sesi sudah berakhir. Silakan masuk kembali.' },
+        buildClearSessionCookie(req),
+        401,
+      );
+    }
+
     if (req.method === 'GET') {
       return jsonResponse({ warung: toWarungProfile(doc.id, data) }, { status: 200 });
     }
@@ -57,40 +72,40 @@ export default async function handler(req: Request, _context: Context): Promise<
 
     const nextNama = normalizeNamaWarung(parsed.data.namaWarung);
     const nextKey = toNamaWarungKey(nextNama);
-
-    if (nextKey !== data.namaWarungKey) {
-      const duplicate = await db
-        .collection('warung')
-        .where('namaWarungKey', '==', nextKey)
-        .limit(1)
-        .get();
-
-      const conflictDoc = duplicate.docs.find((item) => item.id !== doc.id);
-      if (conflictDoc) {
-        return errorResponse('Nama warung sudah digunakan oleh akun lain.', 409);
-      }
-    }
-
     const updatedAt = new Date().toISOString();
-    await warungRef.update({
-      namaWarung: nextNama,
-      namaWarungKey: nextKey,
-      updatedAt,
-    });
+
+    let updatedData: Partial<WarungDoc>;
+    try {
+      updatedData = await renameWarungAtomic(db, {
+        idWarung: doc.id,
+        nextNama,
+        nextKey,
+        updatedAt,
+      });
+    } catch (err) {
+      if (err instanceof WarungNotFoundError) {
+        return jsonWithCookie(
+          { error: err.message },
+          buildClearSessionCookie(req),
+          401,
+        );
+      }
+      if (err instanceof WarungNameConflictError) {
+        return errorResponse(err.message, 409);
+      }
+      throw err;
+    }
 
     const token = await signSessionToken({
       idWarung: doc.id,
       namaWarung: nextNama,
+      sessionVersion: resolveSessionVersion(updatedData.sessionVersion),
     });
     const cookie = buildSessionCookie(token, req);
 
     return jsonWithCookie(
       {
-        warung: toWarungProfile(doc.id, {
-          ...data,
-          namaWarung: nextNama,
-          updatedAt,
-        }),
+        warung: toWarungProfile(doc.id, updatedData),
       },
       cookie,
       200,

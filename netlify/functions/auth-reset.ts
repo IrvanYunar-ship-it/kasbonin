@@ -1,7 +1,9 @@
 import type { Context } from '@netlify/functions';
 import {
+  buildClearSessionCookie,
   hashSecret,
   normalizeRecoveryCode,
+  resolveSessionVersion,
   toNamaWarungKey,
   verifySecret,
 } from './_lib/auth';
@@ -9,7 +11,7 @@ import { getFirestoreDb } from './_lib/firebase';
 import {
   errorResponse,
   handleUnexpectedError,
-  jsonResponse,
+  jsonWithCookie,
   methodNotAllowedResponse,
 } from './_lib/http';
 import { authResetSchema, parseJsonBody, type WarungDoc } from './_lib/validation';
@@ -49,14 +51,16 @@ export default async function handler(req: Request, _context: Context): Promise<
     }
 
     const passwordHash = await hashSecret(parsed.data.passwordBaru);
+    const nextSessionVersion = resolveSessionVersion(data.sessionVersion) + 1;
     const updatedAt = new Date().toISOString();
 
     await doc.ref.update({
       passwordHash,
+      sessionVersion: nextSessionVersion,
       updatedAt,
     });
 
-    return jsonResponse({ ok: true }, { status: 200 });
+    return jsonWithCookie({ ok: true }, buildClearSessionCookie(req), 200);
   } catch (error) {
     return handleUnexpectedError(error, 'Gagal mereset password warung.');
   }

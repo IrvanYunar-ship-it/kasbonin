@@ -325,7 +325,7 @@ describe('NotaPrinter canvas & PNG export', () => {
     expect(drawn).not.toContain('Belum ada transaksi');
   });
 
-  it('renders empty-state text and lunas status when there are no transactions', () => {
+  it('renders empty-state text without status pill when there are no transactions', () => {
     installFakeDom();
     const canvas = printer.renderNotaCanvas(
       'Warung',
@@ -335,8 +335,54 @@ describe('NotaPrinter canvas & PNG export', () => {
 
     const drawn = canvas.ctx.fillText.mock.calls.map((call) => String(call[0]));
     expect(drawn).toContain('Belum ada transaksi');
-    expect(drawn.some((text) => text.includes('LUNAS') && !text.includes('BELUM'))).toBe(true);
+    expect(drawn.some((text) => text.includes('LUNAS'))).toBe(false);
+  });
+
+  it('renders ✓ LUNAS status pill when sisaUtang is 0 and transactions exist', () => {
+    installFakeDom();
+    const canvas = printer.renderNotaCanvas('Warung', pelangganLunas, [
+      { tipe: 'utang', nominal: 20_000, catatanBarang: 'Beras', tanggal: '2026-12-05' },
+      { tipe: 'bayar', nominal: 20_000, catatanBarang: 'Lunas', tanggal: '2026-12-06' },
+    ]) as unknown as FakeCanvas;
+
+    const drawn = canvas.ctx.fillText.mock.calls.map((call) => String(call[0]));
+    expect(drawn).toContain('✓ LUNAS');
     expect(drawn).not.toContain('BELUM LUNAS');
+  });
+
+  it('reads --brand-start and --brand-end CSS tokens for top gradient strip', () => {
+    const gradientStops: Array<[number, string]> = [];
+    const { canvases } = installFakeDom();
+    vi.stubGlobal('getComputedStyle', () => ({
+      getPropertyValue: (name: string) => {
+        if (name === '--brand-start') return '#7E22CE';
+        if (name === '--brand-end') return '#DB2777';
+        if (name === '--primary') return '#C084FC';
+        if (name === '--primary-pink') return '#F472B6';
+        return '';
+      },
+    }));
+
+    const originalCreateElement = document.createElement;
+    vi.spyOn(document, 'createElement').mockImplementation(((tag: string) => {
+      const el = originalCreateElement(tag);
+      if (tag === 'canvas') {
+        const fakeCanvas = el as unknown as FakeCanvas;
+        fakeCanvas.ctx.createLinearGradient = () => ({
+          addColorStop: (offset: number, color: string) => {
+            gradientStops.push([offset, color]);
+          },
+        });
+      }
+      return el;
+    }) as typeof document.createElement);
+
+    printer.renderNotaCanvas('Warung', pelangganUtang, transaksiContoh);
+    expect(canvases.length).toBe(2);
+    expect(gradientStops).toEqual([
+      [0, '#7E22CE'],
+      [1, '#DB2777'],
+    ]);
   });
 
   it('wraps long item notes into multiple lines and grows canvas height', () => {

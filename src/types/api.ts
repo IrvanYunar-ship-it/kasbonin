@@ -1,4 +1,4 @@
-import type { Pelanggan, SyncQueueItem, Transaksi } from './domain';
+import type { Pelanggan, SyncFailureReason, SyncQueueItem, Transaksi } from './domain';
 
 export interface ApiErrorResponse {
   error: string;
@@ -87,9 +87,17 @@ export interface SyncPushRequest {
   items: SyncQueueItem[];
 }
 
+export interface SyncFailedItem {
+  id: number;
+  reason: SyncFailureReason;
+  message?: string;
+  permanent: boolean;
+}
+
 export interface SyncPushResponse {
   syncedIds: number[];
   failedIds?: number[];
+  failedItems?: SyncFailedItem[];
   syncedAt: string;
 }
 

@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { clearWarungLocalData, localDb, SESSION_META_KEYS } from '../db/localDb';
+import {
+  clearWarungLocalData,
+  expireWarungSession,
+  localDb,
+  SESSION_META_KEYS,
+} from '../db/localDb';
 import { ubahNamaWarungLokal } from '../services/kasbonService';
 import { syncManager } from '../services/syncManager';
 import type { AuthMeGetResponse } from '../types/api';
@@ -59,13 +64,36 @@ export function useWarungSession() {
       [localDb.pelanggan, localDb.transaksi, localDb.syncQueue, localDb.sessionMeta],
       async () => {
         const existing = await readLocalSession();
-        if (existing && existing.idWarung !== nextSession.idWarung) {
+        let previousOwnerId = existing?.idWarung ?? null;
+        if (!previousOwnerId) {
+          const ownerMeta = await localDb.sessionMeta.get(SESSION_META_KEYS.LOCAL_DATA_OWNER_ID);
+          if (ownerMeta?.value) {
+            previousOwnerId = ownerMeta.value;
+          }
+        }
+        if (!previousOwnerId) {
+          const firstPelanggan = await localDb.pelanggan.limit(1).first();
+          if (firstPelanggan?.idWarung) {
+            previousOwnerId = firstPelanggan.idWarung;
+          } else {
+            const firstTransaksi = await localDb.transaksi.limit(1).first();
+            if (firstTransaksi?.idWarung) {
+              previousOwnerId = firstTransaksi.idWarung;
+            }
+          }
+        }
+
+        if (previousOwnerId && previousOwnerId !== nextSession.idWarung) {
           await localDb.pelanggan.clear();
           await localDb.transaksi.clear();
           await localDb.syncQueue.clear();
           await localDb.sessionMeta.delete(SESSION_META_KEYS.LAST_SYNCED_AT);
         }
         await localDb.sessionMeta.delete(SESSION_META_KEYS.PENDING_LOGOUT);
+        await localDb.sessionMeta.put({
+          key: SESSION_META_KEYS.LOCAL_DATA_OWNER_ID,
+          value: nextSession.idWarung,
+        });
         await localDb.sessionMeta.put({
           key: SESSION_META_KEYS.WARUNG_SESSION,
           value: JSON.stringify(nextSession),
@@ -78,6 +106,15 @@ export function useWarungSession() {
   const clearSession = useCallback(async (options?: { markPendingLogout?: boolean }) => {
     await clearWarungLocalData(options);
     setSessionState(null);
+  }, []);
+
+  const expireSession = useCallback(async () => {
+    const currentLocal = await readLocalSession();
+    const result = await expireWarungSession({
+      preserveOwnerId: currentLocal?.idWarung,
+    });
+    setSessionState(null);
+    return result;
   }, []);
 
   const refreshSession = useCallback(async (): Promise<WarungSession | null> => {
@@ -112,7 +149,7 @@ export function useWarungSession() {
       });
 
       if (response.status === 401) {
-        await clearSession();
+        await expireSession();
         return null;
       }
 
@@ -148,7 +185,7 @@ export function useWarungSession() {
     } catch {
       return localSession;
     }
-  }, [clearSession, persistSession]);
+  }, [expireSession, persistSession]);
 
   useEffect(() => {
     let active = true;
@@ -197,5 +234,6 @@ export function useWarungSession() {
     updateNamaWarung,
     refreshSession,
     clearSession,
+    expireSession,
   };
 }

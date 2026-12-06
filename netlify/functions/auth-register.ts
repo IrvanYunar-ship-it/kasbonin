@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Context } from '@netlify/functions';
 import {
+  DEFAULT_SESSION_VERSION,
   buildSessionCookie,
   generateRecoveryCode,
   hashSecret,
@@ -16,6 +17,7 @@ import {
   methodNotAllowedResponse,
 } from './_lib/http';
 import { authRegisterSchema, parseJsonBody, toWarungProfile, type WarungDoc } from './_lib/validation';
+import { registerWarungAtomic, WarungNameConflictError } from './_lib/warungNames';
 
 /**
  * POST /api/auth-register — Registrasi warung baru & generate kode pemulihan WRG-XXXX-XXXX.
@@ -34,19 +36,6 @@ export default async function handler(req: Request, _context: Context): Promise<
     const namaWarung = normalizeNamaWarung(parsed.data.namaWarung);
     const namaWarungKey = toNamaWarungKey(namaWarung);
     const db = getFirestoreDb();
-    const warungCollection = db.collection('warung');
-
-    const existing = await warungCollection
-      .where('namaWarungKey', '==', namaWarungKey)
-      .limit(1)
-      .get();
-
-    if (!existing.empty) {
-      return errorResponse(
-        'Nama warung sudah terdaftar. Gunakan nama lain atau masuk ke akun Anda.',
-        409,
-      );
-    }
 
     const idWarung = randomUUID();
     const recoveryCode = generateRecoveryCode();
@@ -62,13 +51,25 @@ export default async function handler(req: Request, _context: Context): Promise<
       namaWarungKey,
       passwordHash,
       recoveryCodeHash,
+      sessionVersion: DEFAULT_SESSION_VERSION,
       createdAt: now,
       updatedAt: now,
     };
 
-    await warungCollection.doc(idWarung).set(docData);
+    try {
+      await registerWarungAtomic(db, { idWarung, docData });
+    } catch (err) {
+      if (err instanceof WarungNameConflictError) {
+        return errorResponse(err.message, 409);
+      }
+      throw err;
+    }
 
-    const token = await signSessionToken({ idWarung, namaWarung });
+    const token = await signSessionToken({
+      idWarung,
+      namaWarung,
+      sessionVersion: DEFAULT_SESSION_VERSION,
+    });
     const cookie = buildSessionCookie(token, req);
 
     return jsonWithCookie(

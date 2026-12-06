@@ -41,7 +41,7 @@ export function TopBar({
 
   return (
     <header
-      className={`top-bar sticky top-0 z-30 px-4 py-3 flex items-center justify-between gap-2.5 ${className}`.trim()}
+      className={`top-bar sticky top-0 z-30 px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 flex items-center justify-between gap-2.5 ${className}`.trim()}
       style={VARIANT_STYLE[variant]}
     >
       <div className="flex items-center gap-2.5 min-w-0">

@@ -6,8 +6,22 @@ export interface WarungDoc {
   namaWarungKey: string;
   passwordHash: string;
   recoveryCodeHash: string;
+  sessionVersion?: number;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export type SyncFailureReason =
+  | 'warung_name_conflict'
+  | 'invalid_payload'
+  | 'forbidden_entity'
+  | 'server_error';
+
+export interface SyncFailedItem {
+  id: number;
+  reason: SyncFailureReason;
+  message?: string;
+  permanent: boolean;
 }
 
 export interface WarungProfile {

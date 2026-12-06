@@ -3,12 +3,31 @@ import bcrypt from 'bcryptjs';
 import { SignJWT, jwtVerify, type JWTPayload } from 'jose';
 
 export const SESSION_COOKIE_NAME = 'kasbonin_session';
+export const DEFAULT_SESSION_VERSION = 1;
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 hari
 const RECOVERY_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export interface SessionPayload extends JWTPayload {
   idWarung: string;
   namaWarung: string;
+  sessionVersion?: number;
+}
+
+export function resolveSessionVersion(value: unknown): number {
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 1) {
+    return value;
+  }
+  return DEFAULT_SESSION_VERSION;
+}
+
+export function isSessionVersionValid(
+  session: SessionPayload,
+  warungData: { sessionVersion?: unknown },
+): boolean {
+  return (
+    resolveSessionVersion(session.sessionVersion) ===
+    resolveSessionVersion(warungData.sessionVersion)
+  );
 }
 
 function getJwtSecret(): Uint8Array {
@@ -64,8 +83,13 @@ export async function verifySecret(plain: string, hash: string): Promise<boolean
 export async function signSessionToken(payload: {
   idWarung: string;
   namaWarung: string;
+  sessionVersion?: number;
 }): Promise<string> {
-  return new SignJWT(payload)
+  return new SignJWT({
+    idWarung: payload.idWarung,
+    namaWarung: payload.namaWarung,
+    sessionVersion: resolveSessionVersion(payload.sessionVersion),
+  })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime(`${SESSION_MAX_AGE_SECONDS}s`)

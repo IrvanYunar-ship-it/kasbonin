@@ -2,8 +2,10 @@ import type { Context } from '@netlify/functions';
 import {
   buildClearSessionCookie,
   buildSessionCookie,
+  isSessionVersionValid,
   normalizeNamaWarung,
   requireSession,
+  resolveSessionVersion,
   signSessionToken,
   toNamaWarungKey,
 } from './_lib/auth';
@@ -25,8 +27,14 @@ import {
   type CloudPelanggan,
   type CloudTransaksi,
   type CloudTransaksiItem,
+  type SyncFailedItem,
   type WarungDoc,
 } from './_lib/validation';
+import {
+  WarungNameConflictError,
+  WarungNotFoundError,
+  renameWarungAtomic,
+} from './_lib/warungNames';
 
 function mapDocToCloudPelanggan(
   docId: string,
@@ -119,6 +127,14 @@ export default async function handler(req: Request, _context: Context): Promise<
 
     const warungData = warungDoc.data() as Partial<WarungDoc>;
 
+    if (!isSessionVersionValid(session, warungData)) {
+      return jsonWithCookie(
+        { error: 'Sesi sudah berakhir. Silakan masuk kembali.' },
+        buildClearSessionCookie(req),
+        401,
+      );
+    }
+
     if (req.method === 'GET') {
       const [pelangganSnap, transaksiSnap] = await Promise.all([
         warungRef.collection('pelanggan').get(),
@@ -150,8 +166,15 @@ export default async function handler(req: Request, _context: Context): Promise<
 
     const syncedIds: number[] = [];
     const failedIds: number[] = [];
-    let currentNamaWarungKey = warungData.namaWarungKey ?? '';
+    const failedItems: SyncFailedItem[] = [];
     let updatedNamaWarung: string | null = null;
+    let latestSessionVersion = resolveSessionVersion(warungData.sessionVersion);
+
+    const recordFailure = (itemId: number | undefined, failure: Omit<SyncFailedItem, 'id'>) => {
+      if (itemId === undefined) return;
+      failedIds.push(itemId);
+      failedItems.push({ id: itemId, ...failure });
+    };
 
     type BatchWriteOp =
       | {
@@ -193,9 +216,11 @@ export default async function handler(req: Request, _context: Context): Promise<
       } catch (batchError) {
         console.error('[kasbonin-api] Sync batch commit error:', batchError);
         for (const op of opsToCommit) {
-          if (op.queueId !== undefined) {
-            failedIds.push(op.queueId);
-          }
+          recordFailure(op.queueId, {
+            reason: 'server_error',
+            message: 'Gagal menyimpan perubahan ke server.',
+            permanent: false,
+          });
         }
       }
     };
@@ -223,8 +248,12 @@ export default async function handler(req: Request, _context: Context): Promise<
               ref: pelangganDocRef,
               data: cloudRecord,
             });
-          } else if (item.id !== undefined) {
-            failedIds.push(item.id);
+          } else {
+            recordFailure(item.id, {
+              reason: 'invalid_payload',
+              message: payloadResult.error.issues[0]?.message ?? 'Data pelanggan tidak valid.',
+              permanent: true,
+            });
           }
         }
       } else if (item.entityType === 'transaksi') {
@@ -254,56 +283,85 @@ export default async function handler(req: Request, _context: Context): Promise<
               data: cloudRecord,
               merge: false,
             });
-          } else if (item.id !== undefined) {
-            failedIds.push(item.id);
+          } else {
+            recordFailure(item.id, {
+              reason: 'invalid_payload',
+              message: payloadResult.error.issues[0]?.message ?? 'Data transaksi tidak valid.',
+              permanent: true,
+            });
           }
         }
       } else if (item.entityType === 'warung') {
         await flushBatchOps();
-        let itemSuccess = false;
+        let failureInfo: Omit<SyncFailedItem, 'id'> | null = null;
         try {
-          if (item.action === 'upsert' && item.entityId === session.idWarung) {
+          if (item.action !== 'upsert' || item.entityId !== session.idWarung) {
+            failureInfo = {
+              reason: 'forbidden_entity',
+              message: 'Perubahan warung tidak sesuai dengan sesi aktif.',
+              permanent: true,
+            };
+          } else {
             const payloadResult = warungUpsertPayloadSchema.safeParse(item.payload);
-            if (payloadResult.success) {
+            if (!payloadResult.success) {
+              failureInfo = {
+                reason: 'invalid_payload',
+                message: payloadResult.error.issues[0]?.message ?? 'Nama warung tidak valid.',
+                permanent: true,
+              };
+            } else {
               const nextNama = normalizeNamaWarung(payloadResult.data.namaWarung);
               const nextKey = toNamaWarungKey(nextNama);
+              const updatedAt = payloadResult.data.updatedAt ?? new Date().toISOString();
 
-              let hasConflict = false;
-              if (nextKey !== currentNamaWarungKey) {
-                const duplicate = await db
-                  .collection('warung')
-                  .where('namaWarungKey', '==', nextKey)
-                  .limit(1)
-                  .get();
-                hasConflict = duplicate.docs.some((doc) => doc.id !== session.idWarung);
-              }
-
-              if (!hasConflict) {
-                const updatedAt = payloadResult.data.updatedAt ?? new Date().toISOString();
-                await warungRef.update({
-                  namaWarung: nextNama,
-                  namaWarungKey: nextKey,
-                  updatedAt,
-                });
-                currentNamaWarungKey = nextKey;
-                updatedNamaWarung = nextNama;
-                itemSuccess = true;
-              }
+              const updatedDoc = await renameWarungAtomic(db, {
+                idWarung: session.idWarung,
+                nextNama,
+                nextKey,
+                updatedAt,
+              });
+              updatedNamaWarung = nextNama;
+              latestSessionVersion = resolveSessionVersion(updatedDoc.sessionVersion);
             }
           }
         } catch (itemError) {
-          console.error('[kasbonin-api] Sync warung item error:', {
-            entityId: item.entityId,
-            error: itemError,
-          });
+          if (itemError instanceof WarungNameConflictError) {
+            const candidateNama =
+              typeof item.payload?.namaWarung === 'string'
+                ? item.payload.namaWarung.trim()
+                : '';
+            failureInfo = {
+              reason: 'warung_name_conflict',
+              message: candidateNama
+                ? `Nama warung "${candidateNama}" sudah digunakan akun lain.`
+                : itemError.message,
+              permanent: true,
+            };
+          } else if (itemError instanceof WarungNotFoundError) {
+            return jsonWithCookie(
+              { error: itemError.message },
+              buildClearSessionCookie(req),
+              401,
+            );
+          } else {
+            console.error('[kasbonin-api] Sync warung item error:', {
+              entityId: item.entityId,
+              error: itemError,
+            });
+            failureInfo = {
+              reason: 'server_error',
+              message: 'Gagal menyinkronkan nama warung ke server.',
+              permanent: false,
+            };
+          }
         }
 
-        if (item.id !== undefined) {
-          if (itemSuccess) {
+        if (failureInfo === null) {
+          if (item.id !== undefined) {
             syncedIds.push(item.id);
-          } else {
-            failedIds.push(item.id);
           }
+        } else {
+          recordFailure(item.id, failureInfo);
         }
       }
 
@@ -316,7 +374,7 @@ export default async function handler(req: Request, _context: Context): Promise<
 
     const responseBody = {
       syncedIds,
-      ...(failedIds.length > 0 ? { failedIds } : {}),
+      ...(failedIds.length > 0 ? { failedIds, failedItems } : {}),
       syncedAt: new Date().toISOString(),
     };
 
@@ -324,6 +382,7 @@ export default async function handler(req: Request, _context: Context): Promise<
       const refreshedToken = await signSessionToken({
         idWarung: session.idWarung,
         namaWarung: updatedNamaWarung,
+        sessionVersion: latestSessionVersion,
       });
       return jsonWithCookie(responseBody, buildSessionCookie(refreshedToken, req), 200);
     }

@@ -4,6 +4,11 @@ import {
   registerWarung,
   resetPasswordWarung,
 } from './authApi';
+import {
+  clearPendingRecovery,
+  loadPendingRecovery,
+  savePendingRecovery,
+} from './pendingRecovery';
 import { validateAuthForm, validateResetForm } from './validation';
 
 describe('Auth Validation Helpers', () => {
@@ -138,5 +143,34 @@ describe('Auth API Client', () => {
         passwordBaru: 'baru123',
       }),
     ).rejects.toThrow('Nama warung atau kode pemulihan tidak cocok.');
+  });
+});
+
+describe('Pending Recovery Session Storage', () => {
+  it('saves, loads, and clears pending recovery code safely across refresh', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+      removeItem: (key: string) => {
+        store.delete(key);
+      },
+    });
+
+    expect(loadPendingRecovery()).toBeNull();
+    savePendingRecovery({
+      warung: { idWarung: 'w-1', namaWarung: 'Warung Maju' },
+      recoveryCode: 'WRG-1234-ABCD',
+    });
+    expect(loadPendingRecovery()).toEqual({
+      warung: { idWarung: 'w-1', namaWarung: 'Warung Maju' },
+      recoveryCode: 'WRG-1234-ABCD',
+    });
+
+    clearPendingRecovery();
+    expect(loadPendingRecovery()).toBeNull();
+    vi.unstubAllGlobals();
   });
 });

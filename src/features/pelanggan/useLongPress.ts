@@ -1,4 +1,4 @@
-import { useCallback, useRef, type MouseEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, type MouseEvent, type PointerEvent } from 'react';
 
 export interface UseLongPressOptions {
   onLongPress: () => void;
@@ -22,6 +22,14 @@ export function useLongPress({
     }
     startPointRef.current = null;
   }, []);
+
+  useEffect(() => clearTimer, [clearTimer]);
+
+  useEffect(() => {
+    if (disabled) {
+      clearTimer();
+    }
+  }, [clearTimer, disabled]);
 
   const onPointerDown = useCallback(
     (event: PointerEvent<HTMLElement>) => {

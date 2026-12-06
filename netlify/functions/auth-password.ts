@@ -1,15 +1,18 @@
 import type { Context } from '@netlify/functions';
 import {
   buildClearSessionCookie,
+  buildSessionCookie,
   hashSecret,
+  isSessionVersionValid,
   requireSession,
+  resolveSessionVersion,
+  signSessionToken,
   verifySecret,
 } from './_lib/auth';
 import { getFirestoreDb } from './_lib/firebase';
 import {
   errorResponse,
   handleUnexpectedError,
-  jsonResponse,
   jsonWithCookie,
   methodNotAllowedResponse,
 } from './_lib/http';
@@ -47,19 +50,34 @@ export default async function handler(req: Request, _context: Context): Promise<
     }
 
     const data = doc.data() as Partial<WarungDoc>;
+    if (!isSessionVersionValid(session, data)) {
+      return jsonWithCookie(
+        { error: 'Sesi sudah berakhir. Silakan masuk kembali.' },
+        buildClearSessionCookie(req),
+        401,
+      );
+    }
+
     if (!data.passwordHash || !(await verifySecret(parsed.data.passwordLama, data.passwordHash))) {
       return errorResponse('Password lama tidak sesuai.', 400);
     }
 
     const passwordHash = await hashSecret(parsed.data.passwordBaru);
+    const nextSessionVersion = resolveSessionVersion(data.sessionVersion) + 1;
     const updatedAt = new Date().toISOString();
 
     await warungRef.update({
       passwordHash,
+      sessionVersion: nextSessionVersion,
       updatedAt,
     });
 
-    return jsonResponse({ ok: true }, { status: 200 });
+    const refreshedToken = await signSessionToken({
+      idWarung: doc.id,
+      namaWarung: typeof data.namaWarung === 'string' ? data.namaWarung : session.namaWarung,
+      sessionVersion: nextSessionVersion,
+    });
+    return jsonWithCookie({ ok: true }, buildSessionCookie(refreshedToken, req), 200);
   } catch (error) {
     return handleUnexpectedError(error, 'Gagal memperbarui password.');
   }

@@ -1,10 +1,23 @@
 import { localDb, SESSION_META_KEYS } from '../db/localDb';
-import type { SyncPullResponse, SyncPushResponse } from '../types/api';
-import type { Pelanggan, SyncQueueItem, Transaksi, WarungSession } from '../types/domain';
+import type { SyncFailedItem, SyncPullResponse, SyncPushResponse } from '../types/api';
+import type {
+  Pelanggan,
+  SyncFailureReason,
+  SyncQueueItem,
+  Transaksi,
+  WarungSession,
+} from '../types/domain';
+
+export const MAX_SYNC_ATTEMPTS = 5;
+
+export function isQueueItemRetryable(item: SyncQueueItem): boolean {
+  return !item.permanentFailure && item.attempts < MAX_SYNC_ATTEMPTS;
+}
 
 export interface SyncResult {
   syncedCount: number;
   failedCount: number;
+  permanentFailedCount?: number;
   skippedOffline: boolean;
   lastSyncedAt?: string;
   error?: string;
@@ -145,23 +158,47 @@ export class SyncManager {
         return { syncedCount: 0, failedCount: 0, skippedOffline: false };
       }
 
+      const retryableQueue = queue.filter(isQueueItemRetryable);
+      const existingPermanentCount = queue.length - retryableQueue.length;
+      if (retryableQueue.length === 0) {
+        return {
+          syncedCount: 0,
+          failedCount: existingPermanentCount,
+          ...(existingPermanentCount > 0 ? { permanentFailedCount: existingPermanentCount } : {}),
+          skippedOffline: false,
+        };
+      }
+
       let totalSynced = 0;
+      let permanentFailedInRun = 0;
       let lastSyncedAt: string | undefined;
 
       try {
-        for (let i = 0; i < queue.length; i += SYNC_CHUNK_SIZE) {
-          const chunk = queue.slice(i, i + SYNC_CHUNK_SIZE);
+        for (let i = 0; i < retryableQueue.length; i += SYNC_CHUNK_SIZE) {
+          const chunk = retryableQueue.slice(i, i + SYNC_CHUNK_SIZE);
+          const wireItems = chunk.map((item) => ({
+            ...(item.id !== undefined ? { id: item.id } : {}),
+            entityType: item.entityType,
+            entityId: item.entityId,
+            action: item.action,
+            payload: item.payload,
+            createdAt: item.createdAt,
+            attempts: item.attempts,
+          }));
+
           const response = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'include',
-            body: JSON.stringify({ items: chunk }),
+            body: JSON.stringify({ items: wireItems }),
           });
 
           if (response.status === 401) {
+            const totalPermanent = existingPermanentCount + permanentFailedInRun;
             return {
               syncedCount: totalSynced,
               failedCount: Math.max(0, queue.length - totalSynced),
+              ...(totalPermanent > 0 ? { permanentFailedCount: totalPermanent } : {}),
               skippedOffline: false,
               ...(lastSyncedAt ? { lastSyncedAt } : {}),
               error: 'HTTP 401',
@@ -169,16 +206,59 @@ export class SyncManager {
           }
 
           if (!response.ok) {
-            await Promise.all(
-              chunk.map((item) =>
-                item.id !== undefined
-                  ? localDb.syncQueue.update(item.id, { attempts: item.attempts + 1 })
-                  : Promise.resolve(0),
-              ),
+            const isPermanentHttp = response.status === 400;
+            let errorMessage = `Gagal menyinkronkan (HTTP ${response.status}).`;
+            try {
+              const errBody = (await response.json()) as { error?: unknown };
+              if (typeof errBody?.error === 'string' && errBody.error.trim().length > 0) {
+                errorMessage = errBody.error;
+              }
+            } catch {
+              // Abaikan jika respons bukan JSON
+            }
+
+            await localDb.transaction(
+              'rw',
+              [localDb.pelanggan, localDb.transaksi, localDb.syncQueue],
+              async () => {
+                for (const item of chunk) {
+                  if (item.id === undefined) continue;
+                  const nextAttempts = item.attempts + 1;
+                  const isPermanent = isPermanentHttp || nextAttempts >= MAX_SYNC_ATTEMPTS;
+                  if (isPermanent) {
+                    permanentFailedInRun += 1;
+                  }
+                  await localDb.syncQueue.update(item.id, {
+                    attempts: nextAttempts,
+                    ...(isPermanent
+                      ? {
+                          permanentFailure: true,
+                          failureReason: (isPermanentHttp
+                            ? 'invalid_payload'
+                            : 'server_error') as SyncFailureReason,
+                          failureMessage: isPermanentHttp
+                            ? errorMessage
+                            : 'Gagal menyinkronkan setelah beberapa percobaan.',
+                        }
+                      : {}),
+                  });
+
+                  if (isPermanent && item.action === 'upsert') {
+                    if (item.entityType === 'pelanggan') {
+                      await localDb.pelanggan.update(item.entityId, { syncStatus: 'failed' });
+                    } else if (item.entityType === 'transaksi') {
+                      await localDb.transaksi.update(item.entityId, { syncStatus: 'failed' });
+                    }
+                  }
+                }
+              },
             );
+
+            const totalPermanent = existingPermanentCount + permanentFailedInRun;
             return {
               syncedCount: totalSynced,
               failedCount: Math.max(0, queue.length - totalSynced),
+              ...(totalPermanent > 0 ? { permanentFailedCount: totalPermanent } : {}),
               skippedOffline: false,
               ...(lastSyncedAt ? { lastSyncedAt } : {}),
               error: `HTTP ${response.status}`,
@@ -188,8 +268,20 @@ export class SyncManager {
           const data = (await response.json()) as Partial<SyncPushResponse>;
           const syncedIds = Array.isArray(data.syncedIds) ? data.syncedIds : [];
           const failedIds = Array.isArray(data.failedIds) ? data.failedIds : [];
+          const failedItemsMap = new Map<number, SyncFailedItem>();
+          if (Array.isArray(data.failedItems)) {
+            for (const entry of data.failedItems) {
+              if (entry && typeof entry.id === 'number') {
+                failedItemsMap.set(entry.id, entry);
+              }
+            }
+          }
+
           const syncedIdSet = new Set(syncedIds);
-          const failedIdSet = new Set(failedIds);
+          const failedIdSet = new Set<number>([
+            ...failedIds,
+            ...Array.from(failedItemsMap.keys()),
+          ]);
 
           await localDb.transaction(
             'rw',
@@ -199,22 +291,63 @@ export class SyncManager {
                 await localDb.syncQueue.bulkDelete(syncedIds);
               }
 
+              const newlyPermanentFailedEntities: Array<{
+                entityType: 'pelanggan' | 'transaksi';
+                entityId: string;
+              }> = [];
+
               if (failedIdSet.size > 0) {
-                await Promise.all(
-                  chunk
-                    .filter((item) => item.id !== undefined && failedIdSet.has(item.id))
-                    .map((item) =>
-                      localDb.syncQueue.update(item.id as number, {
-                        attempts: item.attempts + 1,
-                      }),
-                    ),
-                );
+                for (const item of chunk) {
+                  if (item.id === undefined || !failedIdSet.has(item.id)) continue;
+                  const info = failedItemsMap.get(item.id);
+                  const nextAttempts = item.attempts + 1;
+                  const isPermanent = Boolean(info?.permanent) || nextAttempts >= MAX_SYNC_ATTEMPTS;
+                  if (isPermanent) {
+                    permanentFailedInRun += 1;
+                    if (
+                      item.action === 'upsert' &&
+                      (item.entityType === 'pelanggan' || item.entityType === 'transaksi')
+                    ) {
+                      newlyPermanentFailedEntities.push({
+                        entityType: item.entityType,
+                        entityId: item.entityId,
+                      });
+                    }
+                  }
+
+                  await localDb.syncQueue.update(item.id, {
+                    attempts: nextAttempts,
+                    ...(isPermanent
+                      ? {
+                          permanentFailure: true,
+                          failureReason: info?.reason ?? 'server_error',
+                          failureMessage:
+                            info?.message ?? 'Gagal menyinkronkan perubahan ke server.',
+                        }
+                      : {}),
+                  });
+                }
               }
 
               const remainingQueue = await this.getAntreanLokal();
-              const pendingKeys = new Set(
+              const pendingRetryableKeys = new Set(
+                remainingQueue
+                  .filter(isQueueItemRetryable)
+                  .map((item) => `${item.entityType}:${item.entityId}`),
+              );
+              const pendingAnyKeys = new Set(
                 remainingQueue.map((item) => `${item.entityType}:${item.entityId}`),
               );
+
+              for (const failedEntity of newlyPermanentFailedEntities) {
+                const key = `${failedEntity.entityType}:${failedEntity.entityId}`;
+                if (pendingRetryableKeys.has(key)) continue;
+                if (failedEntity.entityType === 'pelanggan') {
+                  await localDb.pelanggan.update(failedEntity.entityId, { syncStatus: 'failed' });
+                } else {
+                  await localDb.transaksi.update(failedEntity.entityId, { syncStatus: 'failed' });
+                }
+              }
 
               const syncedItems = chunk.filter(
                 (item) => item.id !== undefined && syncedIdSet.has(item.id),
@@ -226,7 +359,7 @@ export class SyncManager {
               for (const item of syncedItems) {
                 if (item.action !== 'upsert') continue;
                 const key = `${item.entityType}:${item.entityId}`;
-                if (pendingKeys.has(key)) continue;
+                if (pendingAnyKeys.has(key)) continue;
 
                 if (item.entityType === 'pelanggan') {
                   updatedPelangganIds.add(item.entityId);
@@ -259,16 +392,20 @@ export class SyncManager {
           });
         }
 
+        const totalPermanent = existingPermanentCount + permanentFailedInRun;
         return {
           syncedCount: totalSynced,
           failedCount: Math.max(0, queue.length - totalSynced),
+          ...(totalPermanent > 0 ? { permanentFailedCount: totalPermanent } : {}),
           skippedOffline: false,
           ...(lastSyncedAt ? { lastSyncedAt } : {}),
         };
       } catch (error) {
+        const totalPermanent = existingPermanentCount + permanentFailedInRun;
         return {
           syncedCount: totalSynced,
           failedCount: Math.max(0, queue.length - totalSynced),
+          ...(totalPermanent > 0 ? { permanentFailedCount: totalPermanent } : {}),
           skippedOffline: false,
           ...(lastSyncedAt ? { lastSyncedAt } : {}),
           error: error instanceof Error ? error.message : 'Gagal menyinkronkan data',
@@ -448,34 +585,42 @@ export class SyncManager {
     }
   }
 
-  startAutoSync(
-    onStatusChange?: (online: boolean) => void,
-    endpoint = '/api/sync',
-  ): () => void {
-    if (typeof window === 'undefined') {
-      return () => {};
+  async discardQueueItem(queueId: number): Promise<void> {
+    await localDb.syncQueue.delete(queueId);
+  }
+
+  async retryFailedItems(): Promise<number> {
+    const queue = await this.getAntreanLokal();
+    const failedItems = queue.filter((item) => !isQueueItemRetryable(item));
+    if (failedItems.length === 0) {
+      return 0;
     }
 
-    const handleOnline = () => {
-      this.isOnlineState = true;
-      onStatusChange?.(true);
-      this.notifyStatus();
-      void this.sinkronKeCloud(endpoint);
-    };
+    await localDb.transaction(
+      'rw',
+      [localDb.pelanggan, localDb.transaksi, localDb.syncQueue],
+      async () => {
+        for (const item of failedItems) {
+          if (item.id === undefined) continue;
+          await localDb.syncQueue.update(item.id, {
+            attempts: 0,
+            permanentFailure: false,
+            failureReason: undefined,
+            failureMessage: undefined,
+          });
 
-    const handleOffline = () => {
-      this.isOnlineState = false;
-      onStatusChange?.(false);
-      this.notifyStatus();
-    };
+          if (item.action === 'upsert') {
+            if (item.entityType === 'pelanggan') {
+              await localDb.pelanggan.update(item.entityId, { syncStatus: 'pending' });
+            } else if (item.entityType === 'transaksi') {
+              await localDb.transaksi.update(item.entityId, { syncStatus: 'pending' });
+            }
+          }
+        }
+      },
+    );
 
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
+    return failedItems.length;
   }
 }
 

@@ -47,6 +47,12 @@ export interface Transaksi {
   syncStatus: SyncStatus;
 }
 
+export type SyncFailureReason =
+  | 'warung_name_conflict'
+  | 'invalid_payload'
+  | 'forbidden_entity'
+  | 'server_error';
+
 export interface SyncQueueItem {
   id?: number;
   entityType: 'pelanggan' | 'transaksi' | 'warung';
@@ -55,4 +61,7 @@ export interface SyncQueueItem {
   payload: Record<string, unknown>;
   createdAt: string;
   attempts: number;
+  permanentFailure?: boolean;
+  failureReason?: SyncFailureReason;
+  failureMessage?: string;
 }

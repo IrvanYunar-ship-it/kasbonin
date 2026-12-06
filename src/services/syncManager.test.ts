@@ -96,6 +96,10 @@ vi.mock('../db/localDb', () => {
             mockState.syncQueue.delete(id);
           }
         }),
+        delete: vi.fn(async (id: number) => {
+          mockState.syncQueue.delete(id);
+        }),
+        get: vi.fn(async (id: number) => mockState.syncQueue.get(id)),
         update: vi.fn(async (id: number, changes: Partial<SyncQueueItem>) => {
           const current = mockState.syncQueue.get(id);
           if (!current) return 0;
@@ -114,7 +118,7 @@ vi.mock('../db/localDb', () => {
   };
 });
 
-import { SyncManager } from './syncManager';
+import { MAX_SYNC_ATTEMPTS, SyncManager, isQueueItemRetryable } from './syncManager';
 
 describe('SyncManager', () => {
   beforeEach(() => {
@@ -391,5 +395,96 @@ describe('SyncManager', () => {
     expect(pushRes.error).toBe('HTTP 401');
     expect(pullRes.success).toBe(true);
     expect(callOrder).toEqual(['POST:start', 'POST:end', 'GET:start', 'GET:end']);
+  });
+
+  it('marks permanent failures (warung_name_conflict / invalid_payload), caps MAX_SYNC_ATTEMPTS, skips non-retryable fetches, and supports discard/retry', async () => {
+    const p1: Pelanggan = {
+      idPelanggan: 'p-bad',
+      idWarung: 'w-1',
+      nama: 'Pelanggan Bermasalah',
+      catatan: '',
+      totalUtang: 10_000,
+      totalBayar: 0,
+      sisaUtang: 10_000,
+      status: 'belum_lunas',
+      lastDate: '2026-12-06T08:00:00.000Z',
+      createdAt: '2026-12-06T08:00:00.000Z',
+      updatedAt: '2026-12-06T08:00:00.000Z',
+      syncStatus: 'pending',
+    };
+    mockState.pelanggan.set(p1.idPelanggan, p1);
+
+    const manager = new SyncManager();
+    const qWarung = (await manager.simpanLokal({
+      entityType: 'warung',
+      entityId: 'w-1',
+      action: 'upsert',
+      payload: { namaWarung: 'Nama Sudah Dipakai' },
+    })) as number;
+    const qPelanggan = (await manager.simpanLokal({
+      entityType: 'pelanggan',
+      entityId: 'p-bad',
+      action: 'upsert',
+      payload: { idPelanggan: 'p-bad' },
+    })) as number;
+
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          syncedIds: [],
+          failedIds: [qWarung, qPelanggan],
+          failedItems: [
+            {
+              id: qWarung,
+              reason: 'warung_name_conflict',
+              message: 'Nama warung sudah digunakan akun lain.',
+              permanent: true,
+            },
+            {
+              id: qPelanggan,
+              reason: 'server_error',
+              message: 'Gangguan sementara',
+              permanent: false,
+            },
+          ],
+          syncedAt: '2026-12-06T09:00:00.000Z',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    // Percobaan 1: warung langsung permanentFailure, pelanggan masih retryable
+    const res1 = await manager.sinkronKeCloud();
+    expect(res1.permanentFailedCount).toBe(1);
+    expect(mockState.syncQueue.get(qWarung)?.permanentFailure).toBe(true);
+    expect(mockState.syncQueue.get(qWarung)?.failureReason).toBe('warung_name_conflict');
+    expect(isQueueItemRetryable(mockState.syncQueue.get(qWarung) as SyncQueueItem)).toBe(false);
+    expect(isQueueItemRetryable(mockState.syncQueue.get(qPelanggan) as SyncQueueItem)).toBe(true);
+
+    // Ulangi sampai qPelanggan mencapai MAX_SYNC_ATTEMPTS
+    for (let i = 1; i < MAX_SYNC_ATTEMPTS; i += 1) {
+      await manager.sinkronKeCloud();
+    }
+
+    expect(mockState.syncQueue.get(qPelanggan)?.attempts).toBe(MAX_SYNC_ATTEMPTS);
+    expect(mockState.syncQueue.get(qPelanggan)?.permanentFailure).toBe(true);
+    expect(mockState.pelanggan.get('p-bad')?.syncStatus).toBe('failed');
+
+    // Jika tidak ada item retryable tersisa, sinkronKeCloud tidak memanggil fetch lagi
+    const callsBeforeSkip = fetchMock.mock.calls.length;
+    const skippedRes = await manager.sinkronKeCloud();
+    expect(fetchMock.mock.calls.length).toBe(callsBeforeSkip);
+    expect(skippedRes.permanentFailedCount).toBe(2);
+
+    // Buang konflik warung, lalu coba ulang item pelanggan yang gagal
+    await manager.discardQueueItem(qWarung);
+    expect(mockState.syncQueue.has(qWarung)).toBe(false);
+
+    const resetCount = await manager.retryFailedItems();
+    expect(resetCount).toBe(1);
+    expect(mockState.syncQueue.get(qPelanggan)?.attempts).toBe(0);
+    expect(mockState.syncQueue.get(qPelanggan)?.permanentFailure).toBe(false);
+    expect(mockState.pelanggan.get('p-bad')?.syncStatus).toBe('pending');
   });
 });

@@ -18,6 +18,13 @@ interface MemoryDoc {
 }
 
 const memoryStore = new Map<string, MemoryDoc>();
+const warungNamesStore = new Map<string, MemoryDoc>();
+
+function getCollectionMap(name: string): Map<string, MemoryDoc> {
+  if (name === 'warung') return memoryStore;
+  if (name === 'warung_names') return warungNamesStore;
+  throw new Error(`Unexpected root collection: ${name}`);
+}
 
 function getOrCreateCollection(
   parentMap: Map<string, MemoryDoc>,
@@ -122,10 +129,48 @@ function makeCollectionRef(collectionMap: Map<string, MemoryDoc>) {
 
 const mockFirestore = {
   collection(name: string) {
-    if (name !== 'warung') {
-      throw new Error(`Unexpected root collection: ${name}`);
+    return makeCollectionRef(getCollectionMap(name));
+  },
+  async runTransaction<T>(
+    fn: (tx: {
+      get: (refOrQuery: { get: () => Promise<unknown> }) => Promise<unknown>;
+      set: (
+        ref: { set: (data: Record<string, unknown>, options?: { merge?: boolean }) => Promise<void> },
+        data: Record<string, unknown>,
+        options?: { merge?: boolean },
+      ) => void;
+      update: (
+        ref: { update: (data: Record<string, unknown>) => Promise<void> },
+        data: Record<string, unknown>,
+      ) => void;
+      delete: (ref: { delete: () => Promise<void> }) => void;
+    }) => Promise<T>,
+  ): Promise<T> {
+    const writes: Array<() => Promise<void>> = [];
+    const tx = {
+      get: (refOrQuery: { get: () => Promise<unknown> }) => refOrQuery.get(),
+      set: (
+        ref: { set: (data: Record<string, unknown>, options?: { merge?: boolean }) => Promise<void> },
+        data: Record<string, unknown>,
+        options?: { merge?: boolean },
+      ) => {
+        writes.push(() => ref.set(data, options));
+      },
+      update: (
+        ref: { update: (data: Record<string, unknown>) => Promise<void> },
+        data: Record<string, unknown>,
+      ) => {
+        writes.push(() => ref.update(data));
+      },
+      delete: (ref: { delete: () => Promise<void> }) => {
+        writes.push(() => ref.delete());
+      },
+    };
+    const result = await fn(tx);
+    for (const write of writes) {
+      await write();
     }
-    return makeCollectionRef(memoryStore);
+    return result;
   },
   batch() {
     const ops: Array<() => Promise<void>> = [];
@@ -285,6 +330,7 @@ describe('Netlify Auth & Sync Endpoints', () => {
   beforeEach(() => {
     process.env.JWT_SECRET = 'test-secret-kasbonin-minimum-32-chars';
     memoryStore.clear();
+    warungNamesStore.clear();
   });
 
   it('supports register, duplicate rejection, login, me GET/PATCH, and logout without exposing hashes', async () => {
@@ -407,13 +453,29 @@ describe('Netlify Auth & Sync Endpoints', () => {
       dummyContext,
     );
     expect(passRes.status).toBe(200);
+    const refreshedCookie = extractSessionCookieHeader(passRes);
+    expect(refreshedCookie).toContain(`${SESSION_COOKIE_NAME}=`);
+
+    // Cookie lama sebelum ganti password harus ditolak (sessionVersion invalid)
+    const staleMeRes = await authMeHandler(
+      makeJsonRequest('http://localhost/api/auth-me', 'GET', undefined, cookie),
+      dummyContext,
+    );
+    expect(staleMeRes.status).toBe(401);
+
+    // Cookie baru dari respons ganti password harus tetap aktif
+    const freshMeRes = await authMeHandler(
+      makeJsonRequest('http://localhost/api/auth-me', 'GET', undefined, refreshedCookie),
+      dummyContext,
+    );
+    expect(freshMeRes.status).toBe(200);
 
     const regenRes = await authRecoveryCodeHandler(
       makeJsonRequest(
         'http://localhost/api/auth-recovery-code',
         'POST',
         { password: 'pass2' },
-        cookie,
+        refreshedCookie,
       ),
       dummyContext,
     );
@@ -443,6 +505,13 @@ describe('Netlify Auth & Sync Endpoints', () => {
       dummyContext,
     );
     expect(resetRes.status).toBe(200);
+
+    // Cookie sebelum reset password harus ikut invalid
+    const staleSyncAfterReset = await syncHandler(
+      makeJsonRequest('http://localhost/api/sync', 'GET', undefined, refreshedCookie),
+      dummyContext,
+    );
+    expect(staleSyncAfterReset.status).toBe(401);
 
     const loginAfterReset = await authLoginHandler(
       makeJsonRequest('http://localhost/api/auth-login', 'POST', {
@@ -690,9 +759,17 @@ describe('Netlify Auth & Sync Endpoints', () => {
     const pushItemizedBody = (await pushItemizedRes.json()) as {
       syncedIds: number[];
       failedIds?: number[];
+      failedItems?: Array<{ id: number; reason: string; permanent: boolean }>;
     };
     expect(pushItemizedBody.syncedIds).toEqual([10]);
     expect(pushItemizedBody.failedIds).toEqual([11]);
+    expect(pushItemizedBody.failedItems).toEqual([
+      expect.objectContaining({
+        id: 11,
+        reason: 'invalid_payload',
+        permanent: true,
+      }),
+    ]);
 
     const pull1 = await syncHandler(
       makeJsonRequest('http://localhost/api/sync', 'GET', undefined, cookie),
@@ -756,6 +833,107 @@ describe('Netlify Auth & Sync Endpoints', () => {
     };
     expect(pull2Body.transaksi[0].nominal).toBe(30_000);
     expect(pull2Body.transaksi[0].items).toBeUndefined();
+  });
+
+  it('maintains transactional namaWarungKey uniqueness, releases old name on rename, and supports legacy accounts without sessionVersion', async () => {
+    const regA = await authRegisterHandler(
+      makeJsonRequest('http://localhost/api/auth-register', 'POST', {
+        namaWarung: 'Warung Pertama',
+        password: 'pass1',
+      }),
+      dummyContext,
+    );
+    expect(regA.status).toBe(201);
+    const cookieA = extractSessionCookieHeader(regA);
+
+    const regB = await authRegisterHandler(
+      makeJsonRequest('http://localhost/api/auth-register', 'POST', {
+        namaWarung: 'Warung Kedua',
+        password: 'pass1',
+      }),
+      dummyContext,
+    );
+    expect(regB.status).toBe(201);
+    const bodyB = (await regB.json()) as { warung: { idWarung: string } };
+    const cookieB = extractSessionCookieHeader(regB);
+
+    // Sync rename Warung B ke nama Warung Pertama harus mengembalikan failedItems warung_name_conflict
+    const conflictSyncRes = await syncHandler(
+      makeJsonRequest(
+        'http://localhost/api/sync',
+        'POST',
+        {
+          items: [
+            {
+              id: 21,
+              entityType: 'warung',
+              entityId: bodyB.warung.idWarung,
+              action: 'upsert',
+              payload: { namaWarung: 'warung pertama' },
+              createdAt: '2026-12-06T08:00:00.000Z',
+              attempts: 0,
+            },
+          ],
+        },
+        cookieB,
+      ),
+      dummyContext,
+    );
+    expect(conflictSyncRes.status).toBe(200);
+    const conflictSyncBody = (await conflictSyncRes.json()) as {
+      syncedIds: number[];
+      failedIds?: number[];
+      failedItems?: Array<{ id: number; reason: string; permanent: boolean }>;
+    };
+    expect(conflictSyncBody.syncedIds).toEqual([]);
+    expect(conflictSyncBody.failedIds).toEqual([21]);
+    expect(conflictSyncBody.failedItems?.[0]).toMatchObject({
+      id: 21,
+      reason: 'warung_name_conflict',
+      permanent: true,
+    });
+
+    // Rename Warung A ke nama baru melepaskan nama "Warung Pertama" agar bisa dipakai akun lain
+    const renameA = await authMeHandler(
+      makeJsonRequest(
+        'http://localhost/api/auth-me',
+        'PATCH',
+        { namaWarung: 'Warung Pertama Baru' },
+        cookieA,
+      ),
+      dummyContext,
+    );
+    expect(renameA.status).toBe(200);
+
+    const regC = await authRegisterHandler(
+      makeJsonRequest('http://localhost/api/auth-register', 'POST', {
+        namaWarung: 'Warung Pertama',
+        password: 'pass1',
+      }),
+      dummyContext,
+    );
+    expect(regC.status).toBe(201);
+
+    // Simulasi akun legacy tanpa field sessionVersion dan tanpa doc warung_names
+    memoryStore.set('legacy-warung', {
+      data: {
+        namaWarung: 'Warung Lama',
+        namaWarungKey: 'warung lama',
+        passwordHash: await hashSecret('pass1'),
+        recoveryCodeHash: await hashSecret('WRG-1234-ABCD'),
+      },
+      subcollections: new Map(),
+    });
+    const legacyToken = await signSessionToken({
+      idWarung: 'legacy-warung',
+      namaWarung: 'Warung Lama',
+    });
+    const legacyCookie = `${SESSION_COOKIE_NAME}=${encodeURIComponent(legacyToken)}`;
+    const legacyMe = await authMeHandler(
+      makeJsonRequest('http://localhost/api/auth-me', 'GET', undefined, legacyCookie),
+      dummyContext,
+    );
+    expect(legacyMe.status).toBe(200);
   });
 });
 

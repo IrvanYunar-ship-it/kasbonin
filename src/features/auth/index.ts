@@ -2,6 +2,12 @@
  * Fitur autentikasi warung.
  * Mencakup Wireframe 01-masuk-daftar, 02-kode-pemulihan, dan 02b-reset-password.
  */
+export {
+  clearPendingRecovery,
+  loadPendingRecovery,
+  savePendingRecovery,
+  type PendingRecoveryState,
+} from './pendingRecovery';
 export { AuthFlow, type AuthFlowProps } from './AuthFlow';
 export { AuthScreen, type AuthScreenProps } from './AuthScreen';
 export { RecoveryCodeScreen, type RecoveryCodeScreenProps } from './RecoveryCodeScreen';

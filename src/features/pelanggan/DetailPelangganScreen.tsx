@@ -192,12 +192,13 @@ export function DetailPelangganScreen({
   const rawTransaksi = useLiveQuery(
     () => localDb.transaksi.where('idPelanggan').equals(idPelanggan).toArray(),
     [idPelanggan],
-    [],
+    undefined,
   );
+  const isLoadingTransaksi = rawTransaksi === undefined;
 
   const transaksiList = useMemo(
     () =>
-      [...rawTransaksi].sort((a, b) => {
+      [...(rawTransaksi ?? [])].sort((a, b) => {
         const dateDiff = b.tanggal.localeCompare(a.tanggal);
         if (dateDiff !== 0) return dateDiff;
         return b.createdAt.localeCompare(a.createdAt);
@@ -340,12 +341,12 @@ export function DetailPelangganScreen({
     }
   };
 
-  if (pelanggan === undefined) {
+  if (pelanggan === undefined || (pelanggan !== null && isLoadingTransaksi)) {
     return (
       <AppShell
         topBar={
           <TopBar
-            title="Detail Pelanggan"
+            title={pelanggan?.nama ?? 'Detail Pelanggan'}
             leftAction={
               <IconButton aria-label="Kembali" onClick={onBack}>
                 <ArrowLeft className="w-4 h-4" />

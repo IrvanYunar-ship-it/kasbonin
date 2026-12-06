@@ -2,12 +2,13 @@ import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from 're
 import { BarChart3, ChevronRight, Info, LogOut, Palette, Settings } from 'lucide-react';
 import { ConnectionBadge } from '../../components/layout';
 import { AppLogo, ClayButton, ClayCard, useBodyScrollLock } from '../../components/ui';
-import { useOnlineStatus, useTheme } from '../../hooks';
+import { useOnlineStatus, useTheme, useToast } from '../../hooks';
 
 export interface SidebarDrawerProps {
   open: boolean;
   namaWarung: string;
   onClose: () => void;
+  onManualSync?: () => void | Promise<void>;
   onOpenRekap: () => void;
   onOpenSettings: () => void;
   onOpenTheme: () => void;
@@ -71,6 +72,7 @@ export function SidebarDrawer({
   open,
   namaWarung,
   onClose,
+  onManualSync,
   onOpenRekap,
   onOpenSettings,
   onOpenTheme,
@@ -79,8 +81,24 @@ export function SidebarDrawer({
 }: SidebarDrawerProps) {
   useBodyScrollLock(open);
   const { theme, themes } = useTheme();
-  const { isOnline, isSyncing, pendingCount } = useOnlineStatus();
+  const { isOnline, isSyncing, pendingCount, failedCount } = useOnlineStatus();
+  const { showToast } = useToast();
   const activeTheme = themes.find((item) => item.id === theme) ?? themes[0];
+
+  const canTapSyncBadge = !isSyncing && (!isOnline || pendingCount > 0 || failedCount > 0);
+  const handleSyncBadgeClick = () => {
+    if (isSyncing) return;
+    if (!isOnline) {
+      showToast({
+        message: 'Perangkat sedang offline. Catatan tetap tersimpan aman di HP.',
+        tone: 'info',
+      });
+      return;
+    }
+    if ((pendingCount > 0 || failedCount > 0) && onManualSync) {
+      void onManualSync();
+    }
+  };
 
   const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
@@ -250,7 +268,9 @@ export function SidebarDrawer({
                   isOnline={isOnline}
                   isSyncing={isSyncing}
                   pendingCount={pendingCount}
+                  failedCount={failedCount}
                   onDark
+                  onClick={canTapSyncBadge ? handleSyncBadgeClick : undefined}
                 />
               </div>
             </div>

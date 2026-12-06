@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, AlertTriangle, Check, Copy, Download, Info, WifiOff } from 'lucide-react';
 import { ClayButton, ClayCard, ClayInput, Modal } from '../../components/ui';
 import { useToast } from '../../hooks';
@@ -34,9 +34,22 @@ export function RecoveryCodeRegenerateModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [newCode, setNewCode] = useState('');
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
+    if (copyTimerRef.current !== null) {
+      clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
     setStep('verify');
     setPassword('');
     setPasswordError(undefined);
@@ -81,11 +94,14 @@ export function RecoveryCodeRegenerateModal({
     const ok = await copyRecoveryCodeToClipboard(newCode);
     if (ok) {
       setCopied(true);
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
       showToast({
         message: 'Kode pemulihan berhasil disalin',
         tone: 'success',
       });
-      setTimeout(() => setCopied(false), 2000);
     } else {
       showToast({
         message: 'Gagal menyalin kode. Catat kode secara manual.',

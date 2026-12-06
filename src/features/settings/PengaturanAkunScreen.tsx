@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   ChevronRight,
   Download,
@@ -8,6 +9,7 @@ import {
   LogOut,
   RefreshCw,
   Smartphone,
+  Trash2,
 } from 'lucide-react';
 import { AppShell, TopBar } from '../../components/layout';
 import {
@@ -19,12 +21,28 @@ import {
 } from '../../components/ui';
 import { useOnlineStatus, usePwaInstall, useToast } from '../../hooks';
 import { bersihkanAntreanNamaWarung } from '../../services/kasbonService';
-import type { WarungSession } from '../../types/domain';
+import type { SyncQueueItem, WarungSession } from '../../types/domain';
 import { ChangePasswordModal } from './ChangePasswordModal';
 import { InstallGuideModal } from './InstallGuideModal';
 import { RecoveryCodeRegenerateModal } from './RecoveryCodeRegenerateModal';
 import { SettingsApiError, updateNamaWarungServer } from './settingsApi';
 import { formatLastSynced, validateNamaWarung } from './settingsUtils';
+
+function describeFailedQueueItem(item: SyncQueueItem): string {
+  if (item.entityType === 'warung') {
+    const nama = typeof item.payload?.namaWarung === 'string' ? item.payload.namaWarung.trim() : '';
+    return nama ? `Ubah Nama Warung "${nama}"` : 'Ubah Nama Warung';
+  }
+  if (item.entityType === 'pelanggan') {
+    const nama = typeof item.payload?.nama === 'string' ? item.payload.nama.trim() : '';
+    return item.action === 'delete'
+      ? 'Hapus Pelanggan'
+      : nama
+        ? `Data Pelanggan "${nama}"`
+        : 'Data Pelanggan';
+  }
+  return item.action === 'delete' ? 'Hapus Transaksi' : 'Catatan Transaksi';
+}
 
 export interface PengaturanAkunScreenProps {
   session: WarungSession;
@@ -45,7 +63,16 @@ export function PengaturanAkunScreen({
   onRequestLogout,
   onSessionExpired,
 }: PengaturanAkunScreenProps) {
-  const { isOnline, isSyncing, pendingCount, lastSyncedAt } = useOnlineStatus();
+  const {
+    isOnline,
+    isSyncing,
+    retryableCount,
+    failedItems,
+    lastSyncedAt,
+    pullCloud,
+    retryFailedSync,
+    discardFailedItem,
+  } = useOnlineStatus();
   const { platform, isIos, isSafariIos, isInstalled, canPrompt, isPrompting, promptInstall } =
     usePwaInstall();
   const { showToast } = useToast();
@@ -53,6 +80,7 @@ export function PengaturanAkunScreen({
   const [namaWarung, setNamaWarung] = useState(session.namaWarung);
   const [namaError, setNamaError] = useState<string | undefined>(undefined);
   const [isSavingNama, setIsSavingNama] = useState(false);
+  const [isResolvingSync, setIsResolvingSync] = useState(false);
 
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [recoveryModalOpen, setRecoveryModalOpen] = useState(false);
@@ -83,6 +111,34 @@ export function PengaturanAkunScreen({
 
   const hasNamaChanged =
     namaWarung.trim().length > 0 && namaWarung.trim() !== session.namaWarung;
+
+  const handleRetryFailedItems = async () => {
+    if (isResolvingSync || isSyncing) return;
+    setIsResolvingSync(true);
+    try {
+      await retryFailedSync();
+      await onManualSync();
+    } finally {
+      setIsResolvingSync(false);
+    }
+  };
+
+  const handleDiscardFailedItem = async (item: SyncQueueItem) => {
+    if (item.id === undefined || isResolvingSync || isSyncing) return;
+    setIsResolvingSync(true);
+    try {
+      await discardFailedItem(item.id);
+      if (item.entityType === 'warung' && isOnline) {
+        await pullCloud();
+      }
+      showToast({
+        message: 'Item antrean bermasalah dibuang',
+        tone: 'info',
+      });
+    } finally {
+      setIsResolvingSync(false);
+    }
+  };
 
   const handleSaveNamaWarung = async (event: FormEvent) => {
     event.preventDefault();
@@ -244,16 +300,91 @@ export function PengaturanAkunScreen({
               >
                 {`Terakhir: ${formatLastSynced(lastSyncedAt)}`}
               </div>
-              {pendingCount > 0 ? (
+              {retryableCount > 0 ? (
                 <div
                   className="tabular text-xs font-bold mt-1"
-                  style={{ color: 'var(--debt)' }}
+                  style={{ color: 'var(--primary)' }}
                 >
-                  {`${pendingCount} catatan menunggu sinkron`}
+                  {`${retryableCount} catatan menunggu sinkron`}
                 </div>
               ) : null}
             </div>
           </div>
+
+          {failedItems.length > 0 ? (
+            <div
+              className="rounded-[14px] p-3 flex flex-col gap-2.5"
+              style={{
+                background: 'var(--debt-tint)',
+                border: '1.5px solid var(--debt-border)',
+              }}
+            >
+              <div
+                className="flex items-center gap-1.5 text-xs font-extrabold"
+                style={{ color: 'var(--debt)' }}
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span className="tabular">{`${failedItems.length} perubahan gagal sinkron`}</span>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                {failedItems.map((item, idx) => (
+                  <div
+                    key={item.id ?? `${item.entityType}-${item.entityId}-${idx}`}
+                    className="rounded-[12px] px-2.5 py-2 flex items-start justify-between gap-2"
+                    style={{
+                      background: 'var(--surface-white)',
+                      border: '1px solid var(--debt-border)',
+                    }}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div
+                        className="text-xs font-bold truncate"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        {describeFailedQueueItem(item)}
+                      </div>
+                      <div
+                        className="text-[11px] leading-snug mt-0.5"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        {item.failureMessage ??
+                          'Perubahan ini ditolak server dan perlu diperbaiki atau dibuang.'}
+                      </div>
+                    </div>
+
+                    {item.id !== undefined ? (
+                      <button
+                        type="button"
+                        disabled={isResolvingSync || isSyncing}
+                        onClick={() => void handleDiscardFailedItem(item)}
+                        className="clay-press inline-flex items-center gap-1 rounded-[10px] px-2.5 py-1.5 min-h-[34px] text-[11px] font-bold cursor-pointer shrink-0 disabled:opacity-50"
+                        style={{
+                          background: 'var(--debt-tint)',
+                          color: 'var(--debt)',
+                          border: '1px solid var(--debt-border)',
+                        }}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Buang</span>
+                      </button>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+
+              <ClayButton
+                variant="secondary"
+                size="sm"
+                fullWidth
+                loading={isResolvingSync}
+                disabled={isSyncing || !isOnline}
+                onClick={() => void handleRetryFailedItems()}
+              >
+                Coba Ulang Item Gagal
+              </ClayButton>
+            </div>
+          ) : null}
 
           <ClayButton
             variant="secondary"
