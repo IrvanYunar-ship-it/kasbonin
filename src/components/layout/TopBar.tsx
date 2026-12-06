@@ -25,7 +25,7 @@ const VARIANT_STYLE: Record<TopBarVariant, CSSProperties> = {
   selection: {
     background: 'var(--primary-tint)',
     color: 'var(--text-primary)',
-    borderBottom: '1px solid var(--paid-border)',
+    borderBottom: '1px solid var(--border-input)',
   },
 };
 
@@ -50,10 +50,9 @@ export function TopBar({
           <h1 className="m-0 text-base font-extrabold tracking-tight truncate">{title}</h1>
           {subtitle ? (
             <p
-              className="m-0 text-[11px] font-medium truncate"
+              className="m-0 text-xs font-medium truncate"
               style={{
-                color: isBrand ? 'var(--text-on-brand)' : 'var(--text-secondary)',
-                opacity: isBrand ? 0.85 : 1,
+                color: isBrand ? 'var(--text-on-brand-soft)' : 'var(--text-secondary)',
               }}
             >
               {subtitle}

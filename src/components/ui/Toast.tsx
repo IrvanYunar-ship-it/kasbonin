@@ -21,11 +21,11 @@ export function Toast({ toast, onDismiss }: ToastProps) {
 
   const toneIcon =
     tone === 'success' ? (
-      <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: 'var(--paid-border)' }} />
+      <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: 'var(--toast-success)' }} />
     ) : tone === 'danger' ? (
-      <AlertCircle className="w-4 h-4 shrink-0" style={{ color: 'var(--debt-border)' }} />
+      <AlertCircle className="w-4 h-4 shrink-0" style={{ color: 'var(--toast-danger)' }} />
     ) : (
-      <Info className="w-4 h-4 shrink-0" style={{ color: 'var(--primary-tint)' }} />
+      <Info className="w-4 h-4 shrink-0" style={{ color: 'var(--toast-info)' }} />
     );
 
   return (
@@ -87,7 +87,7 @@ export function ToastViewport({ toasts, onDismiss }: ToastViewportProps) {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="toast fixed bottom-[calc(8.75rem+env(safe-area-inset-bottom))] sm:bottom-24 left-1/2 -translate-x-1/2 z-[60] w-full max-w-[366px] px-3 flex flex-col gap-2 pointer-events-none">
+    <div className="toast fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] sm:bottom-[5.5rem] left-1/2 -translate-x-1/2 z-[60] w-full max-w-[366px] px-3 flex flex-col gap-2 pointer-events-none">
       {toasts.map((item) => (
         <div key={item.id} className="pointer-events-auto">
           <Toast toast={item} onDismiss={onDismiss} />

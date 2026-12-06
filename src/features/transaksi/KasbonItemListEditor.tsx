@@ -94,7 +94,7 @@ export function KasbonItemListEditor({
         }}
       >
         <div className="min-w-0">
-          <div className="text-[11px] font-bold" style={{ color: 'var(--text-secondary)' }}>
+          <div className="text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>
             Total Kasbon
           </div>
           <div
@@ -106,7 +106,7 @@ export function KasbonItemListEditor({
         </div>
 
         <span
-          className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold tabular"
+          className="shrink-0 rounded-full px-2.5 py-1 text-xs font-bold tabular"
           style={{
             background: 'var(--surface-white)',
             color: 'var(--text-secondary)',
@@ -117,22 +117,26 @@ export function KasbonItemListEditor({
         </span>
       </div>
 
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-3.5">
         {items.map((item, index) => {
           const rowError = errors?.itemErrors?.[item.id];
           const subtotal = hitungSubtotalItem(item);
           const hasAnyContent = item.nama.trim().length > 0 || item.harga > 0 || item.qty !== 1;
+          const namaId = `kasbon-item-nama-${item.id}`;
+          const hargaId = `kasbon-item-harga-${item.id}`;
+          const qtyId = `kasbon-item-qty-${item.id}`;
 
           return (
             <div
               key={item.id}
-              className="rounded-[18px] p-3 flex flex-col gap-2.5"
-              style={{
-                background: 'var(--bg-subtle)',
-                border: '1px solid var(--border-input)',
-              }}
+              className={`flex flex-col gap-2.5 ${index > 0 ? 'pt-3.5' : ''}`.trim()}
+              style={
+                index > 0
+                  ? { borderTop: '1px solid var(--border-input)' }
+                  : undefined
+              }
             >
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 min-h-[40px]">
                 <span className="text-xs font-extrabold" style={{ color: 'var(--text-secondary)' }}>
                   {`Barang ${index + 1}`}
                 </span>
@@ -143,19 +147,22 @@ export function KasbonItemListEditor({
                     disabled={disabled}
                     onClick={() => handleRemoveOrReset(item.id)}
                     aria-label={items.length > 1 ? `Hapus barang ${index + 1}` : `Kosongkan barang ${index + 1}`}
-                    className="clay-press w-8 h-8 rounded-[10px] inline-flex items-center justify-center cursor-pointer disabled:opacity-50"
+                    className="clay-press w-10 h-10 rounded-[12px] inline-flex items-center justify-center cursor-pointer disabled:opacity-50"
                     style={{
-                      background: 'var(--surface-white)',
-                      color: 'var(--text-muted)',
+                      background: 'var(--bg-subtle)',
+                      color: 'var(--text-secondary)',
                       border: '1px solid var(--border-input)',
                     }}
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-4 h-4" />
                   </button>
                 ) : null}
               </div>
 
               <ClayInput
+                id={namaId}
+                name={`itemNama-${index}`}
+                aria-label={`Nama barang ${index + 1}`}
                 placeholder="Nama barang"
                 autoFocus={autoFocusFirst && index === 0}
                 data-item-name-id={item.id}
@@ -171,32 +178,35 @@ export function KasbonItemListEditor({
                 disabled={disabled}
               />
 
-              <div className="grid grid-cols-[1fr_auto] gap-2.5 items-start">
-                <ClayInput
-                  isCurrency
-                  label="Harga Satuan"
-                  placeholder="0"
-                  value={item.harga}
-                  onNominalChange={(val) => {
-                    updateItem(item.id, { harga: val });
-                    if (rowError?.harga) {
-                      onClearItemError?.(item.id, 'harga');
-                    }
-                  }}
-                  error={rowError?.harga}
-                  disabled={disabled}
-                />
+              <ClayInput
+                id={hargaId}
+                name={`itemHarga-${index}`}
+                isCurrency
+                label="Harga Satuan"
+                placeholder="0"
+                value={item.harga}
+                onNominalChange={(val) => {
+                  updateItem(item.id, { harga: val });
+                  if (rowError?.harga) {
+                    onClearItemError?.(item.id, 'harga');
+                  }
+                }}
+                error={rowError?.harga}
+                disabled={disabled}
+              />
 
+              <div className="flex items-end justify-between gap-3 flex-wrap">
                 <div className="flex flex-col gap-1.5">
-                  <span
+                  <label
+                    htmlFor={qtyId}
                     className="text-xs font-bold tracking-tight"
                     style={{ color: 'var(--text-secondary)' }}
                   >
                     Jumlah
-                  </span>
+                  </label>
 
                   <div
-                    className="min-h-[48px] rounded-[16px] px-1 inline-flex items-center gap-0.5"
+                    className="min-h-[44px] rounded-[14px] px-1 inline-flex items-center gap-0.5"
                     style={{
                       background: 'var(--surface-white)',
                       border: rowError?.qty
@@ -210,13 +220,15 @@ export function KasbonItemListEditor({
                       disabled={disabled || item.qty <= 1}
                       onClick={() => handleStepQty(item, -1)}
                       aria-label={`Kurangi jumlah barang ${index + 1}`}
-                      className="clay-press w-10 h-[44px] rounded-[12px] border-0 bg-transparent inline-flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                      className="clay-press w-10 h-10 rounded-[10px] border-0 bg-transparent inline-flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
                       style={{ color: 'var(--text-primary)' }}
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
 
                     <input
+                      id={qtyId}
+                      name={`itemQty-${index}`}
                       type="text"
                       inputMode="numeric"
                       aria-label={`Jumlah barang ${index + 1}`}
@@ -249,7 +261,7 @@ export function KasbonItemListEditor({
                       disabled={disabled || item.qty >= 9999}
                       onClick={() => handleStepQty(item, 1)}
                       aria-label={`Tambah jumlah barang ${index + 1}`}
-                      className="clay-press w-10 h-[44px] rounded-[12px] border-0 bg-transparent inline-flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                      className="clay-press w-10 h-10 rounded-[10px] border-0 bg-transparent inline-flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
                       style={{ color: 'var(--text-primary)' }}
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -258,27 +270,27 @@ export function KasbonItemListEditor({
 
                   {rowError?.qty ? (
                     <p
-                      className="m-0 flex items-center gap-1 text-[11px] font-semibold"
+                      className="m-0 flex items-center gap-1 text-xs font-semibold"
                       style={{ color: 'var(--debt)' }}
                     >
-                      <AlertCircle className="w-3 h-3 shrink-0" />
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                       <span>{rowError.qty}</span>
                     </p>
                   ) : null}
                 </div>
-              </div>
 
-              {item.harga > 0 && item.qty > 1 ? (
-                <div
-                  className="text-right text-[11px] font-medium tabular pt-0.5"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  {`${item.qty} × ${formatRupiah(item.harga)} = `}
-                  <strong className="font-extrabold" style={{ color: 'var(--debt)' }}>
+                <div className="text-right min-w-0">
+                  <div className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+                    Subtotal
+                  </div>
+                  <div
+                    className="text-sm font-extrabold tabular"
+                    style={{ color: subtotal > 0 ? 'var(--debt)' : 'var(--text-muted)' }}
+                  >
                     {formatRupiah(subtotal)}
-                  </strong>
+                  </div>
                 </div>
-              ) : null}
+              </div>
             </div>
           );
         })}

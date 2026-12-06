@@ -50,6 +50,7 @@ export function ClayInput(props: ClayInputProps) {
       containerClassName = '',
       className = '',
       id,
+      name,
       rows = 3,
       multiline: _multiline,
       ...textareaProps
@@ -81,9 +82,10 @@ export function ClayInput(props: ClayInputProps) {
 
           <textarea
             id={inputId}
+            name={name ?? inputId}
             rows={rows}
             aria-invalid={Boolean(error)}
-            className={`clay-input w-full py-3 px-3.5 text-base sm:text-sm font-medium resize-none ${
+            className={`clay-input w-full py-3 px-3.5 text-sm font-medium leading-relaxed resize-none ${
               leftIcon ? 'pl-10' : ''
             } ${rightSlot ? 'pr-11' : ''} ${error ? 'clay-input-error' : ''} ${className}`.trim()}
             {...textareaProps}
@@ -115,6 +117,7 @@ export function ClayInput(props: ClayInputProps) {
     containerClassName = '',
     className = '',
     id,
+    name,
     type = 'text',
     isCurrency = false,
     onNominalChange,
@@ -156,7 +159,7 @@ export function ClayInput(props: ClayInputProps) {
       type="button"
       onClick={() => onNominalChange?.(0)}
       aria-label="Hapus nominal"
-      className="w-8 h-8 rounded-lg border-0 bg-transparent cursor-pointer inline-flex items-center justify-center"
+      className="w-10 h-10 rounded-xl border-0 bg-transparent cursor-pointer inline-flex items-center justify-center"
       style={{ color: 'var(--text-muted)' }}
     >
       <X className="w-4 h-4" />
@@ -196,17 +199,20 @@ export function ClayInput(props: ClayInputProps) {
 
         <input
           id={inputId}
+          name={name ?? inputId}
           type={resolvedType}
           inputMode={isCurrency ? 'numeric' : inputProps.inputMode}
           value={displayValue}
           onChange={handleInputChange}
           aria-invalid={Boolean(error)}
           maxLength={isCurrency ? (inputProps.maxLength ?? 18) : inputProps.maxLength}
-          className={`clay-input w-full px-3.5 text-base sm:text-sm font-semibold ${
-            isCurrency || isDate ? 'tabular' : ''
-          } ${isCurrency ? 'pl-10' : leftIcon ? 'pl-10' : ''} ${
-            isPassword || isDate || effectiveRightSlot ? 'pr-11' : ''
-          } ${error ? 'clay-input-error' : ''} ${className}`.trim()}
+          className={`clay-input w-full px-3.5 ${
+            isCurrency ? 'text-[15px] sm:text-sm font-bold' : 'text-sm font-semibold'
+          } ${isCurrency || isDate ? 'tabular' : ''} ${
+            isCurrency ? 'pl-10' : leftIcon ? 'pl-10' : ''
+          } ${isPassword || isDate || effectiveRightSlot ? 'pr-12' : ''} ${
+            error ? 'clay-input-error' : ''
+          } ${className}`.trim()}
           {...inputProps}
         />
 
@@ -215,7 +221,7 @@ export function ClayInput(props: ClayInputProps) {
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
-            className="absolute right-2 w-9 h-9 rounded-lg cursor-pointer flex items-center justify-center"
+            className="absolute right-1.5 w-10 h-10 rounded-xl cursor-pointer flex items-center justify-center"
             style={{ color: 'var(--text-secondary)' }}
           >
             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -228,7 +234,7 @@ export function ClayInput(props: ClayInputProps) {
             <Calendar className="w-4 h-4" />
           </span>
         ) : effectiveRightSlot ? (
-          <span className="absolute right-3 flex items-center">{effectiveRightSlot}</span>
+          <span className="absolute right-1.5 flex items-center">{effectiveRightSlot}</span>
         ) : null}
       </div>
 

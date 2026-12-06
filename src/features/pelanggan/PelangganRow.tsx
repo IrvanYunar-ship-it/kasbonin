@@ -10,6 +10,9 @@ export interface PelangganRowProps {
   latestNote?: string;
   selectionMode?: boolean;
   selected?: boolean;
+  grouped?: boolean;
+  hasDivider?: boolean;
+  hideStatusLabel?: boolean;
   onSelect: (pelanggan: Pelanggan) => void;
   onLongPress?: (pelanggan: Pelanggan) => void;
 }
@@ -19,6 +22,9 @@ export function PelangganRow({
   latestNote,
   selectionMode = false,
   selected = false,
+  grouped = false,
+  hasDivider = false,
+  hideStatusLabel = false,
   onSelect,
   onLongPress,
 }: PelangganRowProps) {
@@ -31,40 +37,8 @@ export function PelangganRow({
   const isBelumLunas = pelanggan.status === 'belum_lunas';
   const hasTransactions = pelanggan.totalUtang > 0 || pelanggan.totalBayar > 0;
 
-  return (
-    <ClayCard
-      padding="sm"
-      interactive
-      role="button"
-      tabIndex={0}
-      aria-pressed={selectionMode ? selected : undefined}
-      onClick={(event) => {
-        if (longPressHandlers.consumeLongPressClick(event)) {
-          return;
-        }
-        onSelect(pelanggan);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          onSelect(pelanggan);
-        }
-      }}
-      onPointerDown={longPressHandlers.onPointerDown}
-      onPointerMove={longPressHandlers.onPointerMove}
-      onPointerUp={longPressHandlers.onPointerUp}
-      onPointerCancel={longPressHandlers.onPointerCancel}
-      onPointerLeave={longPressHandlers.onPointerLeave}
-      className="flex items-center gap-3 select-none"
-      style={
-        selectionMode && selected
-          ? {
-              border: '1.5px solid var(--primary)',
-              background: 'var(--primary-tint)',
-            }
-          : undefined
-      }
-    >
+  const content = (
+    <>
       {selectionMode ? (
         <span
           aria-hidden="true"
@@ -120,12 +94,14 @@ export function PelangganRow({
               <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
               <span>{`+${formatRupiah(pelanggan.sisaUtang)}`}</span>
             </span>
-            <span
-              className="text-[10px] font-bold tracking-tight"
-              style={{ color: 'var(--debt)' }}
-            >
-              Belum Lunas
-            </span>
+            {!hideStatusLabel ? (
+              <span
+                className="text-[11px] font-bold tracking-tight"
+                style={{ color: 'var(--debt)' }}
+              >
+                Belum Lunas
+              </span>
+            ) : null}
           </div>
         ) : hasTransactions ? (
           <Badge variant="lunas" />
@@ -133,12 +109,69 @@ export function PelangganRow({
           <Badge variant="neutral" label="Belum ada kasbon" />
         )}
         <span
-          className="text-[11px] font-medium tabular"
+          className="text-xs font-medium tabular"
           style={{ color: 'var(--text-muted)' }}
         >
           {formatShortDate(pelanggan.lastDate)}
         </span>
       </div>
+    </>
+  );
+
+  const interactionProps = {
+    role: 'button' as const,
+    tabIndex: 0,
+    'aria-pressed': selectionMode ? selected : undefined,
+    onClick: (event: React.MouseEvent<HTMLDivElement>) => {
+      if (longPressHandlers.consumeLongPressClick(event)) {
+        return;
+      }
+      onSelect(pelanggan);
+    },
+    onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        onSelect(pelanggan);
+      }
+    },
+    onPointerDown: longPressHandlers.onPointerDown,
+    onPointerMove: longPressHandlers.onPointerMove,
+    onPointerUp: longPressHandlers.onPointerUp,
+    onPointerCancel: longPressHandlers.onPointerCancel,
+    onPointerLeave: longPressHandlers.onPointerLeave,
+  };
+
+  if (grouped) {
+    return (
+      <div
+        {...interactionProps}
+        className="clay-press w-full px-3.5 py-3 flex items-center gap-3 select-none cursor-pointer transition hover:bg-[var(--bg-subtle)]"
+        style={{
+          borderTop: hasDivider ? '1px solid var(--border-input)' : 'none',
+          background: selectionMode && selected ? 'var(--primary-tint)' : 'transparent',
+        }}
+      >
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <ClayCard
+      padding="sm"
+      interactive
+      {...interactionProps}
+      className="flex items-center gap-3 select-none"
+      style={
+        selectionMode && selected
+          ? {
+              border: '1.5px solid var(--primary)',
+              background: 'var(--primary-tint)',
+            }
+          : undefined
+      }
+    >
+      {content}
     </ClayCard>
   );
 }

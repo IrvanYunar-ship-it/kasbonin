@@ -107,16 +107,16 @@ export function AuthScreen({
   };
 
   return (
-    <AppShell contentClassName="justify-center gap-5 py-6">
-      <div className="flex flex-col items-center text-center pt-2">
+    <AppShell contentClassName="justify-center gap-3.5 py-4">
+      <div className="flex flex-col items-center text-center">
         <AppLogo size="lg" />
         <h1
-          className="m-0 mt-3 text-[22px] font-extrabold tracking-tight"
+          className="m-0 mt-2 text-[22px] font-extrabold tracking-tight"
           style={{ color: 'var(--text-primary)' }}
         >
           Kasbonin
         </h1>
-        <p className="m-0 mt-1 text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+        <p className="m-0 mt-0.5 text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
           Catatan kasbon warung
         </p>
       </div>
@@ -124,19 +124,19 @@ export function AuthScreen({
       {!isOnline ? (
         <div
           role="status"
-          className="rounded-[16px] px-3.5 py-2.5 flex items-center gap-2.5 text-xs font-semibold"
+          className="rounded-[14px] px-3 py-2 flex items-center gap-2 text-xs font-semibold leading-snug"
           style={{
             background: 'var(--debt-tint)',
             border: '1.5px solid var(--debt-border)',
             color: 'var(--debt)',
           }}
         >
-          <WifiOff className="w-4 h-4 shrink-0" />
-          <span>Sedang offline. Masuk atau daftar akun memerlukan koneksi internet.</span>
+          <WifiOff className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Mode offline · Masuk &amp; daftar butuh internet</span>
         </div>
       ) : null}
 
-      <ClayCard padding="lg" className="flex flex-col gap-4">
+      <ClayCard padding="md" className="flex flex-col gap-3.5">
         <div
           role="tablist"
           aria-label="Pilih mode autentikasi"

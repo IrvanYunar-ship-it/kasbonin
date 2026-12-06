@@ -4,12 +4,22 @@ import type { ThemeName } from '../types/domain';
 const THEME_STORAGE_KEY = 'kasbonin:theme';
 
 const THEME_COLORS: Record<ThemeName, string> = {
-  'violet-pink': '#9333EA',
-  'cotton-candy': '#A855F7',
-  'berry-velvet': '#7E22CE',
+  'violet-pink': '#7C3AED',
+  'warung-segar': '#059669',
+  'berry-velvet': '#140D1E',
 };
 
 const themeListeners = new Set<(theme: ThemeName) => void>();
+
+export function normalizeTheme(value: string | null): ThemeName {
+  if (value === 'cotton-candy') {
+    return 'warung-segar';
+  }
+  if (value === 'violet-pink' || value === 'warung-segar' || value === 'berry-velvet') {
+    return value;
+  }
+  return 'violet-pink';
+}
 
 function applyThemeToDom(nextTheme: ThemeName): void {
   if (typeof document === 'undefined') return;
@@ -31,29 +41,29 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
   {
     id: 'violet-pink',
     label: 'Violet Pink',
-    description: 'Ungu & pink',
+    description: 'Ungu & pink cerah',
   },
   {
-    id: 'cotton-candy',
-    label: 'Cotton Candy',
-    description: 'Pastel lembut',
+    id: 'warung-segar',
+    label: 'Warung Segar',
+    description: 'Krem hangat & hijau',
   },
   {
     id: 'berry-velvet',
     label: 'Berry Velvet',
-    description: 'Ungu gelap',
+    description: 'Mode gelap plum',
   },
 ];
-
-function isValidTheme(value: string | null): value is ThemeName {
-  return value === 'violet-pink' || value === 'cotton-candy' || value === 'berry-velvet';
-}
 
 function readStoredTheme(): ThemeName {
   if (typeof window === 'undefined') return 'violet-pink';
   try {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-    return isValidTheme(stored) ? stored : 'violet-pink';
+    const normalized = normalizeTheme(stored);
+    if (stored === 'cotton-candy') {
+      window.localStorage.setItem(THEME_STORAGE_KEY, normalized);
+    }
+    return normalized;
   } catch {
     return 'violet-pink';
   }
@@ -74,7 +84,7 @@ export function useTheme() {
 
     const handleStorage = (event: StorageEvent) => {
       if (event.key !== THEME_STORAGE_KEY) return;
-      const nextTheme = isValidTheme(event.newValue) ? event.newValue : 'violet-pink';
+      const nextTheme = normalizeTheme(event.newValue);
       applyThemeToDom(nextTheme);
       setThemeState(nextTheme);
     };

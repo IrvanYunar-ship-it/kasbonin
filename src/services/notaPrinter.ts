@@ -95,8 +95,9 @@ function wrapCanvasText(
 
 interface NotaCanvasThemeColors {
   bgApp: string;
-  surfaceWhite: string;
+  receiptBg: string;
   receiptBorder: string;
+  receiptDivider: string;
   textPrimary: string;
   textSecondary: string;
   textMuted: string;
@@ -111,19 +112,20 @@ interface NotaCanvasThemeColors {
 
 function readNotaThemeColors(): NotaCanvasThemeColors {
   const defaults: NotaCanvasThemeColors = {
-    bgApp: '#F7F2FC',
-    surfaceWhite: '#FFFFFF',
+    bgApp: '#F7F3FB',
+    receiptBg: '#FFFFFF',
     receiptBorder: '#C4B5FD',
+    receiptDivider: '#241634',
     textPrimary: '#241634',
-    textSecondary: '#6A587E',
+    textSecondary: '#5C4B70',
     textMuted: '#73608A',
-    borderInput: '#EAE0FA',
-    debt: '#E11D74',
-    debtTint: '#FFF0F6',
-    paid: '#7C3AED',
-    paidTint: '#F3EEFF',
-    primary: '#9333EA',
-    primaryPink: '#EC4899',
+    borderInput: '#E6DCF4',
+    debt: '#E11D48',
+    debtTint: '#FFF1F2',
+    paid: '#059669',
+    paidTint: '#ECFDF5',
+    primary: '#7C3AED',
+    primaryPink: '#E11D74',
   };
 
   if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') {
@@ -139,8 +141,9 @@ function readNotaThemeColors(): NotaCanvasThemeColors {
 
   return {
     bgApp: readVar('--bg-app', defaults.bgApp),
-    surfaceWhite: readVar('--surface-white', defaults.surfaceWhite),
+    receiptBg: readVar('--receipt-bg', readVar('--surface-white', defaults.receiptBg)),
     receiptBorder: readVar('--receipt-border', defaults.receiptBorder),
+    receiptDivider: readVar('--receipt-divider', defaults.receiptDivider),
     textPrimary: readVar('--text-primary', defaults.textPrimary),
     textSecondary: readVar('--text-secondary', defaults.textSecondary),
     textMuted: readVar('--text-muted', defaults.textMuted),
@@ -308,7 +311,7 @@ export class NotaPrinter {
     const chrono = sortNotaTransaksi(transaksiList);
     const preparedRows = chrono.map((tx) => {
       const txItems = tx.items && tx.items.length > 0 ? tx.items : null;
-      const sign = tx.tipe === 'bayar' ? '- ' : '+ ';
+      const sign = tx.tipe === 'bayar' ? '-' : '+';
 
       if (!txItems) {
         measureCtx.font = monoFont(10, 500);
@@ -398,7 +401,7 @@ export class NotaPrinter {
     ctx.shadowOffsetY = 8;
     ctx.beginPath();
     ctx.roundRect(cardX, cardY, cardW, cardH, radius);
-    ctx.fillStyle = colors.surfaceWhite;
+    ctx.fillStyle = colors.receiptBg;
     ctx.fill();
     ctx.restore();
 
@@ -407,8 +410,7 @@ export class NotaPrinter {
     ctx.roundRect(cardX, cardY, cardW, cardH, radius);
     ctx.clip();
     const stripGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY);
-    stripGrad.addColorStop(0, colors.paid);
-    stripGrad.addColorStop(0.52, colors.primary);
+    stripGrad.addColorStop(0, colors.primary);
     stripGrad.addColorStop(1, colors.primaryPink);
     ctx.fillStyle = stripGrad;
     ctx.fillRect(cardX, cardY, cardW, 5);
@@ -439,7 +441,7 @@ export class NotaPrinter {
     ctx.fillText('Nota Catatan Kasbon Pelanggan', width / 2, y);
 
     y += 14;
-    ctx.strokeStyle = colors.textPrimary;
+    ctx.strokeStyle = colors.receiptDivider;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(contentLeft, y);
@@ -544,7 +546,7 @@ export class NotaPrinter {
 
     // Ringkasan Total Sisa Kasbon + badge status
     y += 4;
-    ctx.strokeStyle = colors.textPrimary;
+    ctx.strokeStyle = colors.receiptDivider;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(contentLeft, y);
@@ -564,7 +566,7 @@ export class NotaPrinter {
     ctx.fillText(formatRupiah(pelanggan.sisaUtang), contentRight, y);
 
     y += 14;
-    ctx.strokeStyle = colors.textPrimary;
+    ctx.strokeStyle = colors.receiptDivider;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(contentLeft, y);

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { MoreVertical } from 'lucide-react';
 import { ClayButton } from './ClayButton';
 import { useBodyScrollLock } from './Modal';
@@ -144,65 +145,68 @@ export function PopoverMenu({
         </div>
       ) : null}
 
-      {open && isMobile ? (
-        <div
-          className="modal-backdrop animate-fade-in fixed inset-0 z-50 flex items-end justify-center"
-          style={{ background: 'var(--backdrop)' }}
-          onClick={(event) => {
-            if (event.target === event.currentTarget) {
-              setOpen(false);
-            }
-          }}
-        >
-          <div
-            role="menu"
-            aria-label={ariaLabel}
-            className="animate-sheet-up w-full max-w-[390px] rounded-t-[26px] px-5 pt-3 pb-[calc(4.25rem+env(safe-area-inset-bottom))] flex flex-col gap-3"
-            style={{
-              background: 'var(--clay-card-bg)',
-              borderTop: '1.5px solid var(--border-clay)',
-              boxShadow: 'var(--clay-sheet-shadow)',
-              color: 'var(--text-primary)',
-            }}
-          >
+      {open && isMobile && typeof document !== 'undefined'
+        ? createPortal(
             <div
-              aria-hidden="true"
-              className="w-10 h-1 rounded-full mx-auto"
-              style={{ background: 'var(--border-input)' }}
-            />
-
-            <div className="flex flex-col gap-1">
-              {items.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="menuitem"
-                  disabled={item.disabled}
-                  onClick={() => handleSelectItem(item)}
-                  className={`clay-press w-full flex items-center gap-3 px-3.5 py-3 min-h-[48px] rounded-[14px] text-left text-sm font-bold transition bg-transparent hover:bg-[var(--bg-subtle)] ${
-                    item.disabled ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'
-                  }`}
-                  style={{
-                    color: item.danger ? 'var(--debt)' : 'var(--text-primary)',
-                  }}
-                >
-                  {item.icon ? <span className="shrink-0">{item.icon}</span> : null}
-                  <span className="truncate">{item.label}</span>
-                </button>
-              ))}
-            </div>
-
-            <ClayButton
-              variant="secondary"
-              size="md"
-              fullWidth
-              onClick={() => setOpen(false)}
+              className="modal-backdrop animate-fade-in fixed inset-0 z-[55] flex items-end justify-center"
+              style={{ background: 'var(--backdrop)' }}
+              onClick={(event) => {
+                if (event.target === event.currentTarget) {
+                  setOpen(false);
+                }
+              }}
             >
-              Tutup
-            </ClayButton>
-          </div>
-        </div>
-      ) : null}
+              <div
+                role="menu"
+                aria-label={ariaLabel}
+                className="animate-sheet-up w-full max-w-[390px] rounded-t-[26px] px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] flex flex-col gap-3"
+                style={{
+                  background: 'var(--clay-card-bg)',
+                  borderTop: '1.5px solid var(--border-clay)',
+                  boxShadow: 'var(--clay-sheet-shadow)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <div
+                  aria-hidden="true"
+                  className="w-10 h-1 rounded-full mx-auto"
+                  style={{ background: 'var(--border-input)' }}
+                />
+
+                <div className="flex flex-col gap-1">
+                  {items.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="menuitem"
+                      disabled={item.disabled}
+                      onClick={() => handleSelectItem(item)}
+                      className={`clay-press w-full flex items-center gap-3 px-3.5 py-3 min-h-[48px] rounded-[14px] text-left text-sm font-bold transition bg-transparent hover:bg-[var(--bg-subtle)] ${
+                        item.disabled ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'
+                      }`}
+                      style={{
+                        color: item.danger ? 'var(--debt)' : 'var(--text-primary)',
+                      }}
+                    >
+                      {item.icon ? <span className="shrink-0">{item.icon}</span> : null}
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+
+                <ClayButton
+                  variant="secondary"
+                  size="md"
+                  fullWidth
+                  onClick={() => setOpen(false)}
+                >
+                  Tutup
+                </ClayButton>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

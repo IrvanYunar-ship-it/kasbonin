@@ -397,20 +397,20 @@ interface RekapCanvasThemeColors {
 
 function readRekapThemeColors(): RekapCanvasThemeColors {
   const defaults: RekapCanvasThemeColors = {
-    bgApp: '#F7F2FC',
+    bgApp: '#F7F3FB',
     surfaceWhite: '#FFFFFF',
     textPrimary: '#241634',
-    textSecondary: '#6A587E',
+    textSecondary: '#5C4B70',
     textMuted: '#73608A',
-    borderInput: '#EAE0FA',
-    debt: '#E11D74',
-    debtTint: '#FFF0F6',
-    debtBorder: '#FBCFE8',
-    paid: '#7C3AED',
-    paidTint: '#F3EEFF',
-    paidBorder: '#DDD6FE',
-    primary: '#9333EA',
-    primaryPink: '#EC4899',
+    borderInput: '#E6DCF4',
+    debt: '#E11D48',
+    debtTint: '#FFF1F2',
+    debtBorder: '#FECDD3',
+    paid: '#059669',
+    paidTint: '#ECFDF5',
+    paidBorder: '#A7F3D0',
+    primary: '#7C3AED',
+    primaryPink: '#E11D74',
   };
 
   if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') {
@@ -519,8 +519,7 @@ export function renderRekapCanvas(
   ctx.roundRect(cardX, cardY, cardW, cardH, 22);
   ctx.clip();
   const stripGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY);
-  stripGrad.addColorStop(0, colors.paid);
-  stripGrad.addColorStop(0.52, colors.primary);
+  stripGrad.addColorStop(0, colors.primary);
   stripGrad.addColorStop(1, colors.primaryPink);
   ctx.fillStyle = stripGrad;
   ctx.fillRect(cardX, cardY, cardW, 6);

@@ -55,13 +55,28 @@ export function ThemePickerSheet({
                 <span
                   aria-hidden="true"
                   data-theme={item.id}
-                  className="w-10 h-10 rounded-[13px] shrink-0"
+                  className="w-11 h-11 rounded-[14px] shrink-0 overflow-hidden flex flex-col justify-between p-1.5"
                   style={{
-                    background: 'var(--brand-grad)',
-                    border: '1.5px solid var(--border-clay)',
+                    background: 'var(--bg-app)',
+                    border: '1.5px solid var(--border-input)',
                     boxShadow: 'var(--clay-avatar-shadow)',
                   }}
-                />
+                >
+                  <span
+                    className="w-full h-4 rounded-[6px] block"
+                    style={{ background: 'var(--brand-grad)' }}
+                  />
+                  <span className="flex items-center justify-between gap-1 px-0.5">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full block"
+                      style={{ background: 'var(--debt)' }}
+                    />
+                    <span
+                      className="w-2.5 h-2.5 rounded-full block"
+                      style={{ background: 'var(--paid)' }}
+                    />
+                  </span>
+                </span>
                 <div className="min-w-0">
                   <div
                     className="text-sm font-extrabold tracking-tight"

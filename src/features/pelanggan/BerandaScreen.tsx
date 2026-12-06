@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   CheckSquare,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Menu,
   Plus,
@@ -82,7 +83,10 @@ export function BerandaScreen({
   );
 
   const latestNoteByPelanggan = useMemo(() => {
-    const map = new Map<string, { note: string; tanggal: string; createdAt: string }>();
+    const map = new Map<
+      string,
+      { note: string; tipe: 'utang' | 'bayar'; nominal: number; tanggal: string; createdAt: string }
+    >();
     for (const tx of transaksiList) {
       const existing = map.get(tx.idPelanggan);
       if (
@@ -92,6 +96,8 @@ export function BerandaScreen({
       ) {
         map.set(tx.idPelanggan, {
           note: tx.catatanBarang,
+          tipe: tx.tipe,
+          nominal: tx.nominal,
           tanggal: tx.tanggal,
           createdAt: tx.createdAt,
         });
@@ -99,7 +105,12 @@ export function BerandaScreen({
     }
     const result = new Map<string, string>();
     for (const [id, entry] of map.entries()) {
-      result.set(id, entry.note);
+      const trimmed = entry.note.trim();
+      if (entry.tipe === 'bayar') {
+        result.set(id, trimmed ? `Bayar · ${trimmed}` : `Bayar ${formatRupiah(entry.nominal)}`);
+      } else {
+        result.set(id, trimmed || 'Kasbon');
+      }
     }
     return result;
   }, [transaksiList]);
@@ -192,6 +203,8 @@ export function BerandaScreen({
     }
   };
 
+  const isTopDebtFilter =
+    filter === 'belum_lunas' && sort === 'terbesar' && summary.countBelumLunas > 0;
   const canTapSyncBadge = !isSyncing && (!isOnline || pendingCount > 0);
 
   const handleSyncBadgeClick = async () => {
@@ -324,52 +337,54 @@ export function BerandaScreen({
       contentClassName="gap-3.5"
     >
       {!selectionMode ? (
-        <div
-          className="px-4 pt-[calc(0.875rem+env(safe-area-inset-top))] pb-5 rounded-b-[28px] flex flex-col gap-3.5"
-          style={{
-            background: 'var(--brand-grad)',
-            boxShadow: 'var(--clay-hero-shadow)',
-          }}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <IconButton
-              variant="onDark"
-              aria-label="Buka menu navigasi"
-              onClick={onOpenSidebar}
-            >
-              <Menu className="w-4 h-4" />
-            </IconButton>
-
-            <div className="flex-1 min-w-0 flex flex-col items-center gap-1">
-              <h1
-                className="m-0 text-base font-extrabold tracking-tight truncate max-w-full"
-                style={{ color: 'var(--text-on-brand)' }}
-              >
-                {session.namaWarung}
-              </h1>
-              <ConnectionBadge
-                isOnline={isOnline}
-                isSyncing={isSyncing}
-                pendingCount={pendingCount}
-                onDark
-                onClick={canTapSyncBadge ? handleSyncBadgeClick : undefined}
-              />
-            </div>
-
-            {pelangganList.length > 0 ? (
+        <div className="flex flex-col">
+          <div
+            className="px-4 pt-[calc(0.875rem+env(safe-area-inset-top))] pb-14 rounded-b-[28px]"
+            style={{
+              background: 'var(--brand-grad)',
+              boxShadow: 'var(--clay-hero-shadow)',
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
               <IconButton
                 variant="onDark"
-                aria-label="Mode pilih pelanggan"
-                onClick={() => enterSelectionWith()}
+                aria-label="Buka menu navigasi"
+                onClick={onOpenSidebar}
               >
-                <CheckSquare className="w-4 h-4" />
+                <Menu className="w-4 h-4" />
               </IconButton>
-            ) : (
-              <div className="w-11 h-11 shrink-0" aria-hidden="true" />
-            )}
+
+              <div className="flex-1 min-w-0 flex flex-col items-center gap-1">
+                <h1
+                  className="m-0 text-base font-extrabold tracking-tight truncate max-w-full"
+                  style={{ color: 'var(--text-on-brand)' }}
+                >
+                  {session.namaWarung}
+                </h1>
+                <ConnectionBadge
+                  isOnline={isOnline}
+                  isSyncing={isSyncing}
+                  pendingCount={pendingCount}
+                  onDark
+                  onClick={canTapSyncBadge ? handleSyncBadgeClick : undefined}
+                />
+              </div>
+
+              {pelangganList.length > 0 ? (
+                <IconButton
+                  variant="onDark"
+                  aria-label="Mode pilih pelanggan"
+                  onClick={() => enterSelectionWith()}
+                >
+                  <CheckSquare className="w-4 h-4" />
+                </IconButton>
+              ) : (
+                <div className="w-11 h-11 shrink-0" aria-hidden="true" />
+              )}
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="px-4 -mt-10 relative z-10 grid grid-cols-2 gap-3">
             <ClayCard
               padding="sm"
               interactive={pelangganList.length > 0}
@@ -388,45 +403,62 @@ export function BerandaScreen({
                   : undefined
               }
               className="flex flex-col gap-1"
-              style={{
-                boxShadow: '0 8px 20px rgba(36, 22, 52, 0.14)',
-                ...(filter === 'belum_lunas' && sort === 'terbesar' && summary.countBelumLunas > 0
-                  ? { border: '1.5px solid var(--debt)' }
-                  : {}),
-              }}
+              style={
+                isTopDebtFilter
+                  ? {
+                      border: '1.5px solid var(--debt)',
+                      background: 'var(--clay-card-bg)',
+                    }
+                  : undefined
+              }
             >
               <div
-                className="flex items-center gap-1 text-[11px] font-bold"
+                className="flex items-center justify-between gap-1 text-xs font-bold whitespace-nowrap"
                 style={{ color: 'var(--debt)' }}
               >
-                <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
-                <span>Total Kasbon</span>
+                <span className="inline-flex items-center gap-1 min-w-0">
+                  <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Total Kasbon</span>
+                </span>
+                {pelangganList.length > 0 ? (
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                ) : null}
               </div>
               <div
-                className="text-lg font-extrabold tabular truncate"
+                className="text-xl font-extrabold tabular tracking-tight truncate"
                 style={{ color: 'var(--text-primary)' }}
               >
                 {formatRupiah(summary.totalKasbon)}
               </div>
+              <div
+                className="text-xs font-medium tabular truncate"
+                style={{ color: isTopDebtFilter ? 'var(--debt)' : 'var(--text-secondary)' }}
+              >
+                {isTopDebtFilter
+                  ? 'Urut kasbon terbesar'
+                  : `${summary.countBelumLunas} belum lunas`}
+              </div>
             </ClayCard>
 
-            <ClayCard
-              padding="sm"
-              className="flex flex-col gap-1"
-              style={{ boxShadow: '0 8px 20px rgba(36, 22, 52, 0.14)' }}
-            >
+            <ClayCard padding="sm" className="flex flex-col gap-1">
               <div
-                className="flex items-center gap-1 text-[11px] font-bold"
+                className="flex items-center gap-1 text-xs font-bold whitespace-nowrap"
                 style={{ color: 'var(--paid)' }}
               >
                 <ArrowDownLeft className="w-3.5 h-3.5 shrink-0" />
-                <span>Uang Masuk</span>
+                <span className="truncate">Uang Masuk</span>
               </div>
               <div
-                className="text-lg font-extrabold tabular truncate"
+                className="text-xl font-extrabold tabular tracking-tight truncate"
                 style={{ color: 'var(--text-primary)' }}
               >
                 {formatRupiah(summary.uangMasuk)}
+              </div>
+              <div
+                className="text-xs font-medium tabular truncate"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                {`${summary.countLunas} pelanggan lunas`}
               </div>
             </ClayCard>
           </div>
@@ -463,7 +495,7 @@ export function BerandaScreen({
                     type="button"
                     aria-label="Hapus pencarian"
                     onClick={() => setQuery('')}
-                    className="w-8 h-8 rounded-lg border-0 bg-transparent cursor-pointer inline-flex items-center justify-center"
+                    className="w-10 h-10 rounded-xl border-0 bg-transparent cursor-pointer inline-flex items-center justify-center"
                     style={{ color: 'var(--text-muted)' }}
                   >
                     <X className="w-4 h-4" />
@@ -521,7 +553,7 @@ export function BerandaScreen({
                         onClick={() =>
                           setSort((prev) => (prev === 'terbaru' ? 'terbesar' : 'terbaru'))
                         }
-                        className="clay-press inline-flex items-center gap-1 rounded-full px-3 py-1.5 min-h-[34px] text-[11px] font-bold cursor-pointer"
+                        className="clay-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 min-h-[40px] text-xs font-bold cursor-pointer"
                         style={{
                           background: 'var(--bg-subtle)',
                           color: 'var(--text-secondary)',
@@ -529,18 +561,21 @@ export function BerandaScreen({
                         }}
                       >
                         <span>{sort === 'terbaru' ? 'Terbaru' : 'Kasbon Terbesar'}</span>
-                        <ArrowUpDown className="w-3 h-3" />
+                        <ArrowUpDown className="w-3.5 h-3.5" />
                       </button>
                     </div>
 
-                    <div className="flex flex-col gap-2.5">
-                      {filtered.belumLunas.map((item) => (
+                    <ClayCard padding="none" className="overflow-hidden">
+                      {filtered.belumLunas.map((item, idx) => (
                         <PelangganRow
                           key={item.idPelanggan}
                           pelanggan={item}
                           latestNote={latestNoteByPelanggan.get(item.idPelanggan)}
                           selectionMode={selectionMode}
                           selected={selectedIds.has(item.idPelanggan)}
+                          grouped
+                          hasDivider={idx > 0}
+                          hideStatusLabel
                           onSelect={(selectedItem) => {
                             if (selectionMode) {
                               toggleSelectId(selectedItem.idPelanggan);
@@ -553,63 +588,63 @@ export function BerandaScreen({
                           }
                         />
                       ))}
-                    </div>
+                    </ClayCard>
                   </section>
                 ) : null}
 
                 {showLunasSection ? (
                   <section className="flex flex-col gap-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <h2
-                        className="tabular m-0 text-xs font-extrabold tracking-tight"
-                        style={{ color: 'var(--text-primary)' }}
-                      >
-                        {`Lunas (${filtered.lunas.length})`}
-                      </h2>
-
-                      {filter === 'semua' && !query.trim() ? (
-                        <button
-                          type="button"
-                          onClick={() => setShowLunas((prev) => !prev)}
-                          className="clay-press inline-flex items-center gap-1 rounded-full px-3 py-1.5 min-h-[34px] text-[11px] font-bold cursor-pointer"
-                          style={{
-                            background: 'var(--bg-subtle)',
-                            color: 'var(--text-secondary)',
-                            border: '1px solid var(--border-input)',
-                          }}
-                        >
-                          <span>{isLunasExpanded ? 'Sembunyikan' : 'Tampilkan'}</span>
-                          {isLunasExpanded ? (
-                            <ChevronUp className="w-3 h-3" />
-                          ) : (
-                            <ChevronDown className="w-3 h-3" />
-                          )}
-                        </button>
-                      ) : null}
-                    </div>
-
                     {isLunasExpanded ? (
-                      <div className="flex flex-col gap-2.5">
-                        {filtered.lunas.map((item) => (
-                          <PelangganRow
-                            key={item.idPelanggan}
-                            pelanggan={item}
-                            latestNote={latestNoteByPelanggan.get(item.idPelanggan)}
-                            selectionMode={selectionMode}
-                            selected={selectedIds.has(item.idPelanggan)}
-                            onSelect={(selectedItem) => {
-                              if (selectionMode) {
-                                toggleSelectId(selectedItem.idPelanggan);
-                              } else {
-                                onSelectPelanggan(selectedItem);
+                      <>
+                        <div className="flex items-center justify-between gap-2">
+                          <h2
+                            className="tabular m-0 text-xs font-extrabold tracking-tight"
+                            style={{ color: 'var(--text-primary)' }}
+                          >
+                            {`Lunas (${filtered.lunas.length})`}
+                          </h2>
+
+                          {filter === 'semua' && !query.trim() ? (
+                            <button
+                              type="button"
+                              onClick={() => setShowLunas(false)}
+                              className="clay-press inline-flex items-center gap-1 rounded-full px-3.5 py-2 min-h-[40px] text-xs font-bold cursor-pointer"
+                              style={{
+                                background: 'var(--bg-subtle)',
+                                color: 'var(--text-secondary)',
+                                border: '1px solid var(--border-input)',
+                              }}
+                            >
+                              <span>Sembunyikan</span>
+                              <ChevronUp className="w-3.5 h-3.5" />
+                            </button>
+                          ) : null}
+                        </div>
+
+                        <ClayCard padding="none" className="overflow-hidden">
+                          {filtered.lunas.map((item, idx) => (
+                            <PelangganRow
+                              key={item.idPelanggan}
+                              pelanggan={item}
+                              latestNote={latestNoteByPelanggan.get(item.idPelanggan)}
+                              selectionMode={selectionMode}
+                              selected={selectedIds.has(item.idPelanggan)}
+                              grouped
+                              hasDivider={idx > 0}
+                              onSelect={(selectedItem) => {
+                                if (selectionMode) {
+                                  toggleSelectId(selectedItem.idPelanggan);
+                                } else {
+                                  onSelectPelanggan(selectedItem);
+                                }
+                              }}
+                              onLongPress={(selectedItem) =>
+                                enterSelectionWith(selectedItem.idPelanggan)
                               }
-                            }}
-                            onLongPress={(selectedItem) =>
-                              enterSelectionWith(selectedItem.idPelanggan)
-                            }
-                          />
-                        ))}
-                      </div>
+                            />
+                          ))}
+                        </ClayCard>
+                      </>
                     ) : (
                       <ClayCard
                         padding="sm"
@@ -623,11 +658,24 @@ export function BerandaScreen({
                             setShowLunas(true);
                           }
                         }}
-                        className="flex items-center gap-2.5"
+                        className="min-h-[52px] flex items-center justify-between gap-3"
                       >
-                        <Badge variant="lunas" />
-                        <span className="tabular text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-                          {`${filtered.lunas.length} pelanggan sudah lunas · Ketuk untuk melihat`}
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <Badge variant="lunas" />
+                          <span
+                            className="tabular text-xs font-bold truncate"
+                            style={{ color: 'var(--text-secondary)' }}
+                          >
+                            {`${filtered.lunas.length} pelanggan lunas`}
+                          </span>
+                        </div>
+
+                        <span
+                          className="inline-flex items-center gap-1 text-xs font-bold shrink-0"
+                          style={{ color: 'var(--primary)' }}
+                        >
+                          <span>Tampilkan</span>
+                          <ChevronDown className="w-3.5 h-3.5" />
                         </span>
                       </ClayCard>
                     )}

@@ -77,7 +77,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="animate-sheet-up w-full max-w-[390px] sm:max-w-[360px] rounded-t-[26px] sm:rounded-[24px] px-5 pt-3.5 pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:p-5 flex flex-col gap-4 max-h-[88dvh] overflow-y-auto"
+        className="animate-sheet-up w-full max-w-[390px] sm:max-w-[360px] rounded-t-[26px] sm:rounded-[24px] px-5 pt-3.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-5 flex flex-col gap-4 max-h-[88dvh] overflow-y-auto"
         style={{
           background: 'var(--clay-card-bg)',
           border: '1.5px solid var(--border-clay)',
@@ -183,7 +183,7 @@ export function BottomSheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="animate-sheet-up w-full max-w-[390px] rounded-t-[26px] px-5 pt-3 pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:pb-6 flex flex-col gap-4 max-h-[88dvh] overflow-y-auto"
+        className="animate-sheet-up w-full max-w-[390px] rounded-t-[26px] px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6 flex flex-col gap-4 max-h-[88dvh] overflow-y-auto"
         style={{
           background: 'var(--clay-card-bg)',
           borderTop: '1.5px solid var(--border-clay)',

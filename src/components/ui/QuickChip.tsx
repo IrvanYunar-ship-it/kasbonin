@@ -58,7 +58,7 @@ export function QuickChip({
     <button
       type={type}
       disabled={disabled}
-      className={`clay-press tabular whitespace-nowrap shrink-0 min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold select-none transition ${
+      className={`clay-press tabular whitespace-nowrap shrink-0 min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold select-none transition ${
         disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
       } ${className}`.trim()}
       style={{

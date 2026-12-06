@@ -305,18 +305,18 @@ export function CatatKasbonScreen({
             >
               {pelanggan.nama}
             </div>
-            <div className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
-              Pelanggan
+            <div className="text-xs font-medium truncate" style={{ color: 'var(--text-secondary)' }}>
+              {pelanggan.catatan.trim() || 'Pelanggan'}
             </div>
           </div>
         </div>
 
         <div className="shrink-0 text-right">
-          <div className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+          <div className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
             Sisa Kasbon
           </div>
           <div
-            className="text-xs font-extrabold tabular"
+            className="text-sm font-extrabold tabular"
             style={{ color: pelanggan.sisaUtang > 0 ? 'var(--debt)' : 'var(--paid)' }}
           >
             {formatRupiah(pelanggan.sisaUtang)}
@@ -324,7 +324,7 @@ export function CatatKasbonScreen({
         </div>
       </ClayCard>
 
-      <ClayCard padding="lg">
+      <ClayCard padding="md">
         <form id={formId} onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
           <div
             role="tablist"
@@ -355,7 +355,7 @@ export function CatatKasbonScreen({
                       setMode(tab.id);
                     }
                   }}
-                  className="clay-press min-h-[40px] rounded-[12px] px-3 py-2 text-xs font-extrabold cursor-pointer transition disabled:opacity-55"
+                  className="clay-press min-h-[40px] rounded-[12px] px-2 py-2 text-xs font-extrabold whitespace-nowrap cursor-pointer transition disabled:opacity-55"
                   style={
                     active
                       ? {
@@ -408,12 +408,13 @@ export function CatatKasbonScreen({
                   disabled={isSubmitting}
                 />
 
-                <div className="flex flex-wrap gap-2">
+                <div className="grid grid-cols-4 gap-2">
                   {KASBON_QUICK_CHIPS.map((chip) => (
                     <QuickChip
                       key={chip.label}
                       variant="neutral"
                       disabled={isSubmitting}
+                      className="w-full px-1.5"
                       onClick={() => handleQuickAdd(chip.amount)}
                     >
                       {chip.label}
@@ -425,7 +426,7 @@ export function CatatKasbonScreen({
               <ClayInput
                 multiline
                 rows={3}
-                label="Rincian Barang *"
+                label="Catatan Barang *"
                 placeholder="Tulis daftar barang"
                 value={catatanBarang}
                 onChange={(event) => {

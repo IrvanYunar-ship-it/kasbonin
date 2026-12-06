@@ -130,7 +130,7 @@ export function SidebarDrawer({
                   </div>
                   <div
                     className="text-xs font-semibold mt-0.5"
-                    style={{ color: 'var(--text-on-brand)', opacity: 0.85 }}
+                    style={{ color: 'var(--text-on-brand-soft)' }}
                   >
                     Kasbonin
                   </div>

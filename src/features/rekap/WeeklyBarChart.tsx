@@ -75,7 +75,7 @@ export function WeeklyBarChart({
           Grafik 7 Hari
         </h2>
 
-        <div className="flex items-center gap-3 text-[11px] font-bold">
+        <div className="flex items-center gap-3 text-xs font-bold">
           <span
             className="inline-flex items-center gap-1.5"
             style={{ color: 'var(--debt)' }}
@@ -240,7 +240,7 @@ export function WeeklyBarChart({
                 aria-pressed={isSelected}
                 aria-label={`${day.labelHariLengkap} ${day.labelTanggal}`}
                 onClick={() => onSelectDay(day.dateKey)}
-                className="clay-press mx-0.5 rounded-[10px] py-1.5 flex flex-col items-center justify-center gap-0.5 text-[11px] cursor-pointer transition"
+                className="clay-press mx-0.5 rounded-[10px] min-h-[42px] py-1.5 flex flex-col items-center justify-center gap-0.5 text-xs cursor-pointer transition"
                 style={{
                   background: isSelected ? 'var(--primary-tint)' : 'transparent',
                   color: isSelected
@@ -286,7 +286,7 @@ export function WeeklyBarChart({
               {selectedDay.isToday ? ' (Hari ini)' : ''}
             </span>
             <span
-              className="text-[11px] font-semibold tabular"
+              className="text-xs font-semibold tabular"
               style={{ color: 'var(--text-secondary)' }}
             >
               {selectedDay.jumlahTransaksi > 0
@@ -298,7 +298,7 @@ export function WeeklyBarChart({
           {selectedDay.jumlahTransaksi > 0 ? (
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold tabular"
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold tabular"
                 style={
                   selectedDay.totalUtang > 0
                     ? {
@@ -313,16 +313,16 @@ export function WeeklyBarChart({
                       }
                 }
               >
-                <ArrowUpRight className="w-3 h-3 shrink-0" />
+                <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   {selectedDay.totalUtang > 0
-                    ? `+${formatRupiah(selectedDay.totalUtang)}`
-                    : 'Rp 0'}
+                    ? `Kasbon +${formatRupiah(selectedDay.totalUtang)}`
+                    : 'Kasbon Rp 0'}
                 </span>
               </span>
 
               <span
-                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold tabular"
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold tabular"
                 style={
                   selectedDay.totalBayar > 0
                     ? {
@@ -337,16 +337,16 @@ export function WeeklyBarChart({
                       }
                 }
               >
-                <ArrowDownLeft className="w-3 h-3 shrink-0" />
+                <ArrowDownLeft className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   {selectedDay.totalBayar > 0
-                    ? `-${formatRupiah(selectedDay.totalBayar)}`
-                    : 'Rp 0'}
+                    ? `Masuk ${formatRupiah(selectedDay.totalBayar)}`
+                    : 'Masuk Rp 0'}
                 </span>
               </span>
             </div>
           ) : (
-            <p className="m-0 text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
+            <p className="m-0 text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
               Tidak ada catatan transaksi pada hari ini
             </p>
           )}

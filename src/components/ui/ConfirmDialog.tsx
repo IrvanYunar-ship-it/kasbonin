@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { AlertTriangle, Check } from 'lucide-react';
 import { formatRupiah } from '../../services/saldo';
 import { ClayButton } from './ClayButton';
@@ -36,6 +36,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const checkboxId = useId();
   const [agreed, setAgreed] = useState(false);
 
   useEffect(() => {
@@ -110,6 +111,7 @@ export function ConfirmDialog({
             </div>
 
             <label
+              htmlFor={checkboxId}
               className="flex items-start gap-2.5 p-2.5 rounded-[14px] cursor-pointer select-none"
               style={{
                 background: 'var(--bg-subtle)',
@@ -117,6 +119,8 @@ export function ConfirmDialog({
               }}
             >
               <input
+                id={checkboxId}
+                name="guarded-delete-agree"
                 type="checkbox"
                 checked={agreed}
                 onChange={(event) => setAgreed(event.target.checked)}

@@ -319,8 +319,8 @@ describe('NotaPrinter canvas & PNG export', () => {
     expect(drawn).toContain('TOTAL SISA KASBON');
     expect(drawn).toContain(formatRupiah(50_000));
     expect(drawn).toContain('BELUM LUNAS');
-    expect(drawn).toContain(`+ ${formatRupiah(70_000)}`);
-    expect(drawn).toContain(`- ${formatRupiah(20_000)}`);
+    expect(drawn).toContain(`+${formatRupiah(70_000)}`);
+    expect(drawn).toContain(`-${formatRupiah(20_000)}`);
     expect(drawn).toContain('05/12');
     expect(drawn).not.toContain('Belum ada transaksi');
   });

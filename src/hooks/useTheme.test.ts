@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { THEME_OPTIONS, normalizeTheme } from './useTheme';
+
+describe('useTheme helpers', () => {
+  it('mengembalikan tema valid secara langsung', () => {
+    expect(normalizeTheme('violet-pink')).toBe('violet-pink');
+    expect(normalizeTheme('warung-segar')).toBe('warung-segar');
+    expect(normalizeTheme('berry-velvet')).toBe('berry-velvet');
+  });
+
+  it('memetakan tema legacy cotton-candy ke warung-segar', () => {
+    expect(normalizeTheme('cotton-candy')).toBe('warung-segar');
+  });
+
+  it('melakukan fallback ke violet-pink untuk nilai null atau tidak dikenal', () => {
+    expect(normalizeTheme(null)).toBe('violet-pink');
+    expect(normalizeTheme('')).toBe('violet-pink');
+    expect(normalizeTheme('unknown-theme')).toBe('violet-pink');
+  });
+
+  it('menyediakan 3 pilihan tema Opsi B dengan id unik', () => {
+    expect(THEME_OPTIONS.map((item) => item.id)).toEqual([
+      'violet-pink',
+      'warung-segar',
+      'berry-velvet',
+    ]);
+  });
+});

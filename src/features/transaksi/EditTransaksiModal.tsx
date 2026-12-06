@@ -296,7 +296,7 @@ export function EditTransaksiModal({
                         setMode(tab.id);
                       }
                     }}
-                    className="clay-press min-h-[38px] rounded-[12px] px-3 py-1.5 text-xs font-extrabold cursor-pointer transition disabled:opacity-55"
+                    className="clay-press min-h-[40px] rounded-[12px] px-2 py-1.5 text-xs font-extrabold whitespace-nowrap cursor-pointer transition disabled:opacity-55"
                     style={
                       active
                         ? {
@@ -350,7 +350,7 @@ export function EditTransaksiModal({
               <ClayInput
                 multiline
                 rows={2}
-                label={isUtang ? 'Rincian Barang *' : 'Catatan (Opsional)'}
+                label={isUtang ? 'Catatan Barang *' : 'Catatan (Opsional)'}
                 placeholder={isUtang ? 'Tulis daftar barang' : 'Metode bayar atau catatan'}
                 value={catatanBarang}
                 onChange={(event) => {

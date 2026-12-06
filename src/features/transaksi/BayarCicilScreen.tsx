@@ -84,8 +84,9 @@ export function BayarCicilScreen({
   };
 
   const handleQuickAdd = (delta: number) => {
+    if (!pelanggan || pelanggan.sisaUtang <= 0) return;
     triggerHaptic(8);
-    setNominal((prev) => addQuickNominal(prev, delta));
+    setNominal((prev) => Math.min(pelanggan.sisaUtang, addQuickNominal(prev, delta)));
     if (errors.nominal) {
       setErrors((prev) => ({ ...prev, nominal: undefined }));
     }
@@ -185,15 +186,16 @@ export function BayarCicilScreen({
   }
 
   const isAlreadyLunas = pelanggan.sisaUtang <= 0;
-  const nominalHelperText = (() => {
-    if (isAlreadyLunas || nominal <= 0 || nominal > pelanggan.sisaUtang) {
-      return undefined;
-    }
-    if (nominal === pelanggan.sisaUtang) {
-      return 'Pembayaran ini melunasi seluruh sisa kasbon';
-    }
-    return `Sisa kasbon setelah bayar: ${formatRupiah(pelanggan.sisaUtang - nominal)}`;
-  })();
+  const isFullPayoff = !isAlreadyLunas && nominal > 0 && nominal === pelanggan.sisaUtang;
+  const showPayoffFeedback =
+    !isAlreadyLunas && !errors.nominal && nominal > 0 && nominal <= pelanggan.sisaUtang;
+  const submitLabel = isAlreadyLunas
+    ? 'Sudah Lunas'
+    : isFullPayoff
+      ? `Lunasi · ${formatRupiah(nominal)}`
+      : nominal > 0
+        ? `Simpan Bayar · ${formatRupiah(nominal)}`
+        : 'Simpan Bayar';
 
   return (
     <AppShell
@@ -212,13 +214,13 @@ export function BayarCicilScreen({
           <ClayButton
             type="submit"
             form={formId}
-            variant="primary"
+            variant={isFullPayoff ? 'paid' : 'primary'}
             size="lg"
             fullWidth
             loading={isSubmitting}
             disabled={isAlreadyLunas}
           >
-            Simpan
+            {submitLabel}
           </ClayButton>
         </FixedBottomBar>
       }
@@ -253,18 +255,18 @@ export function BayarCicilScreen({
             >
               {pelanggan.nama}
             </div>
-            <div className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
-              Pelanggan
+            <div className="text-xs font-medium truncate" style={{ color: 'var(--text-secondary)' }}>
+              {pelanggan.catatan.trim() || 'Pelanggan'}
             </div>
           </div>
         </div>
 
         <div className="shrink-0 text-right">
-          <div className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+          <div className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
             Sisa Kasbon
           </div>
           <div
-            className="text-xs font-extrabold tabular"
+            className="text-sm font-extrabold tabular"
             style={{ color: pelanggan.sisaUtang > 0 ? 'var(--debt)' : 'var(--paid)' }}
           >
             {formatRupiah(pelanggan.sisaUtang)}
@@ -288,7 +290,7 @@ export function BayarCicilScreen({
         </div>
       ) : null}
 
-      <ClayCard padding="lg">
+      <ClayCard padding="md">
         <form id={formId} onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
           <div className="flex flex-col gap-2.5">
             <ClayInput
@@ -303,31 +305,70 @@ export function BayarCicilScreen({
                   setErrors((prev) => ({ ...prev, nominal: undefined }));
                 }
               }}
-              helperText={nominalHelperText}
               error={errors.nominal}
               disabled={isSubmitting || isAlreadyLunas}
             />
 
-            <div className="flex flex-wrap gap-2">
+            {showPayoffFeedback ? (
+              isFullPayoff ? (
+                <div
+                  className="rounded-[14px] px-3 py-2 flex items-center gap-2 text-xs font-bold"
+                  style={{
+                    background: 'var(--paid-tint)',
+                    border: '1px solid var(--paid-border)',
+                    color: 'var(--paid)',
+                  }}
+                >
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>Pembayaran ini melunasi seluruh sisa kasbon</span>
+                </div>
+              ) : (
+                <div
+                  className="rounded-[14px] px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                  style={{
+                    background: 'var(--bg-subtle)',
+                    border: '1px solid var(--border-input)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  <span className="font-medium">Sisa kasbon setelah bayar</span>
+                  <strong className="font-extrabold tabular" style={{ color: 'var(--text-primary)' }}>
+                    {formatRupiah(pelanggan.sisaUtang - nominal)}
+                  </strong>
+                </div>
+              )
+            ) : null}
+
+            <div className="flex flex-col gap-2">
               <QuickChip
                 variant="paid"
                 active={!isAlreadyLunas && nominal === pelanggan.sisaUtang}
                 disabled={isSubmitting || isAlreadyLunas}
+                className="w-full"
                 onClick={handleBayarLunas}
               >
-                Bayar Lunas
+                {isAlreadyLunas ? 'Bayar Lunas' : `Bayar Lunas · ${formatRupiah(pelanggan.sisaUtang)}`}
               </QuickChip>
 
-              {BAYAR_QUICK_CHIPS.map((chip) => (
-                <QuickChip
-                  key={chip.label}
-                  variant="neutral"
-                  disabled={isSubmitting || isAlreadyLunas}
-                  onClick={() => handleQuickAdd(chip.amount)}
-                >
-                  {chip.label}
-                </QuickChip>
-              ))}
+              <div className="grid grid-cols-3 gap-2">
+                {BAYAR_QUICK_CHIPS.map((chip) => {
+                  const chipExceeds =
+                    isAlreadyLunas ||
+                    nominal >= pelanggan.sisaUtang ||
+                    (nominal === 0 && chip.amount > pelanggan.sisaUtang);
+                  return (
+                    <QuickChip
+                      key={chip.label}
+                      variant="neutral"
+                      disabled={isSubmitting || chipExceeds}
+                      className="w-full px-2"
+                      onClick={() => handleQuickAdd(chip.amount)}
+                    >
+                      {chip.label}
+                    </QuickChip>
+                  );
+                })}
+              </div>
             </div>
           </div>
 

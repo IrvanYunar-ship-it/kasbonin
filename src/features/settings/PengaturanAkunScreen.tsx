@@ -9,7 +9,7 @@ import {
   RefreshCw,
   Smartphone,
 } from 'lucide-react';
-import { AppShell, FixedBottomBar, TopBar } from '../../components/layout';
+import { AppShell, TopBar } from '../../components/layout';
 import {
   Badge,
   ClayButton,
@@ -81,6 +81,9 @@ export function PengaturanAkunScreen({
     setNamaWarung(session.namaWarung);
   }, [session.namaWarung]);
 
+  const hasNamaChanged =
+    namaWarung.trim().length > 0 && namaWarung.trim() !== session.namaWarung;
+
   const handleSaveNamaWarung = async (event: FormEvent) => {
     event.preventDefault();
     if (isSavingNama) return;
@@ -150,19 +153,6 @@ export function PengaturanAkunScreen({
           }
         />
       }
-      bottomBar={
-        <FixedBottomBar>
-          <ClayButton
-            variant="debt"
-            size="lg"
-            fullWidth
-            leftIcon={<LogOut className="w-4 h-4" />}
-            onClick={onRequestLogout}
-          >
-            Keluar dari Akun
-          </ClayButton>
-        </FixedBottomBar>
-      }
       overlay={
         <>
           <ChangePasswordModal
@@ -186,7 +176,7 @@ export function PengaturanAkunScreen({
           />
         </>
       }
-      contentClassName="gap-5 pt-4"
+      contentClassName="gap-5 pt-4 pb-6"
     >
       <section className="flex flex-col gap-2">
         <h2
@@ -210,10 +200,11 @@ export function PengaturanAkunScreen({
             />
             <ClayButton
               type="submit"
-              variant="primary"
+              variant={hasNamaChanged ? 'primary' : 'secondary'}
               size="md"
               fullWidth
               loading={isSavingNama}
+              disabled={isSavingNama || !hasNamaChanged}
             >
               Simpan Nama Warung
             </ClayButton>
@@ -228,9 +219,19 @@ export function PengaturanAkunScreen({
         >
           Data &amp; Sinkronisasi
         </h2>
-        <ClayCard padding="md">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
+        <ClayCard padding="md" className="flex flex-col gap-3">
+          <div className="flex items-start gap-3">
+            <span
+              className="w-9 h-9 rounded-[12px] inline-flex items-center justify-center shrink-0"
+              style={{
+                background: 'var(--primary-tint)',
+                color: 'var(--primary)',
+              }}
+            >
+              <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`.trim()} />
+            </span>
+
+            <div className="min-w-0 flex-1">
               <div
                 className="text-sm font-bold tracking-tight"
                 style={{ color: 'var(--text-primary)' }}
@@ -238,31 +239,32 @@ export function PengaturanAkunScreen({
                 Sinkronisasi Data
               </div>
               <div
-                className="tabular text-xs mt-0.5"
+                className="tabular text-xs mt-0.5 leading-snug"
                 style={{ color: 'var(--text-secondary)' }}
               >
                 {`Terakhir: ${formatLastSynced(lastSyncedAt)}`}
               </div>
               {pendingCount > 0 ? (
                 <div
-                  className="tabular text-[11px] font-bold mt-0.5"
+                  className="tabular text-xs font-bold mt-1"
                   style={{ color: 'var(--debt)' }}
                 >
                   {`${pendingCount} catatan menunggu sinkron`}
                 </div>
               ) : null}
             </div>
-
-            <ClayButton
-              variant="secondary"
-              size="sm"
-              loading={isSyncing}
-              leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
-              onClick={() => void onManualSync()}
-            >
-              Sinkronkan
-            </ClayButton>
           </div>
+
+          <ClayButton
+            variant="secondary"
+            size="md"
+            fullWidth
+            loading={isSyncing}
+            leftIcon={<RefreshCw className="w-4 h-4" />}
+            onClick={() => void onManualSync()}
+          >
+            Sinkronkan Sekarang
+          </ClayButton>
         </ClayCard>
       </section>
 
@@ -344,64 +346,81 @@ export function PengaturanAkunScreen({
         >
           Aplikasi
         </h2>
-        <ClayCard padding="md">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <span
-                className="w-9 h-9 rounded-[12px] inline-flex items-center justify-center shrink-0"
-                style={{
-                  background: 'var(--primary-tint)',
-                  color: 'var(--primary)',
-                }}
-              >
-                <Smartphone className="w-4 h-4" />
-              </span>
-              <div className="min-w-0">
+        <ClayCard padding="md" className="flex flex-col gap-3">
+          <div className="flex items-start gap-3">
+            <span
+              className="w-9 h-9 rounded-[12px] inline-flex items-center justify-center shrink-0"
+              style={{
+                background: 'var(--primary-tint)',
+                color: 'var(--primary)',
+              }}
+            >
+              <Smartphone className="w-4 h-4" />
+            </span>
+
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
                 <div
                   className="text-sm font-bold tracking-tight"
                   style={{ color: 'var(--text-primary)' }}
                 >
                   Pintasan Layar Utama
                 </div>
-                <div
-                  className="text-xs mt-0.5 leading-snug"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  {isInstalled
-                    ? 'Aplikasi sudah terpasang di layar utama'
-                    : canPrompt
-                      ? 'Buka Kasbonin langsung dari layar utama HP'
-                      : isIos
-                        ? 'Tambahkan lewat tombol Bagikan di Safari'
-                        : 'Tambahkan lewat menu browser'}
-                </div>
+                {isInstalled ? <Badge variant="lunas" label="Terpasang" /> : null}
+              </div>
+
+              <div
+                className="text-xs mt-0.5 leading-snug"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                {isInstalled
+                  ? 'Aplikasi sudah terpasang di layar utama perangkat.'
+                  : canPrompt
+                    ? 'Buka Kasbonin langsung dari layar utama HP.'
+                    : isIos
+                      ? 'Tambahkan lewat tombol Bagikan di Safari.'
+                      : 'Tambahkan lewat menu browser untuk akses cepat.'}
               </div>
             </div>
+          </div>
 
-            {isInstalled ? (
-              <Badge variant="lunas" label="Terpasang" />
-            ) : canPrompt ? (
+          {!isInstalled ? (
+            canPrompt ? (
               <ClayButton
                 variant="primary"
-                size="sm"
+                size="md"
+                fullWidth
                 loading={isPrompting}
-                leftIcon={<Download className="w-3.5 h-3.5" />}
+                leftIcon={<Download className="w-4 h-4" />}
                 onClick={() => void handleInstallShortcut()}
               >
-                Pasang
+                Pasang Pintasan
               </ClayButton>
             ) : (
               <ClayButton
                 variant="secondary"
-                size="sm"
+                size="md"
+                fullWidth
                 onClick={() => setInstallGuideOpen(true)}
               >
-                Panduan
+                Lihat Panduan Pemasangan
               </ClayButton>
-            )}
-          </div>
+            )
+          ) : null}
         </ClayCard>
       </section>
+
+      <div className="pt-2">
+        <ClayButton
+          variant="debt"
+          size="lg"
+          fullWidth
+          leftIcon={<LogOut className="w-4 h-4" />}
+          onClick={onRequestLogout}
+        >
+          Keluar dari Akun
+        </ClayButton>
+      </div>
     </AppShell>
   );
 }

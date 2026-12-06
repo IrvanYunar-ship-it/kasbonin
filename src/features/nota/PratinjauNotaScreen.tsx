@@ -211,14 +211,14 @@ export function PratinjauNotaScreen({
       }
       bottomBar={
         <FixedBottomBar>
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-[1.15fr_1fr] gap-2.5">
             <ClayButton
               variant="secondary"
               size="lg"
               fullWidth
               loading={isSavingImage}
               leftIcon={<Download className="w-4 h-4 shrink-0" />}
-              className="px-3 text-[13px] whitespace-nowrap"
+              className="px-3.5 text-[13px] whitespace-nowrap"
               onClick={handleSaveImage}
             >
               Simpan Gambar
@@ -228,7 +228,7 @@ export function PratinjauNotaScreen({
               size="lg"
               fullWidth
               leftIcon={<Send className="w-4 h-4 shrink-0" />}
-              className="px-3 text-[13px] whitespace-nowrap"
+              className="px-3.5 text-[13px] whitespace-nowrap"
               onClick={handleSendWhatsApp}
             >
               Kirim WA
@@ -239,7 +239,7 @@ export function PratinjauNotaScreen({
       contentClassName="gap-3 pt-4"
     >
       <article className="receipt-paper flex flex-col gap-3">
-        <header className="text-center pb-2.5" style={{ borderBottom: '1px solid var(--text-primary)' }}>
+        <header className="text-center pb-2.5" style={{ borderBottom: '1px solid var(--receipt-divider)' }}>
           <h2
             className="m-0 text-[15px] font-bold tracking-wide break-words"
             style={{ color: 'var(--text-primary)' }}
@@ -271,7 +271,7 @@ export function PratinjauNotaScreen({
 
         <div className="flex flex-col gap-2">
           <div
-            className="grid grid-cols-[44px_1fr_auto] gap-2 pb-1.5 text-[10px] font-bold"
+            className="grid grid-cols-[38px_1fr_auto] gap-1.5 pb-1.5 text-[10px] font-bold"
             style={{
               color: 'var(--text-primary)',
               borderBottom: '1px solid var(--border-input)',
@@ -299,7 +299,7 @@ export function PratinjauNotaScreen({
                   return (
                     <div
                       key={tx.idTransaksi}
-                      className="grid grid-cols-[44px_1fr_auto] gap-2 items-start text-[11px] leading-snug"
+                      className="grid grid-cols-[38px_1fr_auto] gap-1.5 items-start text-[11px] leading-snug"
                     >
                       <span className="tabular" style={{ color: 'var(--text-secondary)' }}>
                         {formatTanggalItemNota(tx.tanggal)}
@@ -311,7 +311,7 @@ export function PratinjauNotaScreen({
                         className="tabular font-semibold text-right whitespace-nowrap"
                         style={{ color: isBayar ? 'var(--paid)' : 'var(--debt)' }}
                       >
-                        {`${isBayar ? '- ' : '+ '}${formatRupiah(tx.nominal)}`}
+                        {`${isBayar ? '-' : '+'}${formatRupiah(tx.nominal)}`}
                       </span>
                     </div>
                   );
@@ -319,22 +319,22 @@ export function PratinjauNotaScreen({
 
                 return (
                   <div key={tx.idTransaksi} className="flex flex-col gap-1">
-                    <div className="grid grid-cols-[44px_1fr_auto] gap-2 items-start text-[11px] leading-snug">
+                    <div className="grid grid-cols-[38px_1fr_auto] gap-1.5 items-start text-[11px] leading-snug">
                       <span className="tabular" style={{ color: 'var(--text-secondary)' }}>
                         {formatTanggalItemNota(tx.tanggal)}
                       </span>
-                      <span className="font-bold break-words" style={{ color: 'var(--text-primary)' }}>
+                      <span className="font-bold whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>
                         {`Kasbon (${txItems.length} barang)`}
                       </span>
                       <span
                         className="tabular font-semibold text-right whitespace-nowrap"
                         style={{ color: isBayar ? 'var(--paid)' : 'var(--debt)' }}
                       >
-                        {`${isBayar ? '- ' : '+ '}${formatRupiah(tx.nominal)}`}
+                        {`${isBayar ? '-' : '+'}${formatRupiah(tx.nominal)}`}
                       </span>
                     </div>
 
-                    <div className="pl-[52px] flex flex-col gap-0.5">
+                    <div className="pl-[44px] flex flex-col gap-0.5">
                       {txItems.map((item, idx) => (
                         <div
                           key={`${tx.idTransaksi}-item-${idx}`}
@@ -360,8 +360,8 @@ export function PratinjauNotaScreen({
         <div
           className="py-2.5 flex items-center justify-between gap-2"
           style={{
-            borderTop: '1.5px solid var(--text-primary)',
-            borderBottom: '1.5px solid var(--text-primary)',
+            borderTop: '1.5px solid var(--receipt-divider)',
+            borderBottom: '1.5px solid var(--receipt-divider)',
           }}
         >
           <span className="text-xs font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
