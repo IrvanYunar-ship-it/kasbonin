@@ -143,7 +143,7 @@ export function BayarCicilScreen({
       <AppShell
         topBar={
           <TopBar
-            title="Catat Pembayaran"
+            title="Bayar Kasbon"
             leftAction={
               <IconButton aria-label="Kembali" onClick={onBack}>
                 <ArrowLeft className="w-4 h-4" />
@@ -164,7 +164,7 @@ export function BayarCicilScreen({
       <AppShell
         topBar={
           <TopBar
-            title="Catat Pembayaran"
+            title="Bayar Kasbon"
             leftAction={
               <IconButton aria-label="Kembali" onClick={onBack}>
                 <ArrowLeft className="w-4 h-4" />
@@ -218,7 +218,7 @@ export function BayarCicilScreen({
             loading={isSubmitting}
             disabled={isAlreadyLunas}
           >
-            Simpan Pembayaran
+            Simpan
           </ClayButton>
         </FixedBottomBar>
       }
@@ -283,7 +283,7 @@ export function BayarCicilScreen({
         >
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span className="text-xs font-bold leading-snug">
-            Kasbon pelanggan ini sudah lunas. Tidak ada sisa tagihan yang perlu dibayar.
+            Kasbon pelanggan ini sudah lunas.
           </span>
         </div>
       ) : null}

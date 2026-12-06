@@ -1,7 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { BarChart3, ChevronRight, Info, LogOut, Palette, Settings, X } from 'lucide-react';
 import { ClayButton, ClayCard, IconButton, useBodyScrollLock } from '../../components/ui';
-import { APP_VERSION } from './settingsUtils';
 
 export interface SidebarDrawerProps {
   open: boolean;
@@ -17,7 +16,6 @@ export interface SidebarDrawerProps {
 interface SidebarMenuRowProps {
   icon: ReactNode;
   label: string;
-  subtitle?: string;
   hasDivider?: boolean;
   onClick: () => void;
 }
@@ -25,7 +23,6 @@ interface SidebarMenuRowProps {
 function SidebarMenuRow({
   icon,
   label,
-  subtitle,
   hasDivider = false,
   onClick,
 }: SidebarMenuRowProps) {
@@ -52,14 +49,6 @@ function SidebarMenuRow({
 
         <div className="min-w-0">
           <div className="text-sm font-bold tracking-tight truncate">{label}</div>
-          {subtitle ? (
-            <div
-              className="text-[11px] font-medium truncate mt-0.5"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              {subtitle}
-            </div>
-          ) : null}
         </div>
       </div>
 
@@ -158,7 +147,6 @@ export function SidebarDrawer({
                 <SidebarMenuRow
                   icon={<BarChart3 className="w-4 h-4" />}
                   label="Rekap Mingguan"
-                  subtitle="Ringkasan & grafik 7 hari"
                   onClick={() => {
                     onClose();
                     onOpenRekap();
@@ -188,7 +176,6 @@ export function SidebarDrawer({
                 <SidebarMenuRow
                   icon={<Info className="w-4 h-4" />}
                   label="Tentang Aplikasi"
-                  subtitle={`Kelompok 2 RPL · ${APP_VERSION}`}
                   hasDivider
                   onClick={() => {
                     onClose();

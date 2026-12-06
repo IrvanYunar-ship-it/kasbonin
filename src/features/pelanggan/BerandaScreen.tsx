@@ -443,7 +443,7 @@ export function BerandaScreen({
           <EmptyState
             icon={<Users className="w-6 h-6" />}
             title="Belum ada pelanggan"
-            description="Tambahkan pelanggan pertama untuk mulai mencatat kasbon dan pembayaran warung."
+            description="Tambahkan pelanggan pertama untuk mulai mencatat kasbon."
             actionLabel="Tambah Pelanggan"
             actionIcon={<Plus className="w-4 h-4" />}
             onAction={onAddPelanggan}

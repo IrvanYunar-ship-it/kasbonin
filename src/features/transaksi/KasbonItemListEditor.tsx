@@ -95,7 +95,7 @@ export function KasbonItemListEditor({
       >
         <div className="min-w-0">
           <div className="text-[11px] font-bold" style={{ color: 'var(--text-secondary)' }}>
-            Total Kasbon (Otomatis)
+            Total Kasbon
           </div>
           <div
             className="text-lg font-extrabold tabular mt-0.5 truncate"

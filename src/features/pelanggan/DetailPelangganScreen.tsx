@@ -612,7 +612,7 @@ export function DetailPelangganScreen({
           <ConfirmDialog
             open={confirmDeleteTx}
             title={`Hapus ${selectedTxIds.size} Transaksi?`}
-            description="Saldo pelanggan akan dihitung ulang secara otomatis setelah transaksi dihapus."
+            description="Saldo pelanggan akan langsung diperbarui."
             confirmLabel="Hapus Permanen"
             tone="danger"
             loading={isDeletingTx}

@@ -117,7 +117,7 @@ export function AuthScreen({
           Kasbonin
         </h1>
         <p className="m-0 mt-1 text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-          Catatan kasbon &amp; pembayaran pelanggan
+          Catatan kasbon warung
         </p>
       </div>
 

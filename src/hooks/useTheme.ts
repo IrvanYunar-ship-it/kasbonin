@@ -31,17 +31,17 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
   {
     id: 'violet-pink',
     label: 'Violet Pink',
-    description: 'Seimbang, cerah, dan elegan',
+    description: 'Ungu & pink',
   },
   {
     id: 'cotton-candy',
     label: 'Cotton Candy',
-    description: 'Pastel lembut dan ceria',
+    description: 'Pastel lembut',
   },
   {
     id: 'berry-velvet',
     label: 'Berry Velvet',
-    description: 'Pekat, tegas, dan mewah',
+    description: 'Ungu gelap',
   },
 ];
 

@@ -23,7 +23,7 @@ export function ThemePickerSheet({
       open={open}
       onClose={onClose}
       title="Tampilan & Tema"
-      subtitle="Pilih nuansa Soft Clay sesuai selera warung"
+      subtitle="Pilih warna tampilan"
     >
       <div className="flex flex-col gap-2.5">
         {themes.map((item) => {

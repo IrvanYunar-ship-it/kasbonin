@@ -17,7 +17,7 @@ export const DEVELOPER_TEAM: readonly DeveloperMember[] = [
 ];
 
 export const APP_VERSION = 'v1.0';
-export const APP_DESCRIPTION = 'Pencatatan kasbon warung cepat & offline-first.';
+export const APP_DESCRIPTION = 'Aplikasi catatan kasbon warung, tetap bisa dipakai tanpa internet.';
 
 export function formatLastSynced(isoString: string | null, now?: Date): string {
   if (!isoString) return 'Belum pernah';

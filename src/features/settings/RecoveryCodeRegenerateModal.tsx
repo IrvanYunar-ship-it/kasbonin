@@ -235,7 +235,7 @@ export function RecoveryCodeRegenerateModal({
             }}
           >
             <WifiOff className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>Regenerasi kode pemulihan memerlukan koneksi internet aktif.</span>
+            <span>Butuh internet untuk buat kode baru.</span>
           </div>
         ) : null}
 

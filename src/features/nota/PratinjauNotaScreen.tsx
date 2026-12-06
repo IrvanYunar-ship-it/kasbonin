@@ -379,13 +379,6 @@ export function PratinjauNotaScreen({
           Terima kasih telah berbelanja
         </footer>
       </article>
-
-      <p
-        className="print-hide m-0 text-center text-[11px] leading-relaxed text-balance"
-        style={{ color: 'var(--text-muted)' }}
-      >
-        Simpan struk sebagai gambar PNG atau bagikan langsung lewat WhatsApp.
-      </p>
     </AppShell>
   );
 }

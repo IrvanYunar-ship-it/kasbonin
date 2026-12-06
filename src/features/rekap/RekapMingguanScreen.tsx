@@ -10,9 +10,6 @@ import {
   ChevronRight,
   Copy,
   Download,
-  Scale,
-  TrendingDown,
-  TrendingUp,
 } from 'lucide-react';
 import { AppShell, FixedBottomBar, TopBar } from '../../components/layout';
 import {
@@ -160,8 +157,6 @@ export function RekapMingguanScreen({
     }
   };
 
-  const hasPrevWeekData = rekap.prevTotalUtang > 0 || rekap.prevTotalBayar > 0;
-
   return (
     <AppShell
       topBar={
@@ -276,7 +271,7 @@ export function RekapMingguanScreen({
                 ? 'Belum ada transaksi minggu lalu'
                 : 'Tidak ada transaksi di pekan ini'
           }
-          description="Catatan kasbon dan pembayaran pada rentang tanggal ini akan muncul otomatis di sini."
+          description="Belum ada catatan di minggu ini."
           actionLabel={weekOffset < 0 ? 'Kembali ke Minggu Ini' : 'Lihat Minggu Lalu'}
           onAction={() => setWeekOffset((prev) => (prev < 0 ? 0 : -1))}
         />
@@ -352,77 +347,6 @@ export function RekapMingguanScreen({
               </div>
             </ClayCard>
           </div>
-
-          {/* Kartu Insight Arus Kas */}
-          <ClayCard padding="sm" className="flex flex-col gap-2">
-            <div className="flex items-start gap-3">
-              <span
-                aria-hidden="true"
-                className="w-9 h-9 rounded-[12px] inline-flex items-center justify-center shrink-0"
-                style={
-                  rekap.statusArusKas === 'defisit'
-                    ? {
-                        background: 'var(--debt-tint)',
-                        color: 'var(--debt)',
-                        border: '1px solid var(--debt-border)',
-                      }
-                    : {
-                        background: 'var(--paid-tint)',
-                        color: 'var(--paid)',
-                        border: '1px solid var(--paid-border)',
-                      }
-                }
-              >
-                {rekap.statusArusKas === 'surplus' ? (
-                  <TrendingUp className="w-4 h-4" />
-                ) : rekap.statusArusKas === 'defisit' ? (
-                  <TrendingDown className="w-4 h-4" />
-                ) : (
-                  <Scale className="w-4 h-4" />
-                )}
-              </span>
-
-              <div className="min-w-0 flex-1">
-                <div
-                  className="text-xs font-extrabold"
-                  style={{
-                    color:
-                      rekap.statusArusKas === 'defisit'
-                        ? 'var(--debt)'
-                        : 'var(--paid)',
-                  }}
-                >
-                  {rekap.statusArusKas === 'surplus'
-                    ? 'Uang masuk lebih besar'
-                    : rekap.statusArusKas === 'defisit'
-                      ? 'Kasbon baru lebih besar'
-                      : 'Arus kas seimbang'}
-                </div>
-                <p
-                  className="m-0 text-xs leading-snug mt-0.5 tabular"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  {rekap.statusArusKas === 'surplus'
-                    ? `Lebih banyak ${formatRupiah(rekap.selisihMasuk)} dari kasbon baru pekan ini.`
-                    : rekap.statusArusKas === 'defisit'
-                      ? `Selisih ${formatRupiah(Math.abs(rekap.selisihMasuk))} belum tertutupi pekan ini.`
-                      : 'Total kasbon baru dan uang masuk pekan ini sama besar.'}
-                </p>
-              </div>
-            </div>
-
-            {hasPrevWeekData ? (
-              <div
-                className="pt-2 text-[11px] font-medium tabular"
-                style={{
-                  color: 'var(--text-secondary)',
-                  borderTop: '1px solid var(--border-input)',
-                }}
-              >
-                {`Pekan sebelumnya: Kasbon ${formatRupiah(rekap.prevTotalUtang)} · Masuk ${formatRupiah(rekap.prevTotalBayar)}`}
-              </div>
-            ) : null}
-          </ClayCard>
 
           {/* Grafik Batang 7 Hari */}
           <ClayCard padding="md">
