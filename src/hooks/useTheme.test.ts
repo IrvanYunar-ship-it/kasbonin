@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { THEME_OPTIONS, normalizeTheme } from './useTheme';
+import { DEFAULT_THEME, THEME_OPTIONS, normalizeTheme } from './useTheme';
 
 describe('useTheme helpers', () => {
   it('mengembalikan tema valid secara langsung', () => {
@@ -19,6 +19,8 @@ describe('useTheme helpers', () => {
   });
 
   it('menyediakan 3 pilihan tema Opsi B dengan id unik', () => {
+    expect(DEFAULT_THEME).toBe('violet-pink');
+    expect(THEME_OPTIONS[0]?.id).toBe(DEFAULT_THEME);
     expect(THEME_OPTIONS.map((item) => item.id)).toEqual([
       'violet-pink',
       'warung-segar',

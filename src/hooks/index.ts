@@ -18,7 +18,13 @@ export {
   type PwaShortcutAction,
   type UsePwaInstallResult,
 } from './usePwaInstall';
-export { THEME_OPTIONS, normalizeTheme, useTheme, type ThemeOption } from './useTheme';
+export {
+  DEFAULT_THEME,
+  THEME_OPTIONS,
+  normalizeTheme,
+  useTheme,
+  type ThemeOption,
+} from './useTheme';
 export {
   ToastProvider,
   useToast,

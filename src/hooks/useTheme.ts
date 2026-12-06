@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ThemeName } from '../types/domain';
 
-const THEME_STORAGE_KEY = 'kasbonin:theme';
+export const DEFAULT_THEME: ThemeName = 'violet-pink';
+
+const THEME_STORAGE_KEY = 'kasbonin:theme:v2';
 
 const THEME_COLORS: Record<ThemeName, string> = {
   'violet-pink': '#7C3AED',
@@ -18,7 +20,7 @@ export function normalizeTheme(value: string | null): ThemeName {
   if (value === 'violet-pink' || value === 'warung-segar' || value === 'berry-velvet') {
     return value;
   }
-  return 'violet-pink';
+  return DEFAULT_THEME;
 }
 
 function applyThemeToDom(nextTheme: ThemeName): void {
@@ -56,7 +58,7 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
 ];
 
 function readStoredTheme(): ThemeName {
-  if (typeof window === 'undefined') return 'violet-pink';
+  if (typeof window === 'undefined') return DEFAULT_THEME;
   try {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
     const normalized = normalizeTheme(stored);
@@ -65,7 +67,7 @@ function readStoredTheme(): ThemeName {
     }
     return normalized;
   } catch {
-    return 'violet-pink';
+    return DEFAULT_THEME;
   }
 }
 
