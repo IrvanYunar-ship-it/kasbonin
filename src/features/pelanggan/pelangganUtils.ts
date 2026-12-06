@@ -1,6 +1,6 @@
 import type { Pelanggan } from '../../types/domain';
 
-export type PelangganFilter = 'semua' | 'belum_lunas' | 'belum_ada_kasbon' | 'lunas';
+export type PelangganFilter = 'semua' | 'belum_lunas' | 'lunas';
 export type PelangganDisplayStatus = 'belum_lunas' | 'belum_ada_kasbon' | 'lunas';
 export type PelangganSort = 'terbaru' | 'terbesar';
 
@@ -117,11 +117,9 @@ export function filterAndSortPelanggan(
   const allVisible =
     options.filter === 'belum_lunas'
       ? belumLunas
-      : options.filter === 'belum_ada_kasbon'
-        ? belumAdaKasbon
-        : options.filter === 'lunas'
-          ? lunas
-          : sorted;
+      : options.filter === 'lunas'
+        ? lunas
+        : sorted;
 
   return {
     belumLunas,

@@ -1,7 +1,7 @@
-import { useEffect, type ReactNode } from 'react';
-import { BarChart3, ChevronRight, Info, LogOut, Palette, Settings, X } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react';
+import { BarChart3, ChevronRight, Info, LogOut, Palette, Settings } from 'lucide-react';
 import { ConnectionBadge } from '../../components/layout';
-import { AppLogo, ClayButton, ClayCard, IconButton, useBodyScrollLock } from '../../components/ui';
+import { AppLogo, ClayButton, ClayCard, useBodyScrollLock } from '../../components/ui';
 import { useOnlineStatus, useTheme } from '../../hooks';
 
 export interface SidebarDrawerProps {
@@ -82,8 +82,30 @@ export function SidebarDrawer({
   const { isOnline, isSyncing, pendingCount } = useOnlineStatus();
   const activeTheme = themes.find((item) => item.id === theme) ?? themes[0];
 
+  const [dragOffset, setDragOffset] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [hasDragged, setHasDragged] = useState(false);
+  const dragOffsetRef = useRef(0);
+  const touchStartRef = useRef<{
+    x: number;
+    y: number;
+    time: number;
+    axis: 'x' | 'y' | null;
+  } | null>(null);
+
+  const resetSwipeState = () => {
+    dragOffsetRef.current = 0;
+    touchStartRef.current = null;
+    setDragOffset(0);
+    setIsDragging(false);
+    setHasDragged(false);
+  };
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      resetSwipeState();
+      return;
+    }
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -94,6 +116,65 @@ export function SidebarDrawer({
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [open, onClose]);
+
+  const handleTouchStart = (event: TouchEvent<HTMLElement>) => {
+    if (event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    touchStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      time: Date.now(),
+      axis: null,
+    };
+  };
+
+  const handleTouchMove = (event: TouchEvent<HTMLElement>) => {
+    const start = touchStartRef.current;
+    if (!start || event.touches.length !== 1) return;
+
+    const touch = event.touches[0];
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+
+    if (start.axis === null) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (Math.abs(dy) >= Math.abs(dx) || dx >= 0) {
+        start.axis = 'y';
+        return;
+      }
+      start.axis = 'x';
+      setHasDragged(true);
+      setIsDragging(true);
+    }
+
+    if (start.axis !== 'x') return;
+    const nextOffset = Math.min(0, dx);
+    dragOffsetRef.current = nextOffset;
+    setDragOffset(nextOffset);
+  };
+
+  const handleTouchEnd = () => {
+    const start = touchStartRef.current;
+    if (!start || start.axis !== 'x') {
+      touchStartRef.current = null;
+      return;
+    }
+
+    const finalOffset = dragOffsetRef.current;
+    const elapsed = Date.now() - start.time;
+    touchStartRef.current = null;
+    dragOffsetRef.current = 0;
+    setIsDragging(false);
+    setDragOffset(0);
+
+    if (finalOffset <= -64 || (finalOffset <= -36 && elapsed < 250)) {
+      onClose();
+    }
+  };
+
+  const handleTouchCancel = () => {
+    resetSwipeState();
+  };
 
   if (!open) return null;
 
@@ -119,12 +200,25 @@ export function SidebarDrawer({
           role="dialog"
           aria-modal="true"
           aria-label="Menu navigasi warung"
-          className="animate-drawer-in w-[300px] max-w-[85%] h-full flex flex-col justify-between overflow-y-auto"
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+          onTouchCancel={handleTouchCancel}
+          className={`${
+            hasDragged ? '' : 'animate-drawer-in '
+          }w-[300px] max-w-[85%] h-full flex flex-col justify-between overflow-y-auto`}
           style={{
             background: 'var(--bg-app)',
             borderRight: '1.5px solid var(--border-clay)',
             boxShadow: 'var(--clay-popover-shadow)',
             color: 'var(--text-primary)',
+            touchAction: 'pan-y',
+            transform: hasDragged ? `translateX(${dragOffset}px)` : undefined,
+            transition: hasDragged
+              ? isDragging
+                ? 'none'
+                : 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)'
+              : undefined,
           }}
         >
           <div>
@@ -136,25 +230,19 @@ export function SidebarDrawer({
                 boxShadow: 'var(--clay-hero-shadow)',
               }}
             >
-              <div className="flex items-center justify-between gap-2.5">
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <AppLogo size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-base font-extrabold tracking-tight truncate">
-                      {namaWarung}
-                    </div>
-                    <div
-                      className="text-[11px] font-medium truncate"
-                      style={{ color: 'var(--text-on-brand-soft)' }}
-                    >
-                      Kasbonin
-                    </div>
+              <div className="flex items-center gap-3 min-w-0">
+                <AppLogo size="sm" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-base font-extrabold tracking-tight truncate">
+                    {namaWarung}
+                  </div>
+                  <div
+                    className="text-[11px] font-medium truncate"
+                    style={{ color: 'var(--text-on-brand-soft)' }}
+                  >
+                    Kasbonin
                   </div>
                 </div>
-
-                <IconButton variant="onDark" aria-label="Tutup menu" onClick={onClose}>
-                  <X className="w-4 h-4" />
-                </IconButton>
               </div>
 
               <div className="mt-2.5">
@@ -189,7 +277,7 @@ export function SidebarDrawer({
                   <SidebarMenuRow
                     icon={<Settings className="w-4 h-4" />}
                     label="Pengaturan Akun"
-                    subtitle="Profil warung, sync & keamanan"
+                    subtitle="Profil, sync & keamanan"
                     hasDivider
                     onClick={() => {
                       onClose();
@@ -230,7 +318,7 @@ export function SidebarDrawer({
                   <SidebarMenuRow
                     icon={<Info className="w-4 h-4" />}
                     label="Tentang Aplikasi"
-                    subtitle="Kasbonin v1.0 · Tim pengembang"
+                    subtitle="Versi 1.0 · Kelompok 2 RPL"
                     hasDivider
                     onClick={() => {
                       onClose();

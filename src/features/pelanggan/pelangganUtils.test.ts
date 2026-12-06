@@ -95,13 +95,14 @@ describe('pelangganUtils', () => {
     expect(byTerbaru.belumLunas.map((p) => p.idPelanggan)).toEqual(['p-1', 'p-2']);
     expect(byTerbaru.belumAdaKasbon.map((p) => p.idPelanggan)).toEqual(['p-4']);
     expect(byTerbaru.lunas.map((p) => p.idPelanggan)).toEqual(['p-3']);
+    expect(byTerbaru.allVisible.map((p) => p.idPelanggan)).toEqual(['p-4', 'p-1', 'p-2', 'p-3']);
 
-    const byBelumAdaKasbon = filterAndSortPelanggan(sampleList, {
+    const byLunas = filterAndSortPelanggan(sampleList, {
       query: '',
-      filter: 'belum_ada_kasbon',
+      filter: 'lunas',
       sort: 'terbaru',
     });
-    expect(byBelumAdaKasbon.allVisible.map((p) => p.idPelanggan)).toEqual(['p-4']);
+    expect(byLunas.allVisible.map((p) => p.idPelanggan)).toEqual(['p-3']);
 
     const byTerbesar = filterAndSortPelanggan(sampleList, {
       query: '',

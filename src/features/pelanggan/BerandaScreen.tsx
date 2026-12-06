@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowDownLeft,
@@ -6,7 +6,6 @@ import {
   ArrowUpRight,
   CheckSquare,
   ChevronDown,
-  ChevronRight,
   ChevronUp,
   Menu,
   Plus,
@@ -67,8 +66,6 @@ export function BerandaScreen({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-
-  const listSectionRef = useRef<HTMLDivElement>(null);
 
   const pelangganList = useLiveQuery(
     () => localDb.pelanggan.where('idWarung').equals(session.idWarung).toArray(),
@@ -142,30 +139,6 @@ export function BerandaScreen({
     setSelectedIds(initialId ? new Set([initialId]) : new Set());
   };
 
-  const handleTotalKasbonCardClick = () => {
-    if (pelangganList.length === 0) return;
-    triggerHaptic(10);
-    if (filter === 'belum_lunas' && sort === 'terbesar') {
-      setFilter('semua');
-      setSort('terbaru');
-      return;
-    }
-    setFilter('belum_lunas');
-    setSort('terbesar');
-    listSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
-  const handleLunasStripClick = () => {
-    if (pelangganList.length === 0) return;
-    triggerHaptic(10);
-    if (filter === 'lunas') {
-      setFilter('semua');
-      return;
-    }
-    setFilter('lunas');
-    listSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
   const toggleSelectId = (idPelanggan: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -180,8 +153,7 @@ export function BerandaScreen({
 
   const showBelumLunasSection =
     (filter === 'semua' || filter === 'belum_lunas') && filtered.belumLunas.length > 0;
-  const showBelumAdaKasbonSection =
-    (filter === 'semua' || filter === 'belum_ada_kasbon') && filtered.belumAdaKasbon.length > 0;
+  const showBelumAdaKasbonSection = filter === 'semua' && filtered.belumAdaKasbon.length > 0;
   const showLunasSection =
     (filter === 'semua' || filter === 'lunas') && filtered.lunas.length > 0;
   const isLunasExpanded =
@@ -237,8 +209,6 @@ export function BerandaScreen({
     }
   };
 
-  const isTopDebtFilter = filter === 'belum_lunas' && sort === 'terbesar';
-  const isLunasFilter = filter === 'lunas';
   const canTapSyncBadge = !isSyncing && (!isOnline || pendingCount > 0);
 
   const handleSyncBadgeClick = async () => {
@@ -429,40 +399,6 @@ export function BerandaScreen({
                   <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
                   <span>Total Kasbon Aktif</span>
                 </span>
-
-                {pelangganList.length > 0 ? (
-                  <button
-                    type="button"
-                    aria-pressed={isTopDebtFilter}
-                    aria-label={
-                      isTopDebtFilter
-                        ? 'Reset filter kasbon terbesar'
-                        : 'Filter kasbon belum lunas terbesar'
-                    }
-                    onClick={handleTotalKasbonCardClick}
-                    className="clay-press inline-flex items-center gap-1 rounded-full px-2.5 py-1 min-h-[32px] text-[11px] font-bold cursor-pointer transition"
-                    style={
-                      isTopDebtFilter
-                        ? {
-                            background: 'var(--surface-white)',
-                            color: 'var(--debt)',
-                            border: '1px solid transparent',
-                          }
-                        : {
-                            background: 'var(--on-dark-pill-bg)',
-                            color: 'var(--text-on-brand)',
-                            border: '1px solid var(--on-dark-pill-border)',
-                          }
-                    }
-                  >
-                    <span>Terbesar</span>
-                    {isTopDebtFilter ? (
-                      <X className="w-3 h-3 shrink-0" />
-                    ) : (
-                      <ChevronRight className="w-3 h-3 shrink-0" />
-                    )}
-                  </button>
-                ) : null}
               </div>
 
               <div className="flex flex-col gap-1">
@@ -508,37 +444,12 @@ export function BerandaScreen({
                 </div>
 
                 {pelangganList.length > 0 ? (
-                  <button
-                    type="button"
-                    aria-pressed={isLunasFilter}
-                    aria-label={
-                      isLunasFilter
-                        ? 'Tampilkan semua status pelanggan'
-                        : 'Filter pelanggan lunas'
-                    }
-                    onClick={handleLunasStripClick}
-                    className="clay-press inline-flex items-center gap-0.5 rounded-full px-2.5 py-1 min-h-[32px] text-[11px] font-bold tabular whitespace-nowrap cursor-pointer shrink-0 transition"
-                    style={
-                      isLunasFilter
-                        ? {
-                            background: 'var(--surface-white)',
-                            color: 'var(--paid)',
-                            border: '1px solid transparent',
-                          }
-                        : {
-                            background: 'var(--on-dark-pill-bg)',
-                            color: 'var(--text-on-brand)',
-                            border: '1px solid var(--on-dark-pill-border)',
-                          }
-                    }
+                  <span
+                    className="text-xs font-semibold tabular whitespace-nowrap shrink-0"
+                    style={{ color: 'var(--text-on-brand-soft)' }}
                   >
-                    <span>{`${summary.countLunas} lunas`}</span>
-                    {isLunasFilter ? (
-                      <X className="w-3 h-3 shrink-0" />
-                    ) : (
-                      <ChevronRight className="w-3 h-3 shrink-0" />
-                    )}
-                  </button>
+                    {`${summary.countLunas} lunas`}
+                  </span>
                 ) : null}
               </div>
             </div>
@@ -547,7 +458,6 @@ export function BerandaScreen({
       ) : null}
 
       <div
-        ref={listSectionRef}
         className={`px-4 flex flex-col gap-3.5 pt-1 ${
           pelangganList.length === 0 ? 'flex-1 justify-center' : ''
         }`.trim()}
@@ -596,14 +506,6 @@ export function BerandaScreen({
               >
                 {`Belum Lunas (${summary.countBelumLunas})`}
               </QuickChip>
-              {summary.countBelumAdaKasbon > 0 || filter === 'belum_ada_kasbon' ? (
-                <QuickChip
-                  active={filter === 'belum_ada_kasbon'}
-                  onClick={() => setFilter('belum_ada_kasbon')}
-                >
-                  {`Belum Ada Kasbon (${summary.countBelumAdaKasbon})`}
-                </QuickChip>
-              ) : null}
               <QuickChip
                 active={filter === 'lunas'}
                 variant="paid"
@@ -651,21 +553,23 @@ export function BerandaScreen({
                         {`Belum Lunas (${filtered.belumLunas.length})`}
                       </h2>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSort((prev) => (prev === 'terbaru' ? 'terbesar' : 'terbaru'))
-                        }
-                        className="clay-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 min-h-[40px] text-xs font-bold cursor-pointer"
-                        style={{
-                          background: 'var(--bg-subtle)',
-                          color: 'var(--text-secondary)',
-                          border: '1px solid var(--border-input)',
-                        }}
-                      >
-                        <span>{sort === 'terbaru' ? 'Terbaru' : 'Kasbon Terbesar'}</span>
-                        <ArrowUpDown className="w-3.5 h-3.5" />
-                      </button>
+                      {filtered.belumLunas.length >= 2 ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSort((prev) => (prev === 'terbaru' ? 'terbesar' : 'terbaru'))
+                          }
+                          className="clay-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 min-h-[40px] text-xs font-bold cursor-pointer"
+                          style={{
+                            background: 'var(--bg-subtle)',
+                            color: 'var(--text-secondary)',
+                            border: '1px solid var(--border-input)',
+                          }}
+                        >
+                          <span>{sort === 'terbaru' ? 'Terbaru' : 'Kasbon Terbesar'}</span>
+                          <ArrowUpDown className="w-3.5 h-3.5" />
+                        </button>
+                      ) : null}
                     </div>
 
                     <ClayCard padding="none" className="overflow-hidden">
@@ -676,7 +580,6 @@ export function BerandaScreen({
                           latestNote={latestNoteByPelanggan.get(item.idPelanggan)}
                           selectionMode={selectionMode}
                           selected={selectedIds.has(item.idPelanggan)}
-                          grouped
                           hasDivider={idx > 0}
                           hideStatusLabel
                           onSelect={(selectedItem) => {
@@ -712,7 +615,6 @@ export function BerandaScreen({
                           latestNote={latestNoteByPelanggan.get(item.idPelanggan)}
                           selectionMode={selectionMode}
                           selected={selectedIds.has(item.idPelanggan)}
-                          grouped
                           hasDivider={idx > 0}
                           onSelect={(selectedItem) => {
                             if (selectionMode) {
@@ -767,7 +669,6 @@ export function BerandaScreen({
                               latestNote={latestNoteByPelanggan.get(item.idPelanggan)}
                               selectionMode={selectionMode}
                               selected={selectedIds.has(item.idPelanggan)}
-                              grouped
                               hasDivider={idx > 0}
                               onSelect={(selectedItem) => {
                                 if (selectionMode) {

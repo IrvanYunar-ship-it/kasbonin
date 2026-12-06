@@ -1,5 +1,5 @@
 import { ArrowUpRight, Check } from 'lucide-react';
-import { AvatarSquircle, Badge, ClayCard, pickAvatarTone } from '../../components/ui';
+import { AvatarSquircle, Badge, pickAvatarTone } from '../../components/ui';
 import { formatRupiah } from '../../services/saldo';
 import type { Pelanggan } from '../../types/domain';
 import { formatShortDate, getPelangganDisplayStatus } from './pelangganUtils';
@@ -10,7 +10,6 @@ export interface PelangganRowProps {
   latestNote?: string;
   selectionMode?: boolean;
   selected?: boolean;
-  grouped?: boolean;
   hasDivider?: boolean;
   hideStatusLabel?: boolean;
   onSelect: (pelanggan: Pelanggan) => void;
@@ -22,7 +21,6 @@ export function PelangganRow({
   latestNote,
   selectionMode = false,
   selected = false,
-  grouped = false,
   hasDivider = false,
   hideStatusLabel = false,
   onSelect,
@@ -117,60 +115,35 @@ export function PelangganRow({
     </>
   );
 
-  const interactionProps = {
-    role: 'button' as const,
-    tabIndex: 0,
-    'aria-pressed': selectionMode ? selected : undefined,
-    onClick: (event: React.MouseEvent<HTMLDivElement>) => {
-      if (longPressHandlers.consumeLongPressClick(event)) {
-        return;
-      }
-      onSelect(pelanggan);
-    },
-    onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        onSelect(pelanggan);
-      }
-    },
-    onPointerDown: longPressHandlers.onPointerDown,
-    onPointerMove: longPressHandlers.onPointerMove,
-    onPointerUp: longPressHandlers.onPointerUp,
-    onPointerCancel: longPressHandlers.onPointerCancel,
-    onPointerLeave: longPressHandlers.onPointerLeave,
-  };
-
-  if (grouped) {
-    return (
-      <div
-        {...interactionProps}
-        className="clay-press w-full px-3.5 py-3 flex items-center gap-3 select-none cursor-pointer transition hover:bg-[var(--bg-subtle)]"
-        style={{
-          borderTop: hasDivider ? '1px solid var(--border-input)' : 'none',
-          background: selectionMode && selected ? 'var(--primary-tint)' : 'transparent',
-        }}
-      >
-        {content}
-      </div>
-    );
-  }
-
   return (
-    <ClayCard
-      padding="sm"
-      interactive
-      {...interactionProps}
-      className="flex items-center gap-3 select-none"
-      style={
-        selectionMode && selected
-          ? {
-              border: '1.5px solid var(--primary)',
-              background: 'var(--primary-tint)',
-            }
-          : undefined
-      }
+    <div
+      role="button"
+      tabIndex={0}
+      aria-pressed={selectionMode ? selected : undefined}
+      onClick={(event) => {
+        if (longPressHandlers.consumeLongPressClick(event)) {
+          return;
+        }
+        onSelect(pelanggan);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onSelect(pelanggan);
+        }
+      }}
+      onPointerDown={longPressHandlers.onPointerDown}
+      onPointerMove={longPressHandlers.onPointerMove}
+      onPointerUp={longPressHandlers.onPointerUp}
+      onPointerCancel={longPressHandlers.onPointerCancel}
+      onPointerLeave={longPressHandlers.onPointerLeave}
+      className="clay-press w-full px-3.5 py-3 flex items-center gap-3 select-none cursor-pointer transition hover:bg-[var(--bg-subtle)]"
+      style={{
+        borderTop: hasDivider ? '1px solid var(--border-input)' : 'none',
+        background: selectionMode && selected ? 'var(--primary-tint)' : 'transparent',
+      }}
     >
       {content}
-    </ClayCard>
+    </div>
   );
 }

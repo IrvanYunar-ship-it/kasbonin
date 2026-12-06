@@ -493,7 +493,7 @@ export function DetailPelangganScreen({
             >
               {`Hapus Transaksi (${selectedTxIds.size})`}
             </ClayButton>
-          ) : !hasTransactions ? (
+          ) : !hasTransactions || isLunas ? (
             <ClayButton
               variant="primary"
               size="lg"
@@ -503,7 +503,7 @@ export function DetailPelangganScreen({
             >
               + Kasbon
             </ClayButton>
-          ) : !isLunas ? (
+          ) : (
             <div className="grid grid-cols-2 gap-2.5">
               <ClayButton
                 variant="debt"
@@ -522,27 +522,6 @@ export function DetailPelangganScreen({
                 onClick={() => onBayarCicil(pelanggan)}
               >
                 Bayar / Cicil
-              </ClayButton>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-2.5">
-              <ClayButton
-                variant="primary"
-                size="lg"
-                fullWidth
-                leftIcon={<ArrowUpRight className="w-4 h-4" />}
-                onClick={() => onCatatKasbon(pelanggan)}
-              >
-                + Kasbon
-              </ClayButton>
-              <ClayButton
-                variant="secondary"
-                size="lg"
-                fullWidth
-                disabled
-                leftIcon={<Check className="w-4 h-4" />}
-              >
-                Sudah Lunas
               </ClayButton>
             </div>
           )}
