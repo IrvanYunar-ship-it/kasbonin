@@ -16,7 +16,8 @@ export const DEVELOPER_TEAM: readonly DeveloperMember[] = [
   { name: 'Nur Ilmi', tone: 'rose' },
 ];
 
-export const APP_VERSION = 'v1.0';
+/** Versi aplikasi — satu sumber kebenaran dari `version` di package.json (via `define` di vite.config.ts). */
+export const APP_VERSION = `v${__APP_VERSION__}`;
 export const APP_DESCRIPTION = 'Aplikasi catatan kasbon warung, tetap bisa dipakai tanpa internet.';
 
 export function formatLastSynced(isoString: string | null, now?: Date): string {

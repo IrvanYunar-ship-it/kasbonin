@@ -2,8 +2,14 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { version as appVersion } from './package.json';
 
 export default defineConfig({
+  define: {
+    // Sumber tunggal versi aplikasi: field `version` di package.json.
+    // Dipakai oleh `APP_VERSION` di src/features/settings/settingsUtils.ts.
+    __APP_VERSION__: JSON.stringify(appVersion),
+  },
   build: {
     rollupOptions: {
       output: {

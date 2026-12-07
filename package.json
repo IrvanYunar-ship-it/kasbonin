@@ -1,8 +1,13 @@
 {
   "name": "kasbonin",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "description": "PWA pencatatan kasbon warung offline-first: catat utang pelanggan, bayar/cicil, cetak nota, dan rekap mingguan.",
+  "license": "UNLICENSED",
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
