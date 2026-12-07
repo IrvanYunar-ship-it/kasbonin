@@ -390,14 +390,22 @@ export function BerandaScreen({
               <div className="clay-skeleton h-[144px] rounded-[22px]" />
             ) : (
               <div
-                className="rounded-[22px] p-4 flex flex-col gap-3"
+                className="relative rounded-[22px] p-4 flex flex-col gap-3 overflow-hidden"
                 style={{
                   background: 'var(--brand-grad)',
                   boxShadow: 'var(--clay-hero-shadow)',
                   color: 'var(--text-on-brand)',
                 }}
               >
-                <div className="flex items-center justify-between gap-2">
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-x-0 -top-8 h-28 pointer-events-none"
+                  style={{
+                    background:
+                      'radial-gradient(ellipse 70% 100% at 50% 0%, rgba(255, 255, 255, 0.2) 0%, transparent 70%)',
+                  }}
+                />
+                <div className="relative flex items-center justify-between gap-2">
                   <span
                     className="inline-flex items-center gap-1.5 text-xs font-bold"
                     style={{ color: 'var(--text-on-brand-soft)' }}
@@ -407,7 +415,7 @@ export function BerandaScreen({
                   </span>
                 </div>
 
-                <div className="flex flex-col gap-1">
+                <div className="relative flex flex-col gap-1">
                   <div className="flex items-baseline gap-1.5 tabular">
                     <span
                       className="text-sm font-bold"
@@ -432,7 +440,7 @@ export function BerandaScreen({
                 </div>
 
                 <div
-                  className="pt-2.5 flex items-center justify-between gap-2"
+                  className="relative pt-2.5 flex items-center justify-between gap-2"
                   style={{ borderTop: '1px solid var(--on-dark-pill-border)' }}
                 >
                   <div

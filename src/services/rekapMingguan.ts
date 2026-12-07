@@ -414,7 +414,7 @@ function readRekapThemeColors(): RekapCanvasThemeColors {
     paidBorder: '#A7F3D0',
     primary: '#6D28D9',
     primaryPink: '#DB2777',
-    brandStart: '#6D28D9',
+    brandStart: '#A21CAF',
     brandEnd: '#DB2777',
   };
 

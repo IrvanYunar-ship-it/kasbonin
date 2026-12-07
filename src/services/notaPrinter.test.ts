@@ -355,9 +355,9 @@ describe('NotaPrinter canvas & PNG export', () => {
     const { canvases } = installFakeDom();
     vi.stubGlobal('getComputedStyle', () => ({
       getPropertyValue: (name: string) => {
-        if (name === '--brand-start') return '#7E22CE';
+        if (name === '--brand-start') return '#A21CAF';
         if (name === '--brand-end') return '#DB2777';
-        if (name === '--primary') return '#C084FC';
+        if (name === '--primary') return '#D946EF';
         if (name === '--primary-pink') return '#F472B6';
         return '';
       },
@@ -380,7 +380,7 @@ describe('NotaPrinter canvas & PNG export', () => {
     printer.renderNotaCanvas('Warung', pelangganUtang, transaksiContoh);
     expect(canvases.length).toBe(2);
     expect(gradientStops).toEqual([
-      [0, '#7E22CE'],
+      [0, '#A21CAF'],
       [1, '#DB2777'],
     ]);
   });

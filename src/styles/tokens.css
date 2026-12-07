@@ -208,11 +208,11 @@
   --bg-subtle: #281E3B;
   --surface-white: #1D152B;
   --clay-card-bg: #1D152B;
-  --border-clay: rgba(255, 255, 255, 0.09);
-  --border-input: #35264A;
+  --border-clay: rgba(255, 255, 255, 0.14);
+  --border-input: #3B2A52;
   --receipt-bg: #1D142B;
   --receipt-border: #523D70;
-  --receipt-divider: #7C6699;
+  --receipt-divider: #9A85B8;
   --backdrop: rgba(8, 4, 14, 0.72);
   --toast-bg: #2E2042;
   --toast-text: #F5F0FA;
@@ -222,20 +222,20 @@
   --toast-shadow: 0 14px 28px rgba(0, 0, 0, 0.45);
 
   --text-primary: #F5F0FA;
-  --text-secondary: #C5B6D9;
-  --text-muted: #9D8CB5;
+  --text-secondary: #C9BADF;
+  --text-muted: #AA9BC2;
   --text-on-brand: #FFFFFF;
   --text-on-brand-soft: rgba(255, 255, 255, 0.94);
 
-  --primary: #C084FC;
+  --primary: #D946EF;
   --primary-pink: #F472B6;
-  --primary-tint: rgba(147, 51, 234, 0.22);
-  --primary-ring: rgba(192, 132, 252, 0.34);
-  --brand-start: #7E22CE;
+  --primary-tint: rgba(162, 28, 175, 0.24);
+  --primary-ring: rgba(217, 70, 239, 0.36);
+  --brand-start: #A21CAF;
   --brand-end: #DB2777;
-  --brand-grad: linear-gradient(135deg, #7E22CE 0%, #DB2777 100%);
-  --brand-grad-soft: linear-gradient(135deg, rgba(126, 34, 206, 0.22) 0%, rgba(219, 39, 119, 0.18) 100%);
-  --chip-active-bg: #7E22CE;
+  --brand-grad: linear-gradient(135deg, #A21CAF 0%, #DB2777 100%);
+  --brand-grad-soft: linear-gradient(135deg, rgba(162, 28, 175, 0.22) 0%, rgba(219, 39, 119, 0.18) 100%);
+  --chip-active-bg: #A21CAF;
   --chip-active-text: #FFFFFF;
 
   /* Semantic Dark Mode: Rose-Red & Soft Emerald */
@@ -259,14 +259,14 @@
 
   --clay-card-shadow:
     0 10px 24px rgba(0, 0, 0, 0.34),
-    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
     inset 0 -3px 6px rgba(0, 0, 0, 0.24);
 
   --clay-hero-shadow:
     0 12px 26px rgba(0, 0, 0, 0.4),
-    0 4px 12px rgba(192, 38, 211, 0.24),
+    0 4px 12px rgba(217, 38, 211, 0.24),
     inset 0 2px 4px rgba(255, 255, 255, 0.22),
-    inset 0 -3px 6px rgba(59, 7, 100, 0.36);
+    inset 0 -3px 6px rgba(88, 7, 100, 0.36);
 
   --paid-hero-shadow:
     0 12px 26px rgba(0, 0, 0, 0.4),
@@ -276,9 +276,9 @@
 
   --clay-btn-shadow:
     0 8px 18px rgba(0, 0, 0, 0.34),
-    0 2px 8px rgba(192, 38, 211, 0.2),
+    0 2px 8px rgba(217, 38, 211, 0.2),
     inset 0 1px 3px rgba(255, 255, 255, 0.24),
-    inset 0 -3px 5px rgba(59, 7, 100, 0.32);
+    inset 0 -3px 5px rgba(88, 7, 100, 0.32);
 
   --clay-btn-secondary-bg: linear-gradient(180deg, #281E3B 0%, #1D152B 100%);
   --clay-btn-secondary-shadow:
