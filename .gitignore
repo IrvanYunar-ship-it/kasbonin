@@ -12,6 +12,5 @@ coverage/
 serviceAccountKey.json
 
 # Dokumentasi internal, tugas kuliah, dan konfigurasi lokal
-AGENTS.md
 docs/
 .firebaserc
