@@ -21,9 +21,9 @@ export function AppLogo({ size = 'md', className = '' }: AppLogoProps) {
   return (
     <div
       aria-hidden="true"
-      className={`${SIZE_CLASS[size]} rounded-[16px] shrink-0 select-none ${className}`.trim()}
+      className={`${SIZE_CLASS[size]} rounded-[14px] shrink-0 select-none ${className}`.trim()}
       style={{
-        boxShadow: 'var(--clay-hero-shadow)',
+        boxShadow: 'var(--clay-btn-shadow)',
       }}
     >
       <svg viewBox="0 0 512 512" fill="none" className="w-full h-full block">

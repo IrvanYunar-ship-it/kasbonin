@@ -1,16 +1,18 @@
-import type { ApiErrorResponse, AuthMePatchRequest, AuthMePatchResponse } from '../../types/api';
+import type { ApiErrorCode, ApiErrorResponse, AuthMePatchRequest, AuthMePatchResponse } from '../../types/api';
 
 export class SettingsApiError extends Error {
   readonly status: number;
+  readonly code?: ApiErrorCode;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: ApiErrorCode) {
     super(message);
     this.name = 'SettingsApiError';
     this.status = status;
+    this.code = code;
   }
 }
 
-export async function updateNamaWarungServer(
+export async function updateProfilWarungServer(
   payload: AuthMePatchRequest,
 ): Promise<AuthMePatchResponse> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -41,8 +43,8 @@ export async function updateNamaWarungServer(
     const message =
       apiError && typeof apiError.error === 'string' && apiError.error.trim().length > 0
         ? apiError.error
-        : 'Gagal memperbarui nama warung.';
-    throw new SettingsApiError(message, response.status);
+        : 'Gagal memperbarui profil warung.';
+    throw new SettingsApiError(message, response.status, apiError?.code);
   }
 
   return data as AuthMePatchResponse;

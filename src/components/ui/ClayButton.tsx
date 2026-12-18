@@ -15,46 +15,46 @@ export interface ClayButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>
 }
 
 const SIZE_CLASS: Record<ClayButtonSize, string> = {
-  sm: 'min-h-[38px] px-3.5 py-2 text-xs rounded-[12px]',
-  md: 'min-h-[46px] px-4 py-2.5 text-sm rounded-[14px]',
-  lg: 'min-h-[50px] px-5 py-3 text-sm rounded-[15px]',
+  sm: 'min-h-[36px] px-3 py-1.5 text-xs rounded-[10px]',
+  md: 'min-h-[44px] px-4 py-2 text-sm rounded-[11px]',
+  lg: 'min-h-[48px] px-5 py-2.5 text-sm rounded-[12px]',
 };
 
 const VARIANT_STYLE: Record<ClayButtonVariant, CSSProperties> = {
   primary: {
     background: 'var(--brand-grad)',
     color: 'var(--text-on-brand)',
-    border: '1.5px solid transparent',
+    border: '1px solid transparent',
     boxShadow: 'var(--clay-btn-shadow)',
   },
   secondary: {
     background: 'var(--clay-btn-secondary-bg)',
     color: 'var(--text-primary)',
-    border: '1.5px solid var(--border-input)',
+    border: '1px solid var(--border)',
     boxShadow: 'var(--clay-btn-secondary-shadow)',
   },
   danger: {
     background: 'var(--debt-grad)',
     color: 'var(--text-on-brand)',
-    border: '1.5px solid transparent',
+    border: '1px solid transparent',
     boxShadow: 'var(--clay-btn-danger-shadow)',
   },
   debt: {
     background: 'var(--debt-tint)',
     color: 'var(--debt)',
-    border: '1.5px solid var(--debt-border)',
-    boxShadow: 'var(--clay-btn-secondary-shadow)',
+    border: '1px solid var(--debt-border)',
+    boxShadow: 'none',
   },
   paid: {
     background: 'var(--paid-grad)',
     color: 'var(--text-on-brand)',
-    border: '1.5px solid transparent',
+    border: '1px solid transparent',
     boxShadow: 'var(--clay-btn-paid-shadow)',
   },
   ghost: {
     background: 'transparent',
     color: 'var(--text-secondary)',
-    border: '1.5px solid transparent',
+    border: '1px solid transparent',
     boxShadow: 'none',
   },
 };

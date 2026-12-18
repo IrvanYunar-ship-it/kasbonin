@@ -24,12 +24,11 @@ export function EmptyState({
   return (
     <ClayCard padding="lg" className={`text-center flex flex-col items-center gap-3 ${className}`.trim()}>
       <div
-        className="w-14 h-14 rounded-[18px] inline-flex items-center justify-center"
+        className="w-13 h-13 rounded-[14px] inline-flex items-center justify-center"
         style={{
-          background: 'var(--brand-grad-soft)',
+          background: 'var(--primary-tint)',
           color: 'var(--primary)',
-          border: '1.5px solid var(--border-clay)',
-          boxShadow: 'var(--clay-avatar-shadow)',
+          border: '1px solid var(--border)',
         }}
       >
         {icon}

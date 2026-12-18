@@ -84,10 +84,10 @@ a:focus-visible,
   }
 
   .app-shell-frame {
-    border: 1.5px solid var(--border-clay);
+    border: 1px solid var(--border);
     box-shadow: var(--clay-shell-shadow);
     scrollbar-width: thin;
-    scrollbar-color: var(--border-input) transparent;
+    scrollbar-color: var(--border) transparent;
   }
 }
 

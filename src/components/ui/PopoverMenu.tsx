@@ -102,11 +102,12 @@ export function PopoverMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className="clay-press w-11 h-11 rounded-[14px] inline-flex items-center justify-center cursor-pointer"
+        className="clay-press w-10 h-10 rounded-[10px] inline-flex items-center justify-center cursor-pointer"
         style={{
-          background: 'var(--bg-subtle)',
+          background: 'var(--bg-card)',
           color: 'var(--text-primary)',
-          border: '1px solid var(--border-input)',
+          border: '1px solid var(--border)',
+          boxShadow: 'var(--shadow-sm)',
         }}
       >
         {trigger ?? <MoreVertical className="w-4 h-4" />}
@@ -115,12 +116,12 @@ export function PopoverMenu({
       {open && !isMobile ? (
         <div
           role="menu"
-          className={`absolute top-full mt-2 min-w-[196px] rounded-[18px] p-1.5 z-50 flex flex-col gap-0.5 ${
+          className={`absolute top-full mt-2 min-w-[196px] rounded-[14px] p-1.5 z-50 flex flex-col gap-0.5 ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
           style={{
-            background: 'var(--clay-card-bg)',
-            border: '1.5px solid var(--border-clay)',
+            background: 'var(--bg-card)',
+            border: '1px solid var(--border)',
             boxShadow: 'var(--clay-popover-shadow)',
           }}
         >
@@ -159,10 +160,10 @@ export function PopoverMenu({
               <div
                 role="menu"
                 aria-label={ariaLabel}
-                className="animate-sheet-up w-full max-w-[390px] rounded-t-[26px] px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] flex flex-col gap-3"
+                className="animate-sheet-up w-full max-w-[390px] rounded-t-[20px] px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] flex flex-col gap-3"
                 style={{
-                  background: 'var(--clay-card-bg)',
-                  borderTop: '1.5px solid var(--border-clay)',
+                  background: 'var(--bg-card)',
+                  borderTop: '1px solid var(--border)',
                   boxShadow: 'var(--clay-sheet-shadow)',
                   color: 'var(--text-primary)',
                 }}

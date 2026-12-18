@@ -10,7 +10,7 @@ import {
   pickAvatarTone,
 } from '../../components/ui';
 import { localDb } from '../../db/localDb';
-import { formatRupiah } from '../../services/saldo';
+import { formatRupiah, isValidNomorWa, normalisasiNomorWa } from '../../services/saldo';
 import type { Pelanggan } from '../../types/domain';
 import { filterAndSortPelanggan, getPelangganDisplayStatus } from './pelangganUtils';
 
@@ -19,7 +19,7 @@ export interface PilihPelangganSheetProps {
   idWarung: string;
   onClose: () => void;
   onSelectExisting: (pelanggan: Pelanggan) => void;
-  onCreateNewDraft: (draft: { nama: string; catatan: string }) => void;
+  onCreateNewDraft: (draft: { nama: string; catatan: string; nomorWa?: string }) => void;
 }
 
 export function PilihPelangganSheet({
@@ -33,8 +33,10 @@ export function PilihPelangganSheet({
   const [query, setQuery] = useState('');
   const [modeOverride, setModeOverride] = useState<'pick' | 'new' | null>(null);
   const [namaBaru, setNamaBaru] = useState('');
+  const [nomorWaBaru, setNomorWaBaru] = useState('');
   const [catatanBaru, setCatatanBaru] = useState('');
   const [namaError, setNamaError] = useState<string | undefined>(undefined);
+  const [nomorWaError, setNomorWaError] = useState<string | undefined>(undefined);
 
   const pelangganList = useLiveQuery(
     () => localDb.pelanggan.where('idWarung').equals(idWarung).toArray(),
@@ -47,8 +49,10 @@ export function PilihPelangganSheet({
     setQuery('');
     setModeOverride(null);
     setNamaBaru('');
+    setNomorWaBaru('');
     setCatatanBaru('');
     setNamaError(undefined);
+    setNomorWaError(undefined);
   }, [open]);
 
   const hasPelanggan = (pelangganList?.length ?? 0) > 0;
@@ -85,10 +89,17 @@ export function PilihPelangganSheet({
       setNamaError('Nama pelanggan wajib diisi.');
       return;
     }
+    const trimmedWa = nomorWaBaru.trim();
+    if (trimmedWa && !isValidNomorWa(trimmedWa)) {
+      setNomorWaError('Format nomor WhatsApp tidak valid (9–15 digit, contoh: 081234567890).');
+      return;
+    }
     setNamaError(undefined);
+    setNomorWaError(undefined);
     onCreateNewDraft({
       nama: trimmedNama,
       catatan: catatanBaru.trim(),
+      ...(trimmedWa ? { nomorWa: normalisasiNomorWa(trimmedWa) } : {}),
     });
   };
 
@@ -275,6 +286,19 @@ export function PilihPelangganSheet({
               if (namaError) setNamaError(undefined);
             }}
             error={namaError}
+          />
+
+          <ClayInput
+            type="tel"
+            inputMode="tel"
+            label="Nomor WhatsApp (Opsional)"
+            placeholder="081234567890"
+            value={nomorWaBaru}
+            onChange={(event) => {
+              setNomorWaBaru(event.target.value);
+              if (nomorWaError) setNomorWaError(undefined);
+            }}
+            error={nomorWaError}
           />
 
           <ClayInput

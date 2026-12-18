@@ -1,4 +1,4 @@
-export type ThemeName = 'violet-pink' | 'warung-segar' | 'berry-velvet';
+export type ThemeName = 'violet-pink' | 'berry-velvet';
 
 export type SyncStatus = 'pending' | 'synced' | 'failed';
 

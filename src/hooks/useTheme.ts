@@ -6,19 +6,15 @@ export const DEFAULT_THEME: ThemeName = 'violet-pink';
 const THEME_STORAGE_KEY = 'kasbonin:theme:v2';
 
 const THEME_COLORS: Record<ThemeName, string> = {
-  'violet-pink': '#F8F6FB',
-  'warung-segar': '#FAF7F2',
+  'violet-pink': '#FAF8FC',
   'berry-velvet': '#120C1C',
 };
 
 const themeListeners = new Set<(theme: ThemeName) => void>();
 
 export function normalizeTheme(value: string | null): ThemeName {
-  if (value === 'cotton-candy') {
-    return 'warung-segar';
-  }
-  if (value === 'violet-pink' || value === 'warung-segar' || value === 'berry-velvet') {
-    return value;
+  if (value === 'berry-velvet') {
+    return 'berry-velvet';
   }
   return DEFAULT_THEME;
 }
@@ -42,18 +38,13 @@ export interface ThemeOption {
 export const THEME_OPTIONS: readonly ThemeOption[] = [
   {
     id: 'violet-pink',
-    label: 'Violet Pink',
-    description: 'Ungu & pink cerah',
-  },
-  {
-    id: 'warung-segar',
-    label: 'Warung Segar',
-    description: 'Krem hangat & teal',
+    label: 'Mode Terang',
+    description: 'Pink × Ungu cerah & bersih',
   },
   {
     id: 'berry-velvet',
-    label: 'Berry Velvet',
-    description: 'Mode gelap plum',
+    label: 'Mode Gelap',
+    description: 'Plum & pink kontras nyaman',
   },
 ];
 
@@ -62,7 +53,7 @@ function readStoredTheme(): ThemeName {
   try {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
     const normalized = normalizeTheme(stored);
-    if (stored === 'cotton-candy') {
+    if (stored === 'cotton-candy' || stored === 'warung-segar') {
       window.localStorage.setItem(THEME_STORAGE_KEY, normalized);
     }
     return normalized;
@@ -117,9 +108,15 @@ export function useTheme() {
     }
   }, []);
 
+  const toggleTheme = useCallback(() => {
+    setTheme(theme === 'berry-velvet' ? 'violet-pink' : 'berry-velvet');
+  }, [setTheme, theme]);
+
   return {
     theme,
+    isDark: theme === 'berry-velvet',
     setTheme,
+    toggleTheme,
     themes: THEME_OPTIONS,
   };
 }

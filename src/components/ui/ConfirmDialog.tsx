@@ -84,10 +84,10 @@ export function ConfirmDialog({
         {guarded ? (
           <div className="flex flex-col gap-3">
             <div
-              className="rounded-[16px] p-3.5 flex flex-col gap-1.5"
+              className="rounded-[12px] p-3.5 flex flex-col gap-1.5"
               style={{
                 background: 'var(--debt-tint)',
-                border: '1.5px solid var(--debt-border)',
+                border: '1px solid var(--debt-border)',
               }}
             >
               <div
@@ -112,10 +112,10 @@ export function ConfirmDialog({
 
             <label
               htmlFor={checkboxId}
-              className="flex items-start gap-2.5 p-2.5 rounded-[14px] cursor-pointer select-none"
+              className="flex items-start gap-2.5 p-2.5 rounded-[10px] cursor-pointer select-none"
               style={{
                 background: 'var(--bg-subtle)',
-                border: '1px solid var(--border-input)',
+                border: '1px solid var(--border)',
               }}
             >
               <input

@@ -1,12 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AppShell } from './components/layout';
 import { AppLogo, ToastViewport } from './components/ui';
-import {
-  AuthFlow,
-  clearPendingRecovery,
-  loadPendingRecovery,
-  logoutWarung,
-} from './features/auth';
+import { AuthFlow, logoutWarung } from './features/auth';
 import {
   BerandaScreen,
   DetailPelangganScreen,
@@ -16,7 +11,6 @@ import {
   AboutAppModal,
   LogoutConfirmDialog,
   SidebarDrawer,
-  ThemePickerSheet,
 } from './features/settings';
 import {
   BayarCicilScreen,
@@ -27,6 +21,7 @@ import {
 import {
   ToastProvider,
   initPwaInstallListeners,
+  isAdminSession,
   parsePwaShortcutAction,
   stripPwaShortcutActionFromUrl,
   useOnlineStatus,
@@ -36,8 +31,8 @@ import {
   type PwaShortcutAction,
 } from './hooks';
 import { syncManager } from './services/syncManager';
-import type { WarungProfile } from './types/api';
-import type { Pelanggan, Transaksi, WarungSession } from './types/domain';
+import type { AuthLoginResponse } from './types/api';
+import type { AppSession, Pelanggan, Transaksi, WarungSession } from './types/domain';
 
 const RekapMingguanScreen = lazy(() =>
   import('./features/rekap').then((m) => ({ default: m.RekapMingguanScreen })),
@@ -50,14 +45,33 @@ const PengaturanAkunScreen = lazy(() =>
     default: m.PengaturanAkunScreen,
   })),
 );
+const AdminWorkspace = lazy(() =>
+  import('./features/admin').then((m) => ({ default: m.AdminWorkspace })),
+);
 
 function RouteLoadingFallback() {
   return (
     <AppShell contentClassName="gap-4 pt-4">
-      <div className="clay-skeleton h-12 rounded-[16px]" />
-      <div className="clay-skeleton h-32 rounded-[22px]" />
-      <div className="clay-skeleton h-48 rounded-[22px]" />
+      <div className="clay-skeleton h-12 rounded-[12px]" />
+      <div className="clay-skeleton h-32 rounded-[16px]" />
+      <div className="clay-skeleton h-48 rounded-[16px]" />
     </AppShell>
+  );
+}
+
+function AdminLoadingFallback() {
+  return (
+    <div
+      className="min-h-dvh w-full flex items-center justify-center p-6"
+      style={{ background: 'var(--bg-outer)' }}
+    >
+      <div className="flex flex-col items-center gap-3 text-center">
+        <AppLogo size="md" />
+        <p className="m-0 text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+          Memuat Panel Admin...
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -97,39 +111,19 @@ function consumeShortcutActionFromWindow(): PwaShortcutAction | null {
   return action;
 }
 
-function ThemePickerSheetContainer({ onClose }: { onClose: () => void }) {
-  const { theme, setTheme, themes } = useTheme();
-  const { showToast } = useToast();
-
-  return (
-    <ThemePickerSheet
-      open
-      theme={theme}
-      themes={themes}
-      onSelectTheme={(nextTheme) => {
-        setTheme(nextTheme);
-        const chosen = themes.find((item) => item.id === nextTheme);
-        showToast({
-          message: `Tema ${chosen?.label ?? nextTheme} diaktifkan`,
-          tone: 'success',
-        });
-      }}
-      onClose={onClose}
-    />
-  );
-}
-
 interface AuthenticatedWorkspaceProps {
   session: WarungSession;
+  adminWhatsapp: string | null;
   onSetSession: (nextSession: WarungSession) => Promise<void>;
   onUpdateNamaWarung: (namaWarung: string) => Promise<WarungSession | null>;
-  onRefreshSession: () => Promise<WarungSession | null>;
+  onRefreshSession: () => Promise<AppSession | null>;
   onClearSession: (options?: { markPendingLogout?: boolean }) => Promise<void>;
   onExpireSession: () => Promise<{ preservedOfflineData: boolean; pendingCount: number }>;
 }
 
 function AuthenticatedWorkspace({
   session,
+  adminWhatsapp,
   onSetSession,
   onUpdateNamaWarung,
   onRefreshSession,
@@ -143,7 +137,6 @@ function AuthenticatedWorkspace({
   const [route, setRoute] = useState<WorkspaceRoute>({ name: 'beranda' });
   const [pilihPelangganOpen, setPilihPelangganOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [themeSheetOpen, setThemeSheetOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -167,7 +160,6 @@ function AuthenticatedWorkspace({
   const hasAppOverlay =
     pilihPelangganOpen ||
     sidebarOpen ||
-    themeSheetOpen ||
     aboutOpen ||
     logoutConfirmOpen ||
     editingTxState !== null;
@@ -175,7 +167,6 @@ function AuthenticatedWorkspace({
   const closeAllOverlaysState = useCallback(() => {
     setPilihPelangganOpen(false);
     setSidebarOpen(false);
-    setThemeSheetOpen(false);
     setAboutOpen(false);
     setLogoutConfirmOpen(false);
     setEditingTxState(null);
@@ -330,18 +321,23 @@ function AuthenticatedWorkspace({
     }
   }, [hasAppOverlay]);
 
-  const handleSessionExpired = useCallback(async () => {
-    overlayHistoryActiveRef.current = false;
-    closeAllOverlaysState();
-    const { preservedOfflineData, pendingCount: remainingPending } = await onExpireSession();
-    clearToasts();
-    showToast({
-      message: preservedOfflineData
-        ? `Sesi berakhir. ${remainingPending} catatan offline tetap aman di HP — silakan masuk kembali.`
-        : 'Sesi berakhir. Silakan masuk kembali.',
-      tone: 'info',
-    });
-  }, [clearToasts, closeAllOverlaysState, onExpireSession, showToast]);
+  const handleSessionExpired = useCallback(
+    async (customMessage?: string) => {
+      overlayHistoryActiveRef.current = false;
+      closeAllOverlaysState();
+      const { preservedOfflineData, pendingCount: remainingPending } = await onExpireSession();
+      clearToasts();
+      showToast({
+        message:
+          customMessage ??
+          (preservedOfflineData
+            ? `Sesi berakhir. ${remainingPending} catatan offline tetap aman di HP — silakan masuk kembali.`
+            : 'Sesi berakhir. Silakan masuk kembali.'),
+        tone: 'info',
+      });
+    },
+    [clearToasts, closeAllOverlaysState, onExpireSession, showToast],
+  );
 
   const runPushSync = useCallback(async () => {
     lastAutoSyncedIdRef.current = latestRetryableIdRef.current;
@@ -360,11 +356,23 @@ function AuthenticatedWorkspace({
         await handleSessionExpired();
         return;
       }
+      if (pushResult.accountDisabled) {
+        await handleSessionExpired(
+          'Akun warung sedang dinonaktifkan oleh Admin. Data offline tetap aman di HP.',
+        );
+        return;
+      }
 
       const pullResult = await pullCloud();
       if (!active) return;
       if (pullResult.error === 'HTTP 401') {
         await handleSessionExpired();
+        return;
+      }
+      if (pullResult.accountDisabled) {
+        await handleSessionExpired(
+          'Akun warung sedang dinonaktifkan oleh Admin. Data offline tetap aman di HP.',
+        );
         return;
       }
 
@@ -396,11 +404,22 @@ function AuthenticatedWorkspace({
         await handleSessionExpired();
         return;
       }
+      if (pushResult.accountDisabled) {
+        await handleSessionExpired(
+          'Akun warung sedang dinonaktifkan oleh Admin. Data offline tetap aman di HP.',
+        );
+        return;
+      }
 
       if (pushResult.syncedCount > 0) {
         showToast({
           message: `${pushResult.syncedCount} catatan tersinkron otomatis`,
           tone: 'success',
+        });
+      } else if (pushResult.quotaExceeded) {
+        showToast({
+          message: 'Kuota penyimpanan penuh. Periksa detailnya di Pengaturan Akun.',
+          tone: 'danger',
         });
       }
 
@@ -409,6 +428,12 @@ function AuthenticatedWorkspace({
 
       if (pullResult.error === 'HTTP 401') {
         await handleSessionExpired();
+        return;
+      }
+      if (pullResult.accountDisabled) {
+        await handleSessionExpired(
+          'Akun warung sedang dinonaktifkan oleh Admin. Data offline tetap aman di HP.',
+        );
         return;
       }
 
@@ -458,6 +483,15 @@ function AuthenticatedWorkspace({
         if (!active) return;
         if (pushResult.error === 'HTTP 401') {
           await handleSessionExpired();
+        } else if (pushResult.accountDisabled) {
+          await handleSessionExpired(
+            'Akun warung sedang dinonaktifkan oleh Admin. Data offline tetap aman di HP.',
+          );
+        } else if (pushResult.quotaExceeded) {
+          showToast({
+            message: 'Kuota penyimpanan warung penuh. Periksa di Pengaturan Akun.',
+            tone: 'danger',
+          });
         }
       })();
     }, 650);
@@ -466,7 +500,7 @@ function AuthenticatedWorkspace({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [handleSessionExpired, isOnline, isSyncing, latestRetryableId, runPushSync]);
+  }, [handleSessionExpired, isOnline, isSyncing, latestRetryableId, runPushSync, showToast]);
 
   const handleLogoutConfirm = async () => {
     if (isLoggingOut) return;
@@ -506,10 +540,30 @@ function AuthenticatedWorkspace({
       await handleSessionExpired();
       return;
     }
+    if (pushResult.accountDisabled) {
+      await handleSessionExpired(
+        'Akun warung sedang dinonaktifkan oleh Admin. Data offline tetap aman di HP.',
+      );
+      return;
+    }
 
     const pullResult = await pullCloud();
     if (pullResult.error === 'HTTP 401') {
       await handleSessionExpired();
+      return;
+    }
+    if (pullResult.accountDisabled) {
+      await handleSessionExpired(
+        'Akun warung sedang dinonaktifkan oleh Admin. Data offline tetap aman di HP.',
+      );
+      return;
+    }
+
+    if (pushResult.quotaExceeded) {
+      showToast({
+        message: 'Kuota penyimpanan penuh. Cek detail item gagal di Pengaturan Akun.',
+        tone: 'danger',
+      });
       return;
     }
 
@@ -554,12 +608,13 @@ function AuthenticatedWorkspace({
           <PengaturanAkunScreen
             key="pengaturan"
             session={session}
+            adminWhatsapp={adminWhatsapp}
             onBack={() => goBack({ name: 'beranda' })}
             onSessionUpdated={onSetSession}
             onUpdateNamaLokal={onUpdateNamaWarung}
             onManualSync={handleManualSync}
             onRequestLogout={() => setLogoutConfirmOpen(true)}
-            onSessionExpired={handleSessionExpired}
+            onSessionExpired={() => handleSessionExpired()}
           />
         ) : route.name === 'catat-kasbon-baru' ? (
           <CatatKasbonScreen
@@ -610,6 +665,7 @@ function AuthenticatedWorkspace({
         ) : route.name === 'detail-pelanggan' ? (
           <DetailPelangganScreen
             key={`detail-pelanggan-${route.idPelanggan}`}
+            warungName={session.namaWarung}
             idPelanggan={route.idPelanggan}
             onBack={() => goBack({ name: 'beranda' })}
             onCatatKasbon={(pelanggan) => {
@@ -668,14 +724,9 @@ function AuthenticatedWorkspace({
         onManualSync={handleManualSync}
         onOpenRekap={() => navigateTo({ name: 'rekap-mingguan' })}
         onOpenSettings={() => navigateTo({ name: 'pengaturan' })}
-        onOpenTheme={() => setThemeSheetOpen(true)}
         onOpenAbout={() => setAboutOpen(true)}
         onRequestLogout={() => setLogoutConfirmOpen(true)}
       />
-
-      {themeSheetOpen ? (
-        <ThemePickerSheetContainer onClose={() => setThemeSheetOpen(false)} />
-      ) : null}
 
       <AboutAppModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
 
@@ -699,35 +750,68 @@ function KasboninRoot() {
   }, []);
   const {
     session,
+    adminWhatsapp,
     isLoading,
     isAuthenticated,
     setSession,
+    setAdminSession,
+    clearAdminSession,
     updateNamaWarung,
     refreshSession,
     clearSession,
     expireSession,
   } = useWarungSession();
-  const { toasts, dismissToast } = useToast();
-  const [hasPendingRecovery, setHasPendingRecovery] = useState(
-    () => loadPendingRecovery() !== null,
-  );
+  const { toasts, showToast, clearToasts, dismissToast } = useToast();
 
-  useEffect(() => {
-    if (isLoading || !session) return;
-    const pending = loadPendingRecovery();
-    if (pending && pending.warung.idWarung !== session.idWarung) {
-      clearPendingRecovery();
-      setHasPendingRecovery(false);
+  const handleAuthenticated = async (result: AuthLoginResponse) => {
+    if (result.role === 'admin' && result.admin) {
+      setAdminSession({
+        role: 'admin',
+        email: result.admin.email,
+        loggedInAt: new Date().toISOString(),
+      });
+      return;
     }
-  }, [isLoading, session]);
 
-  const handleAuthenticated = async (warung: WarungProfile) => {
-    clearPendingRecovery();
-    setHasPendingRecovery(false);
-    await setSession({
-      idWarung: warung.idWarung,
-      namaWarung: warung.namaWarung,
-      loggedInAt: new Date().toISOString(),
+    if (result.role === 'warung' && result.warung) {
+      await setSession({
+        role: 'warung',
+        idWarung: result.warung.idWarung,
+        namaWarung: result.warung.namaWarung,
+        email: result.warung.email,
+        nomorWa: result.warung.nomorWa,
+        isActive: result.warung.isActive,
+        accountStatus: result.warung.accountStatus,
+        loggedInAt: new Date().toISOString(),
+      });
+      // Ambil info adminWhatsapp privat (bila diisi Admin) setelah login warung
+      void refreshSession();
+    }
+  };
+
+  const handleAdminLogout = async () => {
+    try {
+      if (syncManager.cekKoneksi()) {
+        await logoutWarung();
+      }
+    } catch {
+      // Tetap akhiri sesi Admin di UI tanpa menyentuh IndexedDB warung
+    } finally {
+      clearAdminSession();
+      clearToasts();
+      showToast({
+        message: 'Berhasil keluar dari Panel Admin',
+        tone: 'success',
+      });
+    }
+  };
+
+  const handleAdminSessionExpired = async () => {
+    clearAdminSession();
+    clearToasts();
+    showToast({
+      message: 'Sesi Admin telah berakhir (maks. 24 jam). Silakan masuk kembali.',
+      tone: 'info',
     });
   };
 
@@ -738,15 +822,24 @@ function KasboninRoot() {
           <div className="flex flex-col items-center gap-3 text-center">
             <AppLogo size="md" />
             <p className="m-0 text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-              Memuat sesi warung...
+              Memuat sesi...
             </p>
           </div>
         </AppShell>
-      ) : !isAuthenticated || !session || hasPendingRecovery ? (
+      ) : !isAuthenticated || !session ? (
         <AuthFlow onAuthenticated={handleAuthenticated} />
+      ) : isAdminSession(session) ? (
+        <Suspense fallback={<AdminLoadingFallback />}>
+          <AdminWorkspace
+            session={session}
+            onLogout={handleAdminLogout}
+            onSessionExpired={handleAdminSessionExpired}
+          />
+        </Suspense>
       ) : (
         <AuthenticatedWorkspace
           session={session}
+          adminWhatsapp={adminWhatsapp}
           onSetSession={setSession}
           onUpdateNamaWarung={updateNamaWarung}
           onRefreshSession={refreshSession}

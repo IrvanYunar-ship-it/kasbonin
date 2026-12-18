@@ -16,7 +16,8 @@ import {
 import { localDb } from '../../db/localDb';
 import { triggerHaptic, useToast } from '../../hooks';
 import { catatTransaksi } from '../../services/kasbonService';
-import { formatRupiah } from '../../services/saldo';
+import { formatRupiah, hitungStatusTenggatDenda } from '../../services/saldo';
+import { BuktiBayarUploader } from './BuktiBayarUploader';
 import {
   addQuickNominal,
   BAYAR_QUICK_CHIPS,
@@ -54,16 +55,24 @@ export function BayarCicilScreen({
   const [nominal, setNominal] = useState(0);
   const [catatan, setCatatan] = useState('');
   const [tanggal, setTanggal] = useState(initialTanggal);
+  const [buktiBayar, setBuktiBayar] = useState<{ dataUrl?: string; sizeBytes?: number }>({});
   const [errors, setErrors] = useState<BayarFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
 
-  const isDirty = isTransaksiFormDirty({
-    nominal,
-    catatan,
-    tanggal,
-    initialTanggal,
-  });
+  const tenggat = useMemo(
+    () => (pelanggan ? hitungStatusTenggatDenda(pelanggan) : null),
+    [pelanggan],
+  );
+  const maxBayar = tenggat ? tenggat.totalTagihan : (pelanggan?.sisaUtang ?? 0);
+
+  const isDirty =
+    isTransaksiFormDirty({
+      nominal,
+      catatan,
+      tanggal,
+      initialTanggal,
+    }) || Boolean(buktiBayar.dataUrl);
 
   const handleBack = () => {
     if (isSubmitting) return;
@@ -75,18 +84,18 @@ export function BayarCicilScreen({
   };
 
   const handleBayarLunas = () => {
-    if (!pelanggan || pelanggan.sisaUtang <= 0) return;
+    if (!pelanggan || maxBayar <= 0) return;
     triggerHaptic(8);
-    setNominal(pelanggan.sisaUtang);
+    setNominal(maxBayar);
     if (errors.nominal) {
       setErrors((prev) => ({ ...prev, nominal: undefined }));
     }
   };
 
   const handleQuickAdd = (delta: number) => {
-    if (!pelanggan || pelanggan.sisaUtang <= 0) return;
+    if (!pelanggan || maxBayar <= 0) return;
     triggerHaptic(8);
-    setNominal((prev) => Math.min(pelanggan.sisaUtang, addQuickNominal(prev, delta)));
+    setNominal((prev) => Math.min(maxBayar, addQuickNominal(prev, delta)));
     if (errors.nominal) {
       setErrors((prev) => ({ ...prev, nominal: undefined }));
     }
@@ -98,7 +107,7 @@ export function BayarCicilScreen({
 
     const validationErrors = validateBayarForm({
       nominal,
-      sisaUtang: pelanggan.sisaUtang,
+      sisaUtang: maxBayar,
       catatan,
       tanggal,
     });
@@ -111,6 +120,11 @@ export function BayarCicilScreen({
     setIsSubmitting(true);
 
     try {
+      const dendaNominalDibayar =
+        tenggat && tenggat.dendaAktif > 0 && nominal > pelanggan.sisaUtang
+          ? Math.min(tenggat.dendaAktif, nominal - pelanggan.sisaUtang)
+          : 0;
+
       const result = await catatTransaksi({
         idWarung,
         idPelanggan,
@@ -118,6 +132,18 @@ export function BayarCicilScreen({
         nominal,
         catatanBarang: catatan.trim(),
         tanggal: dateInputToStoredTanggal(tanggal),
+        ...(buktiBayar.dataUrl
+          ? {
+              buktiBayarDataUrl: buktiBayar.dataUrl,
+              buktiBayarSizeBytes: buktiBayar.sizeBytes,
+            }
+          : {}),
+        ...(dendaNominalDibayar > 0
+          ? {
+              dendaNominalDibayar,
+              ...(tenggat?.dendaKeterangan ? { dendaKeterangan: tenggat.dendaKeterangan } : {}),
+            }
+          : {}),
       });
 
       const isPaidOff = result.pelanggan.status === 'lunas';
@@ -186,9 +212,9 @@ export function BayarCicilScreen({
   }
 
   const isAlreadyLunas = pelanggan.sisaUtang <= 0;
-  const isFullPayoff = !isAlreadyLunas && nominal > 0 && nominal === pelanggan.sisaUtang;
+  const isFullPayoff = !isAlreadyLunas && nominal > 0 && nominal === maxBayar;
   const showPayoffFeedback =
-    !isAlreadyLunas && !errors.nominal && nominal > 0 && nominal <= pelanggan.sisaUtang;
+    !isAlreadyLunas && !errors.nominal && nominal > 0 && nominal <= maxBayar;
   const submitLabel = isAlreadyLunas
     ? 'Sudah Lunas'
     : isFullPayoff
@@ -263,14 +289,19 @@ export function BayarCicilScreen({
 
         <div className="shrink-0 text-right">
           <div className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
-            Sisa Kasbon
+            {tenggat && tenggat.dendaAktif > 0 ? 'Total Tagihan' : 'Sisa Kasbon'}
           </div>
           <div
             className="text-sm font-extrabold tabular"
-            style={{ color: pelanggan.sisaUtang > 0 ? 'var(--debt)' : 'var(--paid)' }}
+            style={{ color: maxBayar > 0 ? 'var(--debt)' : 'var(--paid)' }}
           >
-            {formatRupiah(pelanggan.sisaUtang)}
+            {formatRupiah(maxBayar)}
           </div>
+          {tenggat && tenggat.dendaAktif > 0 ? (
+            <div className="text-[10px] font-medium tabular" style={{ color: 'var(--text-secondary)' }}>
+              {`Pokok ${formatRupiah(pelanggan.sisaUtang)} + Denda ${formatRupiah(tenggat.dendaAktif)}`}
+            </div>
+          ) : null}
         </div>
       </ClayCard>
 
@@ -332,9 +363,9 @@ export function BayarCicilScreen({
                     color: 'var(--text-secondary)',
                   }}
                 >
-                  <span className="font-medium">Sisa kasbon setelah bayar</span>
+                  <span className="font-medium">Sisa tagihan setelah bayar</span>
                   <strong className="font-extrabold tabular" style={{ color: 'var(--text-primary)' }}>
-                    {formatRupiah(pelanggan.sisaUtang - nominal)}
+                    {formatRupiah(Math.max(0, maxBayar - nominal))}
                   </strong>
                 </div>
               )
@@ -343,20 +374,24 @@ export function BayarCicilScreen({
             <div className="flex flex-col gap-2">
               <QuickChip
                 variant="paid"
-                active={!isAlreadyLunas && nominal === pelanggan.sisaUtang}
+                active={!isAlreadyLunas && nominal === maxBayar}
                 disabled={isSubmitting || isAlreadyLunas}
                 className="w-full"
                 onClick={handleBayarLunas}
               >
-                {isAlreadyLunas ? 'Bayar Lunas' : `Bayar Lunas · ${formatRupiah(pelanggan.sisaUtang)}`}
+                {isAlreadyLunas
+                  ? 'Bayar Lunas'
+                  : tenggat && tenggat.dendaAktif > 0
+                    ? `Bayar Lunas (Pokok + Denda) · ${formatRupiah(maxBayar)}`
+                    : `Bayar Lunas · ${formatRupiah(maxBayar)}`}
               </QuickChip>
 
               <div className="grid grid-cols-3 gap-2">
                 {BAYAR_QUICK_CHIPS.map((chip) => {
                   const chipExceeds =
                     isAlreadyLunas ||
-                    nominal >= pelanggan.sisaUtang ||
-                    (nominal === 0 && chip.amount > pelanggan.sisaUtang);
+                    nominal >= maxBayar ||
+                    (nominal === 0 && chip.amount > maxBayar);
                   return (
                     <QuickChip
                       key={chip.label}
@@ -386,6 +421,13 @@ export function BayarCicilScreen({
               }
             }}
             error={errors.catatan}
+            disabled={isSubmitting || isAlreadyLunas}
+          />
+
+          <BuktiBayarUploader
+            dataUrl={buktiBayar.dataUrl}
+            sizeBytes={buktiBayar.sizeBytes}
+            onChange={setBuktiBayar}
             disabled={isSubmitting || isAlreadyLunas}
           />
 

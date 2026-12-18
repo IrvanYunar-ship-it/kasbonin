@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEVELOPER_TEAM,
+  detectProfilChanges,
   formatLastSynced,
   validateChangePasswordForm,
   validateNamaWarung,
-  validateRecoveryPassword,
+  validateProfilWarungForm,
 } from './settingsUtils';
 
 describe('settingsUtils', () => {
@@ -43,13 +44,83 @@ describe('settingsUtils', () => {
     });
   });
 
+  describe('validateProfilWarungForm', () => {
+    const current = {
+      namaWarung: 'Warung Nusantara',
+      email: 'warung@email.com',
+      nomorWa: '6281234567890',
+    };
+
+    it('allows changing nama warung alone without requiring current password', () => {
+      const changes = detectProfilChanges(
+        { namaWarung: 'Warung Maju', email: 'warung@email.com', nomorWa: '081234567890' },
+        current,
+      );
+      expect(changes.namaChanged).toBe(true);
+      expect(changes.emailChanged).toBe(false);
+      expect(changes.waChanged).toBe(false);
+      expect(changes.requiresPassword).toBe(false);
+
+      expect(
+        validateProfilWarungForm(
+          {
+            namaWarung: 'Warung Maju',
+            email: 'warung@email.com',
+            ulangiEmail: '',
+            nomorWa: '081234567890',
+            passwordSaatIni: '',
+          },
+          current,
+        ),
+      ).toEqual({});
+    });
+
+    it('requires email confirmation and current password when email changes', () => {
+      expect(
+        validateProfilWarungForm(
+          {
+            namaWarung: 'Warung Nusantara',
+            email: 'baru@email.com',
+            ulangiEmail: 'beda@email.com',
+            nomorWa: '081234567890',
+            passwordSaatIni: '',
+          },
+          current,
+        ),
+      ).toEqual({
+        ulangiEmail: 'Konfirmasi email baru tidak cocok.',
+        passwordSaatIni:
+          'Password saat ini wajib diisi untuk mengubah email atau nomor WhatsApp.',
+      });
+    });
+
+    it('validates WA format and requires current password when WA changes', () => {
+      expect(
+        validateProfilWarungForm(
+          {
+            namaWarung: 'Warung Nusantara',
+            email: 'warung@email.com',
+            ulangiEmail: '',
+            nomorWa: '123',
+            passwordSaatIni: '',
+          },
+          current,
+        ),
+      ).toEqual({
+        nomorWa: 'Format nomor WhatsApp tidak valid (9–15 digit, diawali 08 atau 62).',
+        passwordSaatIni:
+          'Password saat ini wajib diisi untuk mengubah email atau nomor WhatsApp.',
+      });
+    });
+  });
+
   describe('validateChangePasswordForm', () => {
     it('returns no errors when valid', () => {
       expect(
         validateChangePasswordForm({
-          passwordLama: '1234',
-          passwordBaru: '5678',
-          konfirmasiPassword: '5678',
+          passwordLama: '123456',
+          passwordBaru: '654321',
+          konfirmasiPassword: '654321',
         }),
       ).toEqual({});
     });
@@ -58,32 +129,25 @@ describe('settingsUtils', () => {
       expect(
         validateChangePasswordForm({
           passwordLama: '',
-          passwordBaru: '123',
+          passwordBaru: '12345',
           konfirmasiPassword: '',
         }),
       ).toEqual({
         passwordLama: 'Password lama wajib diisi.',
-        passwordBaru: 'Password baru minimal 4 karakter.',
+        passwordBaru: 'Password baru minimal 6 karakter.',
         konfirmasiPassword: 'Konfirmasi password wajib diisi.',
       });
 
       expect(
         validateChangePasswordForm({
-          passwordLama: '1234',
-          passwordBaru: '1234',
-          konfirmasiPassword: '9999',
+          passwordLama: '123456',
+          passwordBaru: '123456',
+          konfirmasiPassword: '999999',
         }),
       ).toEqual({
         passwordBaru: 'Password baru harus berbeda dari password lama.',
         konfirmasiPassword: 'Konfirmasi password tidak cocok.',
       });
-    });
-  });
-
-  describe('validateRecoveryPassword', () => {
-    it('requires current password', () => {
-      expect(validateRecoveryPassword('')).toBe('Password saat ini wajib diisi.');
-      expect(validateRecoveryPassword('rahasia')).toBeUndefined();
     });
   });
 

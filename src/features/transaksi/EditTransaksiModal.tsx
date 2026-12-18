@@ -5,6 +5,7 @@ import { useToast } from '../../hooks';
 import { editTransaksi, hapusTransaksi, pulihkanTransaksi } from '../../services/kasbonService';
 import { formatRupiah } from '../../services/saldo';
 import type { Pelanggan, Transaksi } from '../../types/domain';
+import { BuktiBayarUploader } from './BuktiBayarUploader';
 import { KasbonItemListEditor } from './KasbonItemListEditor';
 import { KasbonModeTabs } from './KasbonModeTabs';
 import {
@@ -48,6 +49,7 @@ export function EditTransaksiModal({
   const [nominal, setNominal] = useState(0);
   const [catatanBarang, setCatatanBarang] = useState('');
   const [tanggal, setTanggal] = useState(() => getTodayDateInputValue());
+  const [buktiBayar, setBuktiBayar] = useState<{ dataUrl?: string; sizeBytes?: number }>({});
   const [errors, setErrors] = useState<EditTransaksiFormErrors>({});
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -66,6 +68,10 @@ export function EditTransaksiModal({
     setNominal(transaksi.nominal);
     setCatatanBarang(transaksi.catatanBarang);
     setTanggal(toDateInputValue(transaksi.tanggal));
+    setBuktiBayar({
+      dataUrl: transaksi.buktiBayarDataUrl,
+      sizeBytes: transaksi.buktiBayarSizeBytes,
+    });
     setErrors({});
   }, [open, transaksi?.idTransaksi]);
 
@@ -142,7 +148,12 @@ export function EditTransaksiModal({
       await editTransaksi(transaksi.idTransaksi, {
         nominal,
         catatanBarang: catatanBarang.trim(),
-        ...(isUtang ? { items: null } : {}),
+        ...(isUtang
+          ? { items: null }
+          : {
+              buktiBayarDataUrl: buktiBayar.dataUrl ?? null,
+              buktiBayarSizeBytes: buktiBayar.dataUrl ? (buktiBayar.sizeBytes ?? null) : null,
+            }),
         tanggal: dateInputToStoredTanggal(tanggal),
       });
       onClose();
@@ -310,6 +321,15 @@ export function EditTransaksiModal({
               />
             </>
           )}
+
+          {!isUtang ? (
+            <BuktiBayarUploader
+              dataUrl={buktiBayar.dataUrl}
+              sizeBytes={buktiBayar.sizeBytes}
+              onChange={setBuktiBayar}
+              disabled={busy}
+            />
+          ) : null}
 
           <ClayInput
             type="date"

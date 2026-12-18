@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react';
-import { BarChart3, ChevronRight, Info, LogOut, Palette, Settings } from 'lucide-react';
+import { BarChart3, ChevronRight, Info, LogOut, Settings } from 'lucide-react';
 import { ConnectionBadge } from '../../components/layout';
 import { AppLogo, ClayButton, ClayCard, useBodyScrollLock } from '../../components/ui';
-import { useOnlineStatus, useTheme, useToast } from '../../hooks';
+import { useOnlineStatus, useToast } from '../../hooks';
 
 export interface SidebarDrawerProps {
   open: boolean;
@@ -11,7 +11,6 @@ export interface SidebarDrawerProps {
   onManualSync?: () => void | Promise<void>;
   onOpenRekap: () => void;
   onOpenSettings: () => void;
-  onOpenTheme: () => void;
   onOpenAbout: () => void;
   onRequestLogout: () => void;
 }
@@ -35,15 +34,15 @@ function SidebarMenuRow({
     <button
       type="button"
       onClick={onClick}
-      className="clay-press w-full px-3.5 py-3 flex items-center justify-between gap-3 text-left cursor-pointer bg-transparent hover:bg-[var(--bg-subtle)] transition"
+      className="clay-press w-full px-3.5 py-3 flex items-center justify-between gap-3 text-left cursor-pointer bg-transparent hover:bg-[var(--bg-hover)] transition"
       style={{
         color: 'var(--text-primary)',
-        borderTop: hasDivider ? '1px solid var(--border-input)' : 'none',
+        borderTop: hasDivider ? '1px solid var(--border)' : 'none',
       }}
     >
       <div className="flex items-center gap-3 min-w-0 flex-1">
         <span
-          className="w-9 h-9 rounded-[12px] inline-flex items-center justify-center shrink-0"
+          className="w-9 h-9 rounded-[10px] inline-flex items-center justify-center shrink-0"
           style={{
             background: 'var(--primary-tint)',
             color: 'var(--primary)',
@@ -75,15 +74,12 @@ export function SidebarDrawer({
   onManualSync,
   onOpenRekap,
   onOpenSettings,
-  onOpenTheme,
   onOpenAbout,
   onRequestLogout,
 }: SidebarDrawerProps) {
   useBodyScrollLock(open);
-  const { theme, themes } = useTheme();
   const { isOnline, isSyncing, pendingCount, failedCount } = useOnlineStatus();
   const { showToast } = useToast();
-  const activeTheme = themes.find((item) => item.id === theme) ?? themes[0];
 
   const canTapSyncBadge = !isSyncing && (!isOnline || pendingCount > 0 || failedCount > 0);
   const handleSyncBadgeClick = () => {
@@ -207,7 +203,7 @@ export function SidebarDrawer({
       }}
     >
       <div
-        className="w-full sm:max-w-[390px] h-full sm:h-[min(844px,calc(100dvh-3rem))] flex sm:rounded-[34px] overflow-hidden"
+        className="w-full sm:max-w-[390px] h-full sm:h-[min(844px,calc(100dvh-3rem))] flex sm:rounded-[24px] overflow-hidden"
         onClick={(event) => {
           if (event.target === event.currentTarget) {
             onClose();
@@ -224,10 +220,10 @@ export function SidebarDrawer({
           onTouchCancel={handleTouchCancel}
           className={`${
             hasDragged ? '' : 'animate-drawer-in '
-          }w-[300px] max-w-[85%] h-full flex flex-col justify-between overflow-y-auto`}
+          }w-[292px] max-w-[85%] h-full flex flex-col justify-between overflow-y-auto`}
           style={{
             background: 'var(--bg-app)',
-            borderRight: '1.5px solid var(--border-clay)',
+            borderRight: '1px solid var(--border)',
             boxShadow: 'var(--clay-popover-shadow)',
             color: 'var(--text-primary)',
             touchAction: 'pan-y',
@@ -241,11 +237,10 @@ export function SidebarDrawer({
         >
           <div>
             <div
-              className="px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-4 rounded-br-[24px]"
+              className="px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-4"
               style={{
                 background: 'var(--brand-grad)',
                 color: 'var(--text-on-brand)',
-                boxShadow: 'var(--clay-hero-shadow)',
               }}
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -297,7 +292,7 @@ export function SidebarDrawer({
                   <SidebarMenuRow
                     icon={<Settings className="w-4 h-4" />}
                     label="Pengaturan Akun"
-                    subtitle="Profil, sync & keamanan"
+                    subtitle="Profil, tampilan & keamanan"
                     hasDivider
                     onClick={() => {
                       onClose();
@@ -308,38 +303,11 @@ export function SidebarDrawer({
               </section>
 
               <section className="flex flex-col gap-1.5">
-                <h2
-                  className="m-0 px-1 text-[11px] font-bold uppercase tracking-wider"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  Preferensi
-                </h2>
                 <ClayCard padding="none" className="overflow-hidden">
-                  <SidebarMenuRow
-                    icon={<Palette className="w-4 h-4" />}
-                    label="Tampilan & Tema"
-                    subtitle={
-                      <>
-                        <span
-                          aria-hidden="true"
-                          data-theme={theme}
-                          className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
-                          style={{ background: 'var(--brand-grad)' }}
-                        />
-                        <span className="truncate">{activeTheme?.label ?? 'Violet Pink'}</span>
-                      </>
-                    }
-                    onClick={() => {
-                      onClose();
-                      onOpenTheme();
-                    }}
-                  />
-
                   <SidebarMenuRow
                     icon={<Info className="w-4 h-4" />}
                     label="Tentang Aplikasi"
                     subtitle="Versi 1.0 · Kelompok 2 RPL"
-                    hasDivider
                     onClick={() => {
                       onClose();
                       onOpenAbout();
@@ -353,7 +321,7 @@ export function SidebarDrawer({
           <div
             className="px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-4"
             style={{
-              borderTop: '1px solid var(--border-input)',
+              borderTop: '1px solid var(--border)',
             }}
           >
             <ClayButton

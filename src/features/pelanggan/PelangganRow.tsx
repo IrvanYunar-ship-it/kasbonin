@@ -1,6 +1,6 @@
-import { ArrowUpRight, Check } from 'lucide-react';
+import { ArrowUpRight, CalendarClock, Check } from 'lucide-react';
 import { AvatarSquircle, Badge, pickAvatarTone } from '../../components/ui';
-import { formatRupiah } from '../../services/saldo';
+import { formatRupiah, hitungStatusTenggatDenda } from '../../services/saldo';
 import type { Pelanggan } from '../../types/domain';
 import { formatShortDate, getPelangganDisplayStatus } from './pelangganUtils';
 import { useLongPress } from './useLongPress';
@@ -33,6 +33,21 @@ export function PelangganRow({
 
   const subtitle = latestNote || pelanggan.catatan || 'Belum ada catatan transaksi';
   const displayStatus = getPelangganDisplayStatus(pelanggan);
+  const tenggat =
+    displayStatus === 'belum_lunas' && pelanggan.jatuhTempo
+      ? hitungStatusTenggatDenda(pelanggan)
+      : null;
+
+  const tenggatLabel =
+    tenggat && tenggat.perluPengingat
+      ? tenggat.status === 'lewat'
+        ? `Lewat ${tenggat.hariTerlambat} hari${
+            tenggat.dendaAktif > 0 ? ` · +Denda ${formatRupiah(tenggat.dendaAktif)}` : ''
+          }`
+        : tenggat.status === 'jatuh_tempo'
+          ? 'Jatuh tempo hari ini'
+          : `Tenggat ${tenggat.hariMenujuTenggat} hari lagi`
+      : null;
 
   const content = (
     <>
@@ -79,6 +94,20 @@ export function PelangganRow({
         >
           {subtitle}
         </div>
+        {tenggatLabel ? (
+          <div
+            className="inline-flex items-center gap-1 text-[11px] font-semibold truncate mt-0.5 max-w-full tabular"
+            style={{
+              color:
+                tenggat?.status === 'lewat' || tenggat?.status === 'jatuh_tempo'
+                  ? 'var(--debt)'
+                  : 'var(--warning, var(--text-secondary))',
+            }}
+          >
+            <CalendarClock className="w-3 h-3 shrink-0" />
+            <span className="truncate">{tenggatLabel}</span>
+          </div>
+        ) : null}
       </div>
 
       <div className="shrink-0 text-right flex flex-col items-end gap-0.5">

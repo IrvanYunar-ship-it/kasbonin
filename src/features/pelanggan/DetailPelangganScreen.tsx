@@ -4,10 +4,13 @@ import {
   ArrowDownLeft,
   ArrowLeft,
   ArrowUpRight,
+  CalendarClock,
   Check,
   CheckSquare,
   ChevronRight,
   Clock,
+  Image as ImageIcon,
+  MessageCircle,
   Pencil,
   ReceiptText,
   Trash2,
@@ -27,16 +30,28 @@ import {
 import { localDb } from '../../db/localDb';
 import { triggerHaptic, useToast } from '../../hooks';
 import {
+  aturTenggatPelanggan,
+  bebaskanDendaPelanggan,
   editPelanggan,
   hapusPelanggan,
   hapusTransaksiMassal,
 } from '../../services/kasbonService';
-import { formatRupiah, hitungUlangSaldo, splitRupiah } from '../../services/saldo';
-import type { Pelanggan, Transaksi } from '../../types/domain';
+import { defaultNotaPrinter, formatTanggalCetak } from '../../services/notaPrinter';
+import {
+  formatRupiah,
+  hitungStatusTenggatDenda,
+  hitungUlangSaldo,
+  isValidNomorWa,
+  normalisasiNomorWa,
+  splitRupiah,
+} from '../../services/saldo';
+import type { DendaSkema, Pelanggan, Transaksi } from '../../types/domain';
+import { TenggatDendaFields } from '../transaksi';
 import { formatFullDate } from './pelangganUtils';
 import { useLongPress } from './useLongPress';
 
 export interface DetailPelangganScreenProps {
+  warungName?: string;
   idPelanggan: string;
   onBack: () => void;
   onCatatKasbon: (pelanggan: Pelanggan) => void;
@@ -52,6 +67,7 @@ interface TransaksiRowProps {
   hasDivider: boolean;
   onClick: () => void;
   onLongPress: () => void;
+  onPreviewBukti?: (tx: Transaksi) => void;
 }
 
 function TransaksiRow({
@@ -61,6 +77,7 @@ function TransaksiRow({
   hasDivider,
   onClick,
   onLongPress,
+  onPreviewBukti,
 }: TransaksiRowProps) {
   const longPressHandlers = useLongPress({
     disabled: selectionMode,
@@ -156,14 +173,34 @@ function TransaksiRow({
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          <span
-            className="text-xs font-normal tabular truncate flex-1 min-w-0"
-            style={{ color: 'var(--text-secondary)' }}
-          >
-            {`${formatFullDate(tx.tanggal)} · ${isUtang ? 'Kasbon' : 'Bayar'}${
-              itemCount > 0 ? ` · ${itemCount} barang` : ''
-            }`}
-          </span>
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+            <span
+              className="text-xs font-normal tabular truncate"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              {`${formatFullDate(tx.tanggal)} · ${isUtang ? (tx.isDenda ? 'Denda' : 'Kasbon') : 'Bayar'}${
+                itemCount > 0 ? ` · ${itemCount} barang` : ''
+              }`}
+            </span>
+            {!selectionMode && tx.buktiBayarDataUrl && onPreviewBukti ? (
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onPreviewBukti(tx);
+                }}
+                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 cursor-pointer"
+                style={{
+                  background: 'var(--primary-tint)',
+                  color: 'var(--primary)',
+                  border: '1px solid var(--border-input)',
+                }}
+              >
+                <ImageIcon className="w-3 h-3" />
+                <span>Bukti</span>
+              </button>
+            ) : null}
+          </div>
           {!selectionMode ? (
             <ChevronRight className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
           ) : null}
@@ -174,6 +211,7 @@ function TransaksiRow({
 }
 
 export function DetailPelangganScreen({
+  warungName = 'Warung',
   idPelanggan,
   onBack,
   onCatatKasbon,
@@ -207,12 +245,27 @@ export function DetailPelangganScreen({
   );
 
   const saldoSummary = useMemo(() => hitungUlangSaldo(transaksiList), [transaksiList]);
+  const tenggat = useMemo(
+    () => (pelanggan ? hitungStatusTenggatDenda(pelanggan) : null),
+    [pelanggan],
+  );
 
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editNama, setEditNama] = useState('');
+  const [editNomorWa, setEditNomorWa] = useState('');
   const [editCatatan, setEditCatatan] = useState('');
   const [editNamaError, setEditNamaError] = useState<string | undefined>(undefined);
+  const [editNomorWaError, setEditNomorWaError] = useState<string | undefined>(undefined);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
+
+  const [tenggatModalOpen, setTenggatModalOpen] = useState(false);
+  const [formJatuhTempo, setFormJatuhTempo] = useState('');
+  const [formDendaNominal, setFormDendaNominal] = useState(0);
+  const [formDendaSkema, setFormDendaSkema] = useState<DendaSkema>('sekali');
+  const [formDendaKeterangan, setFormDendaKeterangan] = useState('');
+  const [isSavingTenggat, setIsSavingTenggat] = useState(false);
+
+  const [previewBuktiTx, setPreviewBuktiTx] = useState<Transaksi | null>(null);
 
   const [confirmDeletePelanggan, setConfirmDeletePelanggan] = useState(false);
   const [isDeletingPelanggan, setIsDeletingPelanggan] = useState(false);
@@ -225,9 +278,83 @@ export function DetailPelangganScreen({
   const openEditModal = () => {
     if (!pelanggan) return;
     setEditNama(pelanggan.nama);
+    setEditNomorWa(pelanggan.nomorWa ?? '');
     setEditCatatan(pelanggan.catatan);
     setEditNamaError(undefined);
+    setEditNomorWaError(undefined);
     setEditModalOpen(true);
+  };
+
+  const openTenggatModal = () => {
+    if (!pelanggan) return;
+    setFormJatuhTempo(pelanggan.jatuhTempo ? pelanggan.jatuhTempo.slice(0, 10) : '');
+    setFormDendaNominal(pelanggan.dendaNominal ?? 0);
+    setFormDendaSkema(pelanggan.dendaSkema ?? 'sekali');
+    setFormDendaKeterangan(pelanggan.dendaKeterangan ?? '');
+    setTenggatModalOpen(true);
+  };
+
+  const handleSaveTenggat = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!pelanggan || isSavingTenggat) return;
+    setIsSavingTenggat(true);
+    try {
+      await aturTenggatPelanggan(pelanggan.idPelanggan, {
+        jatuhTempo: formJatuhTempo ? formJatuhTempo : null,
+        dendaNominal: formJatuhTempo && formDendaNominal > 0 ? formDendaNominal : null,
+        dendaSkema: formJatuhTempo && formDendaNominal > 0 ? formDendaSkema : null,
+        dendaKeterangan:
+          formJatuhTempo && formDendaNominal > 0 && formDendaKeterangan.trim()
+            ? formDendaKeterangan.trim()
+            : null,
+      });
+      setTenggatModalOpen(false);
+      showToast({
+        message: formJatuhTempo ? 'Tenggat & denda diperbarui' : 'Tenggat dihapus',
+        tone: 'success',
+      });
+    } catch (error) {
+      showToast({
+        message: error instanceof Error ? error.message : 'Gagal menyimpan tenggat.',
+        tone: 'danger',
+      });
+    } finally {
+      setIsSavingTenggat(false);
+    }
+  };
+
+  const handleToggleBebaskanDenda = async () => {
+    if (!pelanggan || isSavingTenggat) return;
+    setIsSavingTenggat(true);
+    try {
+      const nextValue = !pelanggan.dendaDibebaskan;
+      await bebaskanDendaPelanggan(pelanggan.idPelanggan, nextValue);
+      setTenggatModalOpen(false);
+      showToast({
+        message: nextValue ? 'Denda keterlambatan dibebaskan' : 'Denda diaktifkan kembali',
+        tone: 'success',
+      });
+    } catch (error) {
+      showToast({
+        message: error instanceof Error ? error.message : 'Gagal mengubah status denda.',
+        tone: 'danger',
+      });
+    } finally {
+      setIsSavingTenggat(false);
+    }
+  };
+
+  const handleSendWaReminder = () => {
+    if (!pelanggan) return;
+    const text = defaultNotaPrinter.buatTeksPengingatWa(warungName, pelanggan);
+    const url = defaultNotaPrinter.buatTautanWaPengingat(pelanggan.nomorWa, text);
+    if (typeof window !== 'undefined') {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+    showToast({
+      message: `Membuka WhatsApp untuk ${pelanggan.nama}`,
+      tone: 'info',
+    });
   };
 
   const handleSaveEdit = async (event: FormEvent<HTMLFormElement>) => {
@@ -240,12 +367,20 @@ export function DetailPelangganScreen({
       return;
     }
 
+    const trimmedWa = editNomorWa.trim();
+    if (trimmedWa && !isValidNomorWa(trimmedWa)) {
+      setEditNomorWaError('Format nomor WhatsApp tidak valid (9–15 digit, contoh: 081234567890).');
+      return;
+    }
+
     setEditNamaError(undefined);
+    setEditNomorWaError(undefined);
     setIsSavingEdit(true);
     try {
       await editPelanggan(pelanggan.idPelanggan, {
         nama: trimmedNama,
         catatan: editCatatan,
+        nomorWa: trimmedWa ? normalisasiNomorWa(trimmedWa) : null,
       });
       setEditModalOpen(false);
       showToast({
@@ -578,6 +713,19 @@ export function DetailPelangganScreen({
                 disabled={isSavingEdit}
               />
               <ClayInput
+                type="tel"
+                inputMode="tel"
+                label="Nomor WhatsApp (Opsional)"
+                placeholder="081234567890"
+                value={editNomorWa}
+                onChange={(event) => {
+                  setEditNomorWa(event.target.value);
+                  if (editNomorWaError) setEditNomorWaError(undefined);
+                }}
+                error={editNomorWaError}
+                disabled={isSavingEdit}
+              />
+              <ClayInput
                 multiline
                 rows={3}
                 label="Catatan (Opsional)"
@@ -587,6 +735,111 @@ export function DetailPelangganScreen({
                 disabled={isSavingEdit}
               />
             </form>
+          </Modal>
+
+          <Modal
+            open={tenggatModalOpen}
+            onClose={() => {
+              if (!isSavingTenggat) setTenggatModalOpen(false);
+            }}
+            title="Atur Tenggat & Denda"
+            subtitle={pelanggan.nama}
+            footer={
+              <>
+                <ClayButton
+                  variant="secondary"
+                  size="md"
+                  fullWidth
+                  disabled={isSavingTenggat}
+                  onClick={() => setTenggatModalOpen(false)}
+                >
+                  Batal
+                </ClayButton>
+                <ClayButton
+                  type="submit"
+                  form="atur-tenggat-form"
+                  variant="primary"
+                  size="md"
+                  fullWidth
+                  loading={isSavingTenggat}
+                >
+                  Simpan
+                </ClayButton>
+              </>
+            }
+          >
+            <form
+              id="atur-tenggat-form"
+              onSubmit={handleSaveTenggat}
+              noValidate
+              className="flex flex-col gap-3.5"
+            >
+              <TenggatDendaFields
+                jatuhTempo={formJatuhTempo}
+                onChangeJatuhTempo={setFormJatuhTempo}
+                dendaNominal={formDendaNominal}
+                onChangeDendaNominal={setFormDendaNominal}
+                dendaSkema={formDendaSkema}
+                onChangeDendaSkema={setFormDendaSkema}
+                dendaKeterangan={formDendaKeterangan}
+                onChangeDendaKeterangan={setFormDendaKeterangan}
+                disabled={isSavingTenggat}
+              />
+
+              {(pelanggan.dendaNominal ?? 0) > 0 && tenggat?.status === 'lewat' ? (
+                <div className="pt-2" style={{ borderTop: '1px solid var(--border-input)' }}>
+                  <ClayButton
+                    type="button"
+                    variant={pelanggan.dendaDibebaskan ? 'secondary' : 'paid'}
+                    size="sm"
+                    fullWidth
+                    disabled={isSavingTenggat}
+                    onClick={handleToggleBebaskanDenda}
+                  >
+                    {pelanggan.dendaDibebaskan ? 'Aktifkan Denda Kembali' : 'Bebaskan Denda'}
+                  </ClayButton>
+                </div>
+              ) : null}
+            </form>
+          </Modal>
+
+          <Modal
+            open={previewBuktiTx !== null}
+            onClose={() => setPreviewBuktiTx(null)}
+            title="Bukti Pembayaran"
+            subtitle={
+              previewBuktiTx
+                ? `${formatFullDate(previewBuktiTx.tanggal)} · ${formatRupiah(previewBuktiTx.nominal)}`
+                : undefined
+            }
+            footer={
+              <ClayButton variant="secondary" size="md" fullWidth onClick={() => setPreviewBuktiTx(null)}>
+                Tutup
+              </ClayButton>
+            }
+          >
+            {previewBuktiTx?.buktiBayarDataUrl ? (
+              <div className="flex flex-col gap-2.5">
+                <div
+                  className="rounded-[12px] overflow-hidden flex items-center justify-center"
+                  style={{
+                    background: 'var(--bg-subtle)',
+                    border: '1px solid var(--border-input)',
+                  }}
+                >
+                  <img
+                    src={previewBuktiTx.buktiBayarDataUrl}
+                    alt="Foto bukti pembayaran"
+                    className="max-h-[60vh] w-auto max-w-full object-contain"
+                  />
+                </div>
+                {previewBuktiTx.buktiBayarSizeBytes ? (
+                  <p className="m-0 text-xs text-center tabular" style={{ color: 'var(--text-muted)' }}>
+                    {`Ukuran tersimpan: ${Math.max(1, Math.round(previewBuktiTx.buktiBayarSizeBytes / 1024))} KB`}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
           </Modal>
 
           <ConfirmDialog
@@ -742,6 +995,84 @@ export function DetailPelangganScreen({
         ) : null}
       </ClayCard>
 
+      {!isLunas || tenggat?.hasJatuhTempo ? (
+        <ClayCard padding="sm" className="flex flex-col gap-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2 min-w-0">
+              <CalendarClock
+                className="w-4 h-4 shrink-0 mt-0.5"
+                style={{
+                  color:
+                    tenggat?.status === 'lewat' || tenggat?.status === 'jatuh_tempo'
+                      ? 'var(--debt)'
+                      : 'var(--primary)',
+                }}
+              />
+              <div className="min-w-0">
+                <div
+                  className="text-xs font-bold"
+                  style={{
+                    color:
+                      tenggat?.status === 'lewat' || tenggat?.status === 'jatuh_tempo'
+                        ? 'var(--debt)'
+                        : 'var(--text-primary)',
+                  }}
+                >
+                  {!tenggat?.hasJatuhTempo
+                    ? 'Belum ada tenggat jatuh tempo'
+                    : tenggat.status === 'lewat'
+                      ? `Lewat ${tenggat.hariTerlambat} hari (${formatTanggalCetak(
+                          tenggat.jatuhTempoDateKey ?? '',
+                        )})`
+                      : tenggat.status === 'jatuh_tempo'
+                        ? `Jatuh tempo hari ini (${formatTanggalCetak(
+                            tenggat.jatuhTempoDateKey ?? '',
+                          )})`
+                        : `Jatuh tempo ${formatTanggalCetak(tenggat.jatuhTempoDateKey ?? '')}`}
+                </div>
+                {tenggat && tenggat.dendaAktif > 0 ? (
+                  <div className="text-[11px] font-medium tabular mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                    {`Pokok ${formatRupiah(pelanggan.sisaUtang)} + Denda ${formatRupiah(
+                      tenggat.dendaAktif,
+                    )} = `}
+                    <strong style={{ color: 'var(--debt)' }}>
+                      {formatRupiah(tenggat.totalTagihan)}
+                    </strong>
+                  </div>
+                ) : tenggat?.dendaDibebaskan && tenggat.dendaNominal > 0 ? (
+                  <div className="text-[11px] font-medium mt-0.5" style={{ color: 'var(--paid)' }}>
+                    Denda keterlambatan dibebaskan
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <ClayButton
+              variant="secondary"
+              size="sm"
+              fullWidth
+              leftIcon={<CalendarClock className="w-3.5 h-3.5" />}
+              onClick={openTenggatModal}
+            >
+              {tenggat?.hasJatuhTempo ? 'Atur / Denda' : 'Atur Tenggat'}
+            </ClayButton>
+            {!isLunas ? (
+              <ClayButton
+                variant="paid"
+                size="sm"
+                fullWidth
+                leftIcon={<MessageCircle className="w-3.5 h-3.5" />}
+                onClick={handleSendWaReminder}
+              >
+                Ingatkan WA
+              </ClayButton>
+            ) : null}
+          </div>
+        </ClayCard>
+      ) : null}
+
       <section className="flex flex-col gap-2.5">
         <div className="flex items-center justify-between gap-2">
           <h2
@@ -780,6 +1111,7 @@ export function DetailPelangganScreen({
                   }
                 }}
                 onLongPress={() => enterTxSelectionMode(tx.idTransaksi)}
+                onPreviewBukti={(targetTx) => setPreviewBuktiTx(targetTx)}
               />
             ))}
           </ClayCard>

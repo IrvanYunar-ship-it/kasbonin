@@ -11,7 +11,7 @@ import {
   formatTanggalCetak,
   formatTanggalItemNota,
 } from '../../services/notaPrinter';
-import { formatRupiah } from '../../services/saldo';
+import { formatRupiah, hitungStatusTenggatDenda } from '../../services/saldo';
 import { sortTransaksiChronological } from './notaUtils';
 
 export interface PratinjauNotaScreenProps {
@@ -46,8 +46,13 @@ export function PratinjauNotaScreen({
   );
 
   const [copied, setCopied] = useState(false);
-  const [isSavingImage, setIsSavingImage] = useState(false);
+  const [isSavingPdf, setIsSavingPdf] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const tenggat = useMemo(
+    () => (pelanggan ? hitungStatusTenggatDenda(pelanggan, tanggalCetak) : null),
+    [pelanggan, tanggalCetak],
+  );
 
   useEffect(() => {
     return () => {
@@ -84,11 +89,11 @@ export function PratinjauNotaScreen({
     }
   };
 
-  const handleSaveImage = async () => {
-    if (!pelanggan || isSavingImage) return;
-    setIsSavingImage(true);
+  const handleSavePdf = async () => {
+    if (!pelanggan || isSavingPdf) return;
+    setIsSavingPdf(true);
     try {
-      const ok = await defaultNotaPrinter.unduhGambarNota(
+      const ok = await defaultNotaPrinter.unduhPdfNota(
         warungName,
         pelanggan,
         transaksiChrono,
@@ -96,22 +101,22 @@ export function PratinjauNotaScreen({
       );
       if (ok) {
         showToast({
-          message: 'Gambar nota PNG berhasil disimpan',
+          message: 'Nota PDF berhasil disimpan',
           tone: 'success',
         });
       } else {
         showToast({
-          message: 'Gagal membuat gambar nota.',
+          message: 'Gagal membuat PDF nota.',
           tone: 'danger',
         });
       }
     } catch (error) {
       showToast({
-        message: error instanceof Error ? error.message : 'Gagal menyimpan gambar nota.',
+        message: error instanceof Error ? error.message : 'Gagal menyimpan PDF nota.',
         tone: 'danger',
       });
     } finally {
-      setIsSavingImage(false);
+      setIsSavingPdf(false);
     }
   };
 
@@ -123,7 +128,7 @@ export function PratinjauNotaScreen({
       transaksiChrono,
       tanggalCetak,
     );
-    const url = defaultNotaPrinter.buildWhatsAppUrl(text);
+    const url = defaultNotaPrinter.buatTautanWaPengingat(pelanggan.nomorWa, text);
     if (typeof window !== 'undefined') {
       window.open(url, '_blank', 'noopener,noreferrer');
     }
@@ -216,12 +221,12 @@ export function PratinjauNotaScreen({
               variant="secondary"
               size="lg"
               fullWidth
-              loading={isSavingImage}
+              loading={isSavingPdf}
               leftIcon={<Download className="w-4 h-4 shrink-0" />}
               className="px-3.5 text-[13px] whitespace-nowrap"
-              onClick={handleSaveImage}
+              onClick={handleSavePdf}
             >
-              Simpan Gambar
+              Simpan PDF
             </ClayButton>
             <ClayButton
               variant="primary"
@@ -267,6 +272,22 @@ export function PratinjauNotaScreen({
               {formatTanggalCetak(tanggalCetak)}
             </span>
           </div>
+          {tenggat?.hasJatuhTempo && pelanggan.sisaUtang > 0 ? (
+            <div className="flex items-start justify-between gap-2">
+              <span style={{ color: 'var(--text-secondary)' }}>Jatuh Tempo</span>
+              <span
+                className="tabular font-semibold text-right"
+                style={{
+                  color:
+                    tenggat.status === 'lewat' || tenggat.status === 'jatuh_tempo'
+                      ? 'var(--debt)'
+                      : 'var(--text-primary)',
+                }}
+              >
+                {formatTanggalCetak(tenggat.jatuhTempoDateKey ?? '')}
+              </span>
+            </div>
+          ) : null}
         </div>
 
         <div className="flex flex-col gap-2">
@@ -376,21 +397,58 @@ export function PratinjauNotaScreen({
           />
 
           <div
-            className="py-2.5 flex items-center justify-between gap-2"
+            className="py-2.5 flex flex-col gap-1.5"
             style={{
               borderTop: '1.5px solid var(--receipt-divider)',
               borderBottom: '1.5px solid var(--receipt-divider)',
             }}
           >
-            <span className="text-xs font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
-              TOTAL SISA KASBON
-            </span>
-            <span
-              className="text-[13px] font-bold tabular whitespace-nowrap"
-              style={{ color: pelanggan.sisaUtang > 0 ? 'var(--debt)' : 'var(--paid)' }}
-            >
-              {formatRupiah(pelanggan.sisaUtang)}
-            </span>
+            {tenggat && tenggat.dendaAktif > 0 ? (
+              <>
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span style={{ color: 'var(--text-secondary)' }}>Pokok Kasbon</span>
+                  <span className="tabular font-semibold" style={{ color: 'var(--text-primary)' }}>
+                    {formatRupiah(pelanggan.sisaUtang)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span style={{ color: 'var(--text-secondary)' }}>
+                    {tenggat.dendaKeterangan
+                      ? `Denda (${tenggat.dendaKeterangan})`
+                      : 'Denda Keterlambatan'}
+                  </span>
+                  <span className="tabular font-semibold" style={{ color: 'var(--debt)' }}>
+                    {`+${formatRupiah(tenggat.dendaAktif)}`}
+                  </span>
+                </div>
+                <div
+                  className="pt-1.5 flex items-center justify-between gap-2"
+                  style={{ borderTop: '1px dashed var(--border-input)' }}
+                >
+                  <span className="text-xs font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
+                    TOTAL TAGIHAN
+                  </span>
+                  <span
+                    className="text-[13px] font-bold tabular whitespace-nowrap"
+                    style={{ color: 'var(--debt)' }}
+                  >
+                    {formatRupiah(tenggat.totalTagihan)}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
+                  TOTAL SISA KASBON
+                </span>
+                <span
+                  className="text-[13px] font-bold tabular whitespace-nowrap"
+                  style={{ color: pelanggan.sisaUtang > 0 ? 'var(--debt)' : 'var(--paid)' }}
+                >
+                  {formatRupiah(pelanggan.sisaUtang)}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 

@@ -29,7 +29,7 @@ import {
   buatTeksRekapMingguan,
   hitungRekapMingguan,
   salinTeksRekap,
-  unduhGambarRekap,
+  unduhPdfRekap,
 } from '../../services/rekapMingguan';
 import { formatRupiah, splitRupiah } from '../../services/saldo';
 import type { WarungSession } from '../../types/domain';
@@ -61,7 +61,7 @@ export function RekapMingguanScreen({
   const [filteredDayKey, setFilteredDayKey] = useState<string | null>(null);
   const [showAllActivities, setShowAllActivities] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [isSavingImage, setIsSavingImage] = useState(false);
+  const [isSavingPdf, setIsSavingPdf] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -165,29 +165,29 @@ export function RekapMingguanScreen({
     }
   };
 
-  const handleSaveImage = async () => {
-    if (rekap.jumlahTransaksi === 0 || isSavingImage) return;
-    setIsSavingImage(true);
+  const handleSavePdf = async () => {
+    if (rekap.jumlahTransaksi === 0 || isSavingPdf) return;
+    setIsSavingPdf(true);
     try {
-      const ok = await unduhGambarRekap(session.namaWarung, rekap);
+      const ok = await unduhPdfRekap(session.namaWarung, rekap);
       if (ok) {
         showToast({
-          message: 'Gambar rekap PNG berhasil disimpan',
+          message: 'Rekap PDF berhasil disimpan',
           tone: 'success',
         });
       } else {
         showToast({
-          message: 'Gagal membuat gambar rekap mingguan.',
+          message: 'Gagal membuat PDF rekap mingguan.',
           tone: 'danger',
         });
       }
     } catch (error) {
       showToast({
-        message: error instanceof Error ? error.message : 'Gagal menyimpan gambar rekap.',
+        message: error instanceof Error ? error.message : 'Gagal menyimpan PDF rekap.',
         tone: 'danger',
       });
     } finally {
-      setIsSavingImage(false);
+      setIsSavingPdf(false);
     }
   };
 
@@ -232,11 +232,11 @@ export function RekapMingguanScreen({
               variant="primary"
               size="lg"
               fullWidth
-              loading={isSavingImage}
+              loading={isSavingPdf}
               leftIcon={<Download className="w-4 h-4" />}
-              onClick={handleSaveImage}
+              onClick={handleSavePdf}
             >
-              Simpan Gambar
+              Simpan PDF
             </ClayButton>
           </FixedBottomBar>
         ) : null

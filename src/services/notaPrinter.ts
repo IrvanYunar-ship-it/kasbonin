@@ -921,3 +921,80 @@ export class NotaPrinter {
 }
 
 export const defaultNotaPrinter = new NotaPrinter();
+
+/**
+ * Helper tautan WhatsApp 1-tap untuk komunikasi Admin ↔ Warung.
+ */
+export function buatTautanWa(nomorWa: string | undefined, pesan: string): string {
+  return defaultNotaPrinter.buatTautanWaPengingat(nomorWa, pesan);
+}
+
+/**
+ * Template pesan WhatsApp dari Admin ke Pemilik Warung saat akun disetujui aktif.
+ */
+export function buatTeksWaPersetujuanAkun(params: {
+  namaWarung: string;
+  email: string;
+  appUrl?: string;
+}): string {
+  const nama = params.namaWarung.trim() || 'Warung';
+  const email = params.email.trim();
+  const urlLine = params.appUrl?.trim() ? [`Link aplikasi: ${params.appUrl.trim()}`] : [];
+
+  return [
+    `Halo pemilik *${nama}*,`,
+    '',
+    'Akun Kasbonin Anda sudah *disetujui dan aktif*.',
+    `Email masuk: ${email}`,
+    ...urlLine,
+    '',
+    'Silakan masuk menggunakan email dan password yang didaftarkan. Simpan kontak ini jika suatu saat butuh bantuan atau lupa password.',
+    '',
+    '— Admin Kasbonin',
+  ].join('\n');
+}
+
+/**
+ * Template pesan WhatsApp dari Admin ke Pemilik Warung sesaat setelah reset password.
+ */
+export function buatTeksWaResetPassword(params: {
+  namaWarung: string;
+  email: string;
+  passwordBaru: string;
+}): string {
+  const nama = params.namaWarung.trim() || 'Warung';
+  const email = params.email.trim();
+
+  return [
+    `Halo pemilik *${nama}*,`,
+    '',
+    'Password akun Kasbonin Anda sudah direset oleh Admin.',
+    `Email masuk: ${email}`,
+    `Password sementara: ${params.passwordBaru}`,
+    '',
+    'Silakan masuk lalu segera ganti password melalui menu *Pengaturan Akun → Ganti Password* demi keamanan.',
+    '',
+    '— Admin Kasbonin',
+  ].join('\n');
+}
+
+/**
+ * Template pesan WhatsApp dari Pemilik Warung aktif ke Admin (hanya tampil di Pengaturan Akun).
+ */
+export function buatTeksWaBantuanAdmin(params: {
+  namaWarung: string;
+  email?: string;
+}): string {
+  const nama = params.namaWarung.trim() || 'Warung';
+  const emailLine = params.email?.trim() ? [`Email akun: ${params.email.trim()}`] : [];
+
+  return [
+    'Halo Admin Kasbonin,',
+    '',
+    `Saya dari *${nama}* ingin meminta bantuan terkait akun/aplikasi Kasbonin.`,
+    ...emailLine,
+    '',
+    'Kendala saya: ',
+  ].join('\n');
+}
+

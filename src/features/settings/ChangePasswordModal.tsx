@@ -141,7 +141,7 @@ export function ChangePasswordModal({
         <ClayInput
           type="password"
           label="Password Baru"
-          placeholder="Minimal 4 karakter"
+          placeholder="Minimal 6 karakter"
           autoComplete="new-password"
           value={passwordBaru}
           error={errors.passwordBaru}

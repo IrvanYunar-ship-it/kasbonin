@@ -42,10 +42,10 @@ const TONE_STYLE: Record<AvatarTone, CSSProperties> = {
 };
 
 const SIZE_CLASS: Record<AvatarSize, string> = {
-  xs: 'w-7 h-7 rounded-[10px] text-[11px]',
-  sm: 'w-9 h-9 rounded-[12px] text-xs',
-  md: 'w-11 h-11 rounded-[15px] text-sm',
-  lg: 'w-14 h-14 rounded-[18px] text-lg',
+  xs: 'w-7 h-7 rounded-[8px] text-[11px]',
+  sm: 'w-9 h-9 rounded-[10px] text-xs',
+  md: 'w-11 h-11 rounded-[12px] text-sm',
+  lg: 'w-14 h-14 rounded-[14px] text-lg',
 };
 
 export function pickAvatarTone(seed: string): AvatarTone {
@@ -79,8 +79,7 @@ export function AvatarSquircle({
       className={`inline-flex items-center justify-center font-extrabold shrink-0 select-none ${SIZE_CLASS[size]} ${className}`.trim()}
       style={{
         ...TONE_STYLE[resolvedTone],
-        border: '1.5px solid var(--border-clay)',
-        boxShadow: 'var(--clay-avatar-shadow)',
+        border: '1px solid var(--border)',
       }}
     >
       {getInitials(name)}

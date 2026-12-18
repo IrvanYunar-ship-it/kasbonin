@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowLeft, ReceiptText } from 'lucide-react';
+import { ArrowLeft, CalendarClock, ChevronDown, ChevronUp, ReceiptText } from 'lucide-react';
 import { AppShell, FixedBottomBar, TopBar } from '../../components/layout';
 import {
   AvatarSquircle,
@@ -17,9 +17,12 @@ import {
 import { localDb } from '../../db/localDb';
 import { triggerHaptic, useToast } from '../../hooks';
 import { catatKasbonPelangganBaru, catatTransaksi } from '../../services/kasbonService';
+import { formatTanggalCetak } from '../../services/notaPrinter';
 import { formatRupiah } from '../../services/saldo';
+import type { DendaSkema } from '../../types/domain';
 import { KasbonItemListEditor } from './KasbonItemListEditor';
 import { KasbonModeTabs } from './KasbonModeTabs';
+import { TenggatDendaFields } from './TenggatDendaFields';
 import {
   addQuickNominal,
   buildCatatanBarangFromItems,
@@ -44,6 +47,7 @@ import {
 export interface DraftPelangganBaru {
   nama: string;
   catatan?: string;
+  nomorWa?: string;
 }
 
 export interface CatatKasbonScreenProps {
@@ -83,6 +87,11 @@ export function CatatKasbonScreen({
   const [catatanBarang, setCatatanBarang] = useState('');
   const [tanggal, setTanggal] = useState(initialTanggal);
   const [errors, setErrors] = useState<KasbonFormErrors>({});
+  const [tenggatOpen, setTenggatOpen] = useState(false);
+  const [jatuhTempo, setJatuhTempo] = useState('');
+  const [dendaNominal, setDendaNominal] = useState(0);
+  const [dendaSkema, setDendaSkema] = useState<DendaSkema>('sekali');
+  const [dendaKeterangan, setDendaKeterangan] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
 
@@ -96,7 +105,10 @@ export function CatatKasbonScreen({
       catatan: catatanBarang,
       tanggal,
       initialTanggal,
-    });
+    }) ||
+    Boolean(jatuhTempo) ||
+    dendaNominal > 0 ||
+    Boolean(dendaKeterangan.trim());
 
   const handleClearItemError = (itemId: string, field: KasbonItemErrorField) => {
     setItemsErrors((prev) => clearKasbonItemError(prev, itemId, field));
@@ -135,16 +147,33 @@ export function CatatKasbonScreen({
       setIsSubmitting(true);
 
       try {
+        const tenggatPayload = jatuhTempo
+          ? {
+              jatuhTempo,
+              ...(dendaNominal > 0
+                ? {
+                    dendaNominal,
+                    dendaSkema,
+                    ...(dendaKeterangan.trim()
+                      ? { dendaKeterangan: dendaKeterangan.trim() }
+                      : {}),
+                  }
+                : {}),
+            }
+          : {};
+
         let targetPelangganId = idPelanggan ?? '';
         if (isDraftMode && draftPelanggan) {
           const created = await catatKasbonPelangganBaru({
             idWarung,
             namaPelanggan: draftPelanggan.nama,
             catatanPelanggan: draftPelanggan.catatan,
+            ...(draftPelanggan.nomorWa ? { nomorWa: draftPelanggan.nomorWa } : {}),
             nominal: validation.totalNominal,
             catatanBarang: buildCatatanBarangFromItems(validation.validItems),
             items: validation.validItems,
             tanggal: dateInputToStoredTanggal(tanggal),
+            ...tenggatPayload,
           });
           targetPelangganId = created.pelanggan.idPelanggan;
         } else if (idPelanggan) {
@@ -156,6 +185,7 @@ export function CatatKasbonScreen({
             catatanBarang: buildCatatanBarangFromItems(validation.validItems),
             items: validation.validItems,
             tanggal: dateInputToStoredTanggal(tanggal),
+            ...tenggatPayload,
           });
         }
 
@@ -191,15 +221,32 @@ export function CatatKasbonScreen({
     setIsSubmitting(true);
 
     try {
+      const tenggatPayload = jatuhTempo
+        ? {
+            jatuhTempo,
+            ...(dendaNominal > 0
+              ? {
+                  dendaNominal,
+                  dendaSkema,
+                  ...(dendaKeterangan.trim()
+                    ? { dendaKeterangan: dendaKeterangan.trim() }
+                    : {}),
+                }
+              : {}),
+          }
+        : {};
+
       let targetPelangganId = idPelanggan ?? '';
       if (isDraftMode && draftPelanggan) {
         const created = await catatKasbonPelangganBaru({
           idWarung,
           namaPelanggan: draftPelanggan.nama,
           catatanPelanggan: draftPelanggan.catatan,
+          ...(draftPelanggan.nomorWa ? { nomorWa: draftPelanggan.nomorWa } : {}),
           nominal,
           catatanBarang: catatanBarang.trim(),
           tanggal: dateInputToStoredTanggal(tanggal),
+          ...tenggatPayload,
         });
         targetPelangganId = created.pelanggan.idPelanggan;
       } else if (idPelanggan) {
@@ -210,6 +257,7 @@ export function CatatKasbonScreen({
           nominal,
           catatanBarang: catatanBarang.trim(),
           tanggal: dateInputToStoredTanggal(tanggal),
+          ...tenggatPayload,
         });
       }
 
@@ -454,6 +502,66 @@ export function CatatKasbonScreen({
             error={mode === 'items' ? itemsErrors.tanggal : errors.tanggal}
             disabled={isSubmitting}
           />
+
+          <div
+            className="rounded-[12px] overflow-hidden"
+            style={{
+              background: 'var(--bg-subtle)',
+              border: '1px solid var(--border-input)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setTenggatOpen((prev) => !prev)}
+              aria-expanded={tenggatOpen}
+              className="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-left bg-transparent border-0 cursor-pointer"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <CalendarClock
+                  className="w-4 h-4 shrink-0"
+                  style={{ color: jatuhTempo ? 'var(--primary)' : 'var(--text-secondary)' }}
+                />
+                <span className="flex flex-col min-w-0">
+                  <span className="text-xs font-bold truncate">
+                    Atur Tenggat & Denda (Opsional)
+                  </span>
+                  {!tenggatOpen && jatuhTempo ? (
+                    <span className="text-[11px] font-medium truncate" style={{ color: 'var(--primary)' }}>
+                      {`Jatuh tempo ${formatTanggalCetak(jatuhTempo)}${
+                        dendaNominal > 0 ? ` · Denda ${formatRupiah(dendaNominal)}` : ''
+                      }`}
+                    </span>
+                  ) : null}
+                </span>
+              </span>
+              {tenggatOpen ? (
+                <ChevronUp className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
+              ) : (
+                <ChevronDown className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
+              )}
+            </button>
+
+            {tenggatOpen ? (
+              <div
+                className="px-3.5 pb-3.5 pt-2.5"
+                style={{ borderTop: '1px solid var(--border-input)' }}
+              >
+                <TenggatDendaFields
+                  jatuhTempo={jatuhTempo}
+                  onChangeJatuhTempo={setJatuhTempo}
+                  dendaNominal={dendaNominal}
+                  onChangeDendaNominal={setDendaNominal}
+                  dendaSkema={dendaSkema}
+                  onChangeDendaSkema={setDendaSkema}
+                  dendaKeterangan={dendaKeterangan}
+                  onChangeDendaKeterangan={setDendaKeterangan}
+                  baseDateInput={tanggal}
+                  disabled={isSubmitting}
+                />
+              </div>
+            ) : null}
+          </div>
         </form>
       </ClayCard>
     </AppShell>

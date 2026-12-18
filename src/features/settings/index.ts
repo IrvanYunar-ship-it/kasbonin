@@ -1,5 +1,5 @@
 /**
- * Fitur navigasi sidebar, pengaturan akun warung, dan pilihan tema Soft Clay.
+ * Fitur navigasi sidebar dan pengaturan akun warung.
  * Mencakup Wireframe 04-sidebar-menu dan 11-pengaturan-akun.
  */
 export { AboutAppModal, type AboutAppModalProps } from './AboutAppModal';
@@ -7,22 +7,21 @@ export { ChangePasswordModal, type ChangePasswordModalProps } from './ChangePass
 export { InstallGuideModal, type InstallGuideModalProps } from './InstallGuideModal';
 export { LogoutConfirmDialog, type LogoutConfirmDialogProps } from './LogoutConfirmDialog';
 export { PengaturanAkunScreen, type PengaturanAkunScreenProps } from './PengaturanAkunScreen';
-export {
-  RecoveryCodeRegenerateModal,
-  type RecoveryCodeRegenerateModalProps,
-} from './RecoveryCodeRegenerateModal';
 export { SidebarDrawer, type SidebarDrawerProps } from './SidebarDrawer';
-export { ThemePickerSheet, type ThemePickerSheetProps } from './ThemePickerSheet';
-export { SettingsApiError, updateNamaWarungServer } from './settingsApi';
+export { SettingsApiError, updateProfilWarungServer } from './settingsApi';
 export {
   APP_DESCRIPTION,
   APP_VERSION,
   DEVELOPER_TEAM,
+  detectProfilChanges,
   formatLastSynced,
   validateChangePasswordForm,
   validateNamaWarung,
-  validateRecoveryPassword,
+  validateProfilWarungForm,
   type ChangePasswordFormErrors,
   type ChangePasswordFormValues,
   type DeveloperMember,
+  type ProfilWarungCurrentValues,
+  type ProfilWarungFormErrors,
+  type ProfilWarungFormValues,
 } from './settingsUtils';

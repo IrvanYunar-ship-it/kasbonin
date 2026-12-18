@@ -31,4 +31,8 @@ export {
   type ShowToastOptions,
   type ToastContextValue,
 } from './useToast';
-export { useWarungSession } from './useWarungSession';
+export {
+  isAdminSession,
+  isWarungSession,
+  useWarungSession,
+} from './useWarungSession';

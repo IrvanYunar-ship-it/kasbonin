@@ -1,55 +1,80 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  loginWarung,
+  AuthApiError,
+  fetchRegisterStatus,
+  loginAccount,
   registerWarung,
-  resetPasswordWarung,
 } from './authApi';
-import {
-  clearPendingRecovery,
-  loadPendingRecovery,
-  savePendingRecovery,
-} from './pendingRecovery';
-import { validateAuthForm, validateResetForm } from './validation';
+import { isValidEmailFormat, validateAuthForm } from './validation';
 
 describe('Auth Validation Helpers', () => {
-  it('validates login form fields', () => {
+  it('validates email format cleanly', () => {
+    expect(isValidEmailFormat('warung@email.com')).toBe(true);
+    expect(isValidEmailFormat('  Warung.Baru@Domain.id  ')).toBe(true);
+    expect(isValidEmailFormat('bukan-email')).toBe(false);
+    expect(isValidEmailFormat('')).toBe(false);
+  });
+
+  it('validates login form fields with email and password', () => {
     expect(
       validateAuthForm('login', {
-        namaWarung: '   ',
+        namaWarung: '',
+        email: '   ',
+        nomorWa: '',
         password: '',
         confirmPassword: '',
       }),
     ).toEqual({
-      namaWarung: 'Nama warung wajib diisi.',
+      email: 'Email wajib diisi.',
       password: 'Password wajib diisi.',
     });
 
     expect(
       validateAuthForm('login', {
-        namaWarung: 'Warung Maju',
-        password: '123',
+        namaWarung: '',
+        email: 'salah-format',
+        nomorWa: '',
+        password: 'abc',
+        confirmPassword: '',
+      }),
+    ).toEqual({
+      email: 'Format email tidak valid.',
+    });
+
+    expect(
+      validateAuthForm('login', {
+        namaWarung: '',
+        email: 'warung@email.com',
+        nomorWa: '',
+        password: 'rahasia',
         confirmPassword: '',
       }),
     ).toEqual({});
   });
 
-  it('validates register form minimum 4 char password and confirmation match', () => {
+  it('validates register form including nama warung, email, nomor WA, and min 6 char password', () => {
     expect(
       validateAuthForm('register', {
-        namaWarung: 'Warung Baru',
-        password: '123',
+        namaWarung: 'A',
+        email: 'warung@email.com',
+        nomorWa: '123',
+        password: '12345',
         confirmPassword: '',
       }),
     ).toEqual({
-      password: 'Password minimal 4 karakter.',
+      namaWarung: 'Nama warung minimal 2 karakter.',
+      nomorWa: 'Format nomor WhatsApp tidak valid (9–15 digit, diawali 08 atau 62).',
+      password: 'Password minimal 6 karakter.',
       confirmPassword: 'Konfirmasi password wajib diisi.',
     });
 
     expect(
       validateAuthForm('register', {
-        namaWarung: 'Warung Baru',
-        password: 'abcd',
-        confirmPassword: 'abce',
+        namaWarung: 'Warung Maju',
+        email: 'warung@email.com',
+        nomorWa: '081234567890',
+        password: 'password123',
+        confirmPassword: 'password124',
       }),
     ).toEqual({
       confirmPassword: 'Konfirmasi password tidak cocok.',
@@ -57,31 +82,11 @@ describe('Auth Validation Helpers', () => {
 
     expect(
       validateAuthForm('register', {
-        namaWarung: 'Warung Baru',
-        password: 'abcd',
-        confirmPassword: 'abcd',
-      }),
-    ).toEqual({});
-  });
-
-  it('validates reset password form with WRG-XXXX-XXXX recovery code', () => {
-    expect(
-      validateResetForm({
-        namaWarung: '',
-        recoveryCode: 'INVALID',
-        passwordBaru: '12',
-      }),
-    ).toEqual({
-      namaWarung: 'Nama warung wajib diisi.',
-      recoveryCode: 'Format kode pemulihan harus WRG-XXXX-XXXX.',
-      passwordBaru: 'Password baru minimal 4 karakter.',
-    });
-
-    expect(
-      validateResetForm({
         namaWarung: 'Warung Maju',
-        recoveryCode: 'wrg-1234-abcd',
-        passwordBaru: 'baru123',
+        email: 'warung@email.com',
+        nomorWa: '0812-3456-7890',
+        password: 'password123',
+        confirmPassword: 'password123',
       }),
     ).toEqual({});
   });
@@ -103,74 +108,66 @@ describe('Auth API Client', () => {
     });
 
     await expect(
-      loginWarung({ namaWarung: 'Warung 1', password: 'abcd' }),
+      loginAccount({ email: 'warung@email.com', password: 'password123' }),
     ).rejects.toThrow('Koneksi internet diperlukan untuk melanjutkan.');
   });
 
-  it('calls /api/auth-register and /api/auth-reset and propagates server error messages', async () => {
+  it('calls /api/auth-register (GET & POST) and propagates error codes on pending login', async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(
+        new Response(JSON.stringify({ allowSelfRegister: true, queueFull: false }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
-            warung: { idWarung: 'w-1', namaWarung: 'Warung 1' },
-            recoveryCode: 'WRG-1234-ABCD',
+            status: 'pending',
+            email: 'warung@email.com',
+            message: 'Pendaftaran diterima.',
           }),
           { status: 201, headers: { 'Content-Type': 'application/json' } },
         ),
       )
       .mockResolvedValueOnce(
         new Response(
-          JSON.stringify({ error: 'Nama warung atau kode pemulihan tidak cocok.' }),
-          { status: 400, headers: { 'Content-Type': 'application/json' } },
+          JSON.stringify({
+            error: 'Akun Anda masih menunggu konfirmasi Admin.',
+            code: 'account_pending',
+          }),
+          { status: 403, headers: { 'Content-Type': 'application/json' } },
         ),
       );
 
     vi.stubGlobal('fetch', fetchMock);
 
-    const reg = await registerWarung({ namaWarung: 'Warung 1', password: 'abcd' });
-    expect(reg.recoveryCode).toBe('WRG-1234-ABCD');
+    const status = await fetchRegisterStatus();
+    expect(status).toEqual({ allowSelfRegister: true, queueFull: false });
+
+    const reg = await registerWarung({
+      namaWarung: 'Warung 1',
+      email: 'warung@email.com',
+      nomorWa: '081234567890',
+      password: 'password123',
+    });
+    expect(reg.status).toBe('pending');
     expect(fetchMock).toHaveBeenNthCalledWith(
-      1,
+      2,
       '/api/auth-register',
       expect.objectContaining({ method: 'POST', credentials: 'include' }),
     );
 
-    await expect(
-      resetPasswordWarung({
-        namaWarung: 'Warung 1',
-        recoveryCode: 'WRG-9999-ZZZZ',
-        passwordBaru: 'baru123',
-      }),
-    ).rejects.toThrow('Nama warung atau kode pemulihan tidak cocok.');
-  });
-});
-
-describe('Pending Recovery Session Storage', () => {
-  it('saves, loads, and clears pending recovery code safely across refresh', () => {
-    const store = new Map<string, string>();
-    vi.stubGlobal('sessionStorage', {
-      getItem: (key: string) => store.get(key) ?? null,
-      setItem: (key: string, value: string) => {
-        store.set(key, value);
-      },
-      removeItem: (key: string) => {
-        store.delete(key);
-      },
-    });
-
-    expect(loadPendingRecovery()).toBeNull();
-    savePendingRecovery({
-      warung: { idWarung: 'w-1', namaWarung: 'Warung Maju' },
-      recoveryCode: 'WRG-1234-ABCD',
-    });
-    expect(loadPendingRecovery()).toEqual({
-      warung: { idWarung: 'w-1', namaWarung: 'Warung Maju' },
-      recoveryCode: 'WRG-1234-ABCD',
-    });
-
-    clearPendingRecovery();
-    expect(loadPendingRecovery()).toBeNull();
-    vi.unstubAllGlobals();
+    try {
+      await loginAccount({ email: 'warung@email.com', password: 'password123' });
+      expect.unreachable('Should throw AuthApiError');
+    } catch (err) {
+      expect(err).toBeInstanceOf(AuthApiError);
+      const apiErr = err as AuthApiError;
+      expect(apiErr.status).toBe(403);
+      expect(apiErr.code).toBe('account_pending');
+      expect(apiErr.message).toBe('Akun Anda masih menunggu konfirmasi Admin.');
+    }
   });
 });

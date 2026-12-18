@@ -77,10 +77,10 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="animate-sheet-up w-full max-w-[390px] sm:max-w-[360px] rounded-t-[24px] sm:rounded-[22px] flex flex-col max-h-[88dvh] overflow-hidden"
+        className="animate-sheet-up w-full max-w-[390px] sm:max-w-[380px] rounded-t-[20px] sm:rounded-[16px] flex flex-col max-h-[88dvh] overflow-hidden"
         style={{
-          background: 'var(--clay-card-bg)',
-          border: '1.5px solid var(--border-clay)',
+          background: 'var(--bg-card)',
+          border: '1px solid var(--border)',
           boxShadow: 'var(--clay-popover-shadow)',
           color: 'var(--text-primary)',
         }}
@@ -120,11 +120,11 @@ export function Modal({
                   type="button"
                   aria-label="Tutup"
                   onClick={onClose}
-                  className="clay-press w-10 h-10 rounded-[12px] inline-flex items-center justify-center shrink-0 cursor-pointer"
+                  className="clay-press w-9 h-9 rounded-[10px] inline-flex items-center justify-center shrink-0 cursor-pointer"
                   style={{
                     background: 'var(--bg-subtle)',
                     color: 'var(--text-secondary)',
-                    border: '1px solid var(--border-input)',
+                    border: '1px solid var(--border)',
                   }}
                 >
                   <X className="w-4 h-4" />
@@ -208,10 +208,10 @@ export function BottomSheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="animate-sheet-up w-full max-w-[390px] rounded-t-[24px] flex flex-col max-h-[88dvh] overflow-hidden"
+        className="animate-sheet-up w-full max-w-[390px] rounded-t-[20px] flex flex-col max-h-[88dvh] overflow-hidden"
         style={{
-          background: 'var(--clay-card-bg)',
-          borderTop: '1.5px solid var(--border-clay)',
+          background: 'var(--bg-card)',
+          borderTop: '1px solid var(--border)',
           boxShadow: 'var(--clay-sheet-shadow)',
           color: 'var(--text-primary)',
         }}
@@ -245,11 +245,11 @@ export function BottomSheet({
                 type="button"
                 aria-label="Tutup"
                 onClick={onClose}
-                className="clay-press w-10 h-10 rounded-[12px] inline-flex items-center justify-center shrink-0 cursor-pointer"
+                className="clay-press w-9 h-9 rounded-[10px] inline-flex items-center justify-center shrink-0 cursor-pointer"
                 style={{
                   background: 'var(--bg-subtle)',
                   color: 'var(--text-secondary)',
-                  border: '1px solid var(--border-input)',
+                  border: '1px solid var(--border)',
                 }}
               >
                 <X className="w-4 h-4" />

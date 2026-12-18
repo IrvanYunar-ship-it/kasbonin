@@ -4,10 +4,12 @@ import {
   ArrowDownLeft,
   ArrowUpDown,
   ArrowUpRight,
+  CalendarClock,
   CheckSquare,
   ChevronDown,
   ChevronUp,
   Menu,
+  MessageCircle,
   Plus,
   Search,
   Trash2,
@@ -16,19 +18,23 @@ import {
 } from 'lucide-react';
 import { AppShell, ConnectionBadge, FixedBottomBar, TopBar } from '../../components/layout';
 import {
+  AvatarSquircle,
   Badge,
+  BottomSheet,
   ClayButton,
   ClayCard,
   ClayInput,
   ConfirmDialog,
   EmptyState,
   IconButton,
+  pickAvatarTone,
   QuickChip,
 } from '../../components/ui';
 import { localDb } from '../../db/localDb';
 import { triggerHaptic, useOnlineStatus, useToast } from '../../hooks';
 import { hapusPelangganMassal } from '../../services/kasbonService';
-import { formatRupiah, splitRupiah } from '../../services/saldo';
+import { defaultNotaPrinter } from '../../services/notaPrinter';
+import { formatRupiah, hitungStatusTenggatDenda, splitRupiah } from '../../services/saldo';
 import type { Pelanggan, WarungSession } from '../../types/domain';
 import { PelangganRow } from './PelangganRow';
 import {
@@ -66,6 +72,7 @@ export function BerandaScreen({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [reminderSheetOpen, setReminderSheetOpen] = useState(false);
 
   const rawPelangganList = useLiveQuery(
     () => localDb.pelanggan.where('idWarung').equals(session.idWarung).toArray(),
@@ -115,6 +122,29 @@ export function BerandaScreen({
   }, [transaksiList]);
 
   const summary = useMemo(() => computeWarungSummary(pelangganList), [pelangganList]);
+
+  const pelangganPerluPengingat = useMemo(() => {
+    return pelangganList
+      .filter((p) => p.sisaUtang > 0 && p.jatuhTempo)
+      .map((pelanggan) => ({
+        pelanggan,
+        tenggat: hitungStatusTenggatDenda(pelanggan),
+      }))
+      .filter((entry) => entry.tenggat.perluPengingat)
+      .sort((a, b) => a.tenggat.selisihHari - b.tenggat.selisihHari);
+  }, [pelangganList]);
+
+  const handleOpenWaReminder = (pelanggan: Pelanggan) => {
+    const text = defaultNotaPrinter.buatTeksPengingatWa(session.namaWarung, pelanggan);
+    const url = defaultNotaPrinter.buatTautanWaPengingat(pelanggan.nomorWa, text);
+    if (typeof window !== 'undefined') {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+    showToast({
+      message: `Membuka WhatsApp untuk ${pelanggan.nama}`,
+      tone: 'info',
+    });
+  };
 
   const filtered = useMemo(
     () => filterAndSortPelanggan(pelangganList, { query, filter, sort }),
@@ -311,33 +341,120 @@ export function BerandaScreen({
         ) : undefined
       }
       overlay={
-        <ConfirmDialog
-          open={confirmDeleteOpen}
-          title={`Hapus ${deleteSummary.count} Pelanggan?`}
-          description={
-            deleteSummary.requiresGuard
-              ? `${deleteSummary.belumLunasCount} pelanggan terpilih masih memiliki sisa kasbon yang belum dilunasi. Catatan kasbon dan riwayat transaksinya akan hilang permanen.`
-              : 'Data pelanggan dan riwayat transaksi yang dipilih akan dihapus permanen dari HP dan cloud.'
-          }
-          confirmLabel="Hapus Permanen"
-          tone="danger"
-          loading={isDeleting}
-          guarded={
-            deleteSummary.requiresGuard
-              ? {
-                  warningTitle: 'Kasbon Belum Lunas',
-                  totalSisaKasbon: deleteSummary.totalSisaKasbon,
-                  checkboxLabel: `Saya paham sisa kasbon ${formatRupiah(
-                    deleteSummary.totalSisaKasbon,
-                  )} ikut terhapus`,
-                }
-              : undefined
-          }
-          onConfirm={handleConfirmBulkDelete}
-          onCancel={() => {
-            if (!isDeleting) setConfirmDeleteOpen(false);
-          }}
-        />
+        <>
+          <ConfirmDialog
+            open={confirmDeleteOpen}
+            title={`Hapus ${deleteSummary.count} Pelanggan?`}
+            description={
+              deleteSummary.requiresGuard
+                ? `${deleteSummary.belumLunasCount} pelanggan terpilih masih memiliki sisa kasbon yang belum dilunasi. Catatan kasbon dan riwayat transaksinya akan hilang permanen.`
+                : 'Data pelanggan dan riwayat transaksi yang dipilih akan dihapus permanen dari HP dan cloud.'
+            }
+            confirmLabel="Hapus Permanen"
+            tone="danger"
+            loading={isDeleting}
+            guarded={
+              deleteSummary.requiresGuard
+                ? {
+                    warningTitle: 'Kasbon Belum Lunas',
+                    totalSisaKasbon: deleteSummary.totalSisaKasbon,
+                    checkboxLabel: `Saya paham sisa kasbon ${formatRupiah(
+                      deleteSummary.totalSisaKasbon,
+                    )} ikut terhapus`,
+                  }
+                : undefined
+            }
+            onConfirm={handleConfirmBulkDelete}
+            onCancel={() => {
+              if (!isDeleting) setConfirmDeleteOpen(false);
+            }}
+          />
+
+          <BottomSheet
+            open={reminderSheetOpen}
+            onClose={() => setReminderSheetOpen(false)}
+            title="Pengingat Jatuh Tempo"
+            subtitle={`${pelangganPerluPengingat.length} pelanggan mendekati atau melewati tenggat`}
+          >
+            <div className="flex flex-col gap-2.5">
+              {pelangganPerluPengingat.map(({ pelanggan, tenggat }) => {
+                const statusText =
+                  tenggat.status === 'lewat'
+                    ? `Lewat ${tenggat.hariTerlambat} hari`
+                    : tenggat.status === 'jatuh_tempo'
+                      ? 'Jatuh tempo hari ini'
+                      : `Tenggat ${tenggat.hariMenujuTenggat} hari lagi`;
+                return (
+                  <div
+                    key={pelanggan.idPelanggan}
+                    className="rounded-[14px] p-3 flex items-center justify-between gap-2.5"
+                    style={{
+                      background: 'var(--bg-subtle)',
+                      border: '1px solid var(--border-input)',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReminderSheetOpen(false);
+                        onSelectPelanggan(pelanggan);
+                      }}
+                      className="flex items-center gap-2.5 min-w-0 flex-1 text-left bg-transparent border-0 p-0 cursor-pointer"
+                    >
+                      <AvatarSquircle
+                        name={pelanggan.nama}
+                        tone={pickAvatarTone(pelanggan.idPelanggan)}
+                        size="sm"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div
+                          className="text-sm font-semibold truncate"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          {pelanggan.nama}
+                        </div>
+                        <div
+                          className="text-xs font-semibold tabular truncate"
+                          style={{
+                            color:
+                              tenggat.status === 'lewat' || tenggat.status === 'jatuh_tempo'
+                                ? 'var(--debt)'
+                                : 'var(--warning, var(--text-secondary))',
+                          }}
+                        >
+                          {statusText}
+                        </div>
+                        <div
+                          className="text-xs font-bold tabular truncate mt-0.5"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          {formatRupiah(tenggat.totalTagihan)}
+                          {tenggat.dendaAktif > 0 ? (
+                            <span
+                              className="font-normal ml-1"
+                              style={{ color: 'var(--text-secondary)' }}
+                            >
+                              {`(termasuk denda ${formatRupiah(tenggat.dendaAktif)})`}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </button>
+
+                    <ClayButton
+                      variant="paid"
+                      size="sm"
+                      leftIcon={<MessageCircle className="w-3.5 h-3.5" />}
+                      onClick={() => handleOpenWaReminder(pelanggan)}
+                    >
+                      Ingatkan WA
+                    </ClayButton>
+                  </div>
+                );
+              })}
+            </div>
+          </BottomSheet>
+        </>
       }
       flushMain
       contentClassName="gap-3.5"
@@ -496,6 +613,44 @@ export function BerandaScreen({
           />
         ) : (
           <>
+            {!selectionMode && pelangganPerluPengingat.length > 0 ? (
+              <div
+                className="rounded-[14px] px-3.5 py-2.5 flex items-center justify-between gap-2.5"
+                style={{
+                  background: 'var(--debt-tint)',
+                  border: '1px solid var(--debt-border)',
+                }}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <CalendarClock className="w-4 h-4 shrink-0" style={{ color: 'var(--debt)' }} />
+                  <div className="min-w-0">
+                    <div
+                      className="text-xs font-bold truncate"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      {pelangganPerluPengingat.length === 1
+                        ? `${pelangganPerluPengingat[0].pelanggan.nama} mendekati/lewat tenggat`
+                        : `${pelangganPerluPengingat.length} pelanggan mendekati/lewat tenggat`}
+                    </div>
+                    <div
+                      className="text-[11px] font-medium truncate"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      Kirim pengingat tagihan via WhatsApp
+                    </div>
+                  </div>
+                </div>
+                <ClayButton
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<MessageCircle className="w-3.5 h-3.5" />}
+                  onClick={() => setReminderSheetOpen(true)}
+                >
+                  Ingatkan WA
+                </ClayButton>
+              </div>
+            ) : null}
+
             <ClayInput
               value={query}
               onChange={(event) => setQuery(event.target.value)}

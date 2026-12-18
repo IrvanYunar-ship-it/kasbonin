@@ -32,7 +32,7 @@ export function Toast({ toast, onDismiss }: ToastProps) {
     <div
       role="status"
       aria-live="polite"
-      className="toast animate-toast-in w-full rounded-[16px] px-3.5 py-2.5 flex items-center justify-between gap-2.5"
+      className="toast animate-toast-in w-full rounded-[12px] px-3.5 py-2.5 flex items-center justify-between gap-2.5"
       style={{
         background: 'var(--toast-bg)',
         color: 'var(--toast-text)',

@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   NotaPrinter,
+  buatTautanWa,
+  buatTeksWaBantuanAdmin,
+  buatTeksWaPersetujuanAkun,
+  buatTeksWaResetPassword,
   defaultNotaPrinter,
   formatTanggalCetak,
   formatTanggalItemNota,
@@ -540,5 +544,37 @@ describe('NotaPrinter canvas & PNG export', () => {
 
     const urlWithoutNumber = printer.buatTautanWaPengingat(undefined, teks);
     expect(urlWithoutNumber.startsWith('https://wa.me/?text=')).toBe(true);
+  });
+
+  it('builds Admin <-> Warung WhatsApp templates and normalized wa.me links', () => {
+    const approvalMsg = buatTeksWaPersetujuanAkun({
+      namaWarung: 'Warung Sumber Rejeki',
+      email: 'warung@email.com',
+      appUrl: 'https://kasbonin.vercel.app',
+    });
+    expect(approvalMsg).toContain('*Warung Sumber Rejeki*');
+    expect(approvalMsg).toContain('warung@email.com');
+    expect(approvalMsg).toContain('https://kasbonin.vercel.app');
+    expect(approvalMsg).toContain('disetujui dan aktif');
+
+    const resetMsg = buatTeksWaResetPassword({
+      namaWarung: 'Warung Sumber Rejeki',
+      email: 'warung@email.com',
+      passwordBaru: 'Sementara123',
+    });
+    expect(resetMsg).toContain('warung@email.com');
+    expect(resetMsg).toContain('Sementara123');
+    expect(resetMsg).toContain('Ganti Password');
+
+    const helpMsg = buatTeksWaBantuanAdmin({
+      namaWarung: 'Warung Sumber Rejeki',
+      email: 'warung@email.com',
+    });
+    expect(helpMsg).toContain('Halo Admin Kasbonin');
+    expect(helpMsg).toContain('*Warung Sumber Rejeki*');
+    expect(helpMsg).toContain('warung@email.com');
+
+    const waLink = buatTautanWa('0812-3456-7890', approvalMsg);
+    expect(waLink.startsWith('https://wa.me/6281234567890?text=')).toBe(true);
   });
 });

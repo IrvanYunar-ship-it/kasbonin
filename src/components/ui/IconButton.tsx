@@ -9,9 +9,10 @@ export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>
 
 const VARIANT_STYLES: Record<IconButtonVariant, CSSProperties> = {
   subtle: {
-    background: 'var(--bg-subtle)',
+    background: 'var(--bg-card)',
     color: 'var(--text-primary)',
-    border: '1px solid var(--border-input)',
+    border: '1px solid var(--border)',
+    boxShadow: 'var(--shadow-sm)',
   },
   onDark: {
     background: 'var(--on-dark-pill-bg)',
@@ -19,9 +20,10 @@ const VARIANT_STYLES: Record<IconButtonVariant, CSSProperties> = {
     border: '1px solid var(--on-dark-pill-border)',
   },
   surface: {
-    background: 'var(--surface-white)',
+    background: 'var(--bg-card)',
     color: 'var(--text-primary)',
-    border: '1px solid var(--border-input)',
+    border: '1px solid var(--border)',
+    boxShadow: 'var(--shadow-sm)',
   },
 };
 
@@ -38,7 +40,7 @@ export function IconButton({
     <button
       type={type}
       disabled={disabled}
-      className={`clay-press w-11 h-11 rounded-[14px] inline-flex items-center justify-center shrink-0 transition ${
+      className={`clay-press w-10 h-10 rounded-[10px] inline-flex items-center justify-center shrink-0 transition ${
         disabled ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'
       } ${className}`.trim()}
       style={{

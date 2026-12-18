@@ -1,24 +1,32 @@
 :root,
 [data-theme="violet-pink"] {
   color-scheme: light;
-  --bg-outer: radial-gradient(circle at 14% 16%, #F3E8FF 0%, #FCE7F3 48%, #EDE9FE 100%);
-  --bg-app: #F8F6FB;
-  --bg-subtle: #F1ECF8;
+  --bg-outer: #F6F2FA;
+  --bg-app: #FAF8FC;
+  --bg-sidebar: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-subtle: #F3EEF9;
+  --bg-muted: #F3EEF9;
+  --bg-hover: #F7F3FC;
   --surface-white: #FFFFFF;
   --text-on-brand: #FFFFFF;
-  --text-on-brand-soft: rgba(255, 255, 255, 0.94);
-  --border-clay: rgba(255, 255, 255, 0.96);
-  --border-input: #EAE3F4;
+  --text-on-brand-soft: rgba(255, 255, 255, 0.92);
+
+  --border: #E8E0F2;
+  --border-strong: #D7C9EB;
+  --border-clay: #E8E0F2;
+  --border-input: #E8E0F2;
+
   --receipt-bg: #FFFFFF;
-  --receipt-border: #C4B5FD;
+  --receipt-border: #D7C9EB;
   --receipt-divider: #241634;
-  --backdrop: rgba(36, 22, 52, 0.44);
-  --toast-bg: #241634;
+  --backdrop: rgba(31, 21, 46, 0.44);
+  --toast-bg: #1F152E;
   --toast-text: #FFFFFF;
   --toast-success: #34D399;
   --toast-danger: #FB7185;
   --toast-info: #C4B5FD;
-  --toast-shadow: 0 12px 24px rgba(36, 22, 52, 0.24);
+  --toast-shadow: 0 10px 24px rgba(31, 21, 46, 0.22);
 
   --text-primary: #1F152E;
   --text-secondary: #5B4E6E;
@@ -47,69 +55,35 @@
   --paid-tint: #ECFDF5;
   --paid-border: #A7F3D0;
 
-  --clay-bottom-bar-bg: rgba(248, 246, 251, 0.94);
-  --clay-shell-shadow: 0 22px 52px rgba(91, 33, 182, 0.14);
-  --clay-sheet-shadow: 0 -10px 28px rgba(36, 22, 52, 0.16);
-  --clay-popover-shadow:
-    0 14px 28px rgba(36, 22, 52, 0.14),
-    0 3px 8px rgba(124, 58, 237, 0.06);
+  --warn: #B45309;
+  --warn-tint: #FEF3C7;
+  --warn-border: #FDE68A;
+
+  /* Modern Clean / Flat Fintech shadows (halus, tanpa inner shadow 3D / glow neon) */
+  --shadow-sm: 0 1px 2px rgba(31, 21, 46, 0.05);
+  --clay-bottom-bar-bg: rgba(250, 248, 252, 0.95);
+  --clay-shell-shadow: 0 12px 32px rgba(31, 21, 46, 0.08), 0 2px 8px rgba(109, 40, 217, 0.05);
+  --clay-sheet-shadow: 0 -8px 24px rgba(31, 21, 46, 0.12);
+  --clay-popover-shadow: 0 10px 26px rgba(31, 21, 46, 0.12), 0 2px 6px rgba(31, 21, 46, 0.05);
 
   --clay-card-bg: #FFFFFF;
-  --clay-card-shadow:
-    0 8px 20px rgba(124, 58, 237, 0.08),
-    0 2px 6px rgba(36, 22, 52, 0.04),
-    inset 0 2px 4px rgba(255, 255, 255, 0.96),
-    inset 0 -3px 6px rgba(139, 92, 246, 0.05);
+  --clay-card-shadow: 0 2px 8px rgba(109, 40, 217, 0.05), 0 1px 2px rgba(31, 21, 46, 0.04);
+  --clay-hero-shadow: 0 6px 16px rgba(109, 40, 217, 0.22);
+  --paid-hero-shadow: 0 6px 16px rgba(5, 150, 105, 0.2);
 
-  --clay-hero-shadow:
-    0 12px 24px rgba(124, 58, 237, 0.2),
-    0 4px 10px rgba(225, 29, 116, 0.12),
-    inset 0 2px 4px rgba(255, 255, 255, 0.26),
-    inset 0 -3px 6px rgba(91, 33, 182, 0.22);
+  --clay-btn-shadow: 0 4px 12px rgba(109, 40, 217, 0.2);
+  --clay-btn-secondary-bg: #FFFFFF;
+  --clay-btn-secondary-shadow: 0 1px 2px rgba(31, 21, 46, 0.05);
+  --clay-btn-danger-shadow: 0 4px 12px rgba(225, 29, 72, 0.18);
+  --clay-btn-paid-shadow: 0 4px 12px rgba(5, 150, 105, 0.18);
 
-  --paid-hero-shadow:
-    0 12px 24px rgba(5, 150, 105, 0.2),
-    0 4px 10px rgba(16, 185, 129, 0.12),
-    inset 0 2px 4px rgba(255, 255, 255, 0.26),
-    inset 0 -3px 6px rgba(4, 120, 87, 0.22);
+  --clay-input-shadow: 0 1px 2px rgba(31, 21, 46, 0.04);
+  --clay-avatar-shadow: none;
 
-  --clay-btn-shadow:
-    0 7px 16px rgba(124, 58, 237, 0.18),
-    0 2px 6px rgba(225, 29, 116, 0.12),
-    inset 0 2px 4px rgba(255, 255, 255, 0.28),
-    inset 0 -3px 5px rgba(91, 33, 182, 0.2);
+  --on-dark-pill-bg: rgba(255, 255, 255, 0.2);
+  --on-dark-pill-border: rgba(255, 255, 255, 0.34);
 
-  --clay-btn-secondary-bg: linear-gradient(180deg, #FFFFFF 0%, #F7F2FC 100%);
-  --clay-btn-secondary-shadow:
-    0 6px 14px rgba(124, 58, 237, 0.07),
-    inset 0 2px 3px rgba(255, 255, 255, 0.95),
-    inset 0 -2px 4px rgba(139, 92, 246, 0.06);
-
-  --clay-btn-danger-shadow:
-    0 7px 16px rgba(225, 29, 72, 0.18),
-    0 2px 6px rgba(251, 113, 133, 0.12),
-    inset 0 2px 4px rgba(255, 255, 255, 0.28),
-    inset 0 -3px 5px rgba(159, 18, 57, 0.2);
-
-  --clay-btn-paid-shadow:
-    0 7px 16px rgba(5, 150, 105, 0.18),
-    0 2px 6px rgba(16, 185, 129, 0.12),
-    inset 0 2px 4px rgba(255, 255, 255, 0.28),
-    inset 0 -3px 5px rgba(4, 120, 87, 0.2);
-
-  --clay-input-shadow:
-    inset 0 2px 4px rgba(124, 58, 237, 0.05),
-    0 2px 8px rgba(124, 58, 237, 0.04);
-
-  --clay-avatar-shadow:
-    inset 0 2px 4px rgba(255, 255, 255, 0.8),
-    inset 0 -2px 5px rgba(124, 58, 237, 0.1),
-    0 4px 10px rgba(124, 58, 237, 0.08);
-
-  --on-dark-pill-bg: rgba(255, 255, 255, 0.22);
-  --on-dark-pill-border: rgba(255, 255, 255, 0.36);
-
-  /* 5 Palet Avatar Pastel Pelanggan */
+  /* 5 Palet Avatar Pastel Pelanggan (Harmonis Pink × Ungu) */
   --avatar-mauve-bg: linear-gradient(135deg, #F5D0FE 0%, #E9D5FF 100%);
   --avatar-mauve-text: #7E22CE;
   --avatar-rose-bg: linear-gradient(135deg, #FFE4E6 0%, #FBCFE8 100%);
@@ -125,91 +99,23 @@
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-[data-theme="warung-segar"] {
-  color-scheme: light;
-  --bg-outer: radial-gradient(circle at 14% 16%, #F3EFE6 0%, #ECFDF5 52%, #F5F0E6 100%);
-  --bg-app: #FAF7F2;
-  --bg-subtle: #F2ECE1;
-  --surface-white: #FFFFFF;
-  --clay-card-bg: #FFFFFF;
-  --border-clay: rgba(255, 255, 255, 0.96);
-  --border-input: #EAE2D6;
-  --receipt-bg: #FFFFFF;
-  --receipt-border: #C8BBA6;
-  --receipt-divider: #1F2924;
-  --backdrop: rgba(31, 41, 36, 0.44);
-  --toast-bg: #1F2924;
-  --toast-text: #FFFFFF;
-  --toast-success: #34D399;
-  --toast-danger: #FB7185;
-  --toast-info: #99F6E4;
-  --toast-shadow: 0 12px 24px rgba(31, 41, 36, 0.24);
-
-  --text-primary: #1F2924;
-  --text-secondary: #57635C;
-  --text-muted: #707C75;
-
-  --primary: #115E67;
-  --primary-pink: #0F766E;
-  --primary-tint: #E6F6F5;
-  --primary-ring: rgba(17, 94, 103, 0.22);
-  --brand-start: #115E67;
-  --brand-end: #0F766E;
-  --brand-grad: linear-gradient(135deg, #115E67 0%, #0F766E 100%);
-  --brand-grad-soft: linear-gradient(135deg, #E6F6F5 0%, #F0FDFA 100%);
-  --chip-active-bg: #115E67;
-  --chip-active-text: #FFFFFF;
-
-  --clay-bottom-bar-bg: rgba(250, 247, 242, 0.94);
-  --clay-shell-shadow: 0 22px 52px rgba(17, 94, 103, 0.12);
-  --clay-sheet-shadow: 0 -10px 28px rgba(31, 41, 36, 0.14);
-  --clay-popover-shadow:
-    0 14px 28px rgba(31, 41, 36, 0.12),
-    0 3px 8px rgba(17, 94, 103, 0.06);
-
-  --clay-card-shadow:
-    0 8px 20px rgba(31, 41, 36, 0.06),
-    0 2px 6px rgba(17, 94, 103, 0.04),
-    inset 0 2px 4px rgba(255, 255, 255, 0.96),
-    inset 0 -3px 6px rgba(200, 187, 166, 0.14);
-
-  --clay-hero-shadow:
-    0 12px 24px rgba(17, 94, 103, 0.2),
-    0 4px 10px rgba(15, 118, 110, 0.12),
-    inset 0 2px 4px rgba(255, 255, 255, 0.26),
-    inset 0 -3px 6px rgba(13, 79, 86, 0.24);
-
-  --clay-btn-shadow:
-    0 7px 16px rgba(17, 94, 103, 0.18),
-    0 2px 6px rgba(15, 118, 110, 0.12),
-    inset 0 2px 4px rgba(255, 255, 255, 0.28),
-    inset 0 -3px 5px rgba(13, 79, 86, 0.22);
-
-  --clay-btn-secondary-bg: linear-gradient(180deg, #FFFFFF 0%, #F7F2E9 100%);
-  --clay-btn-secondary-shadow:
-    0 6px 14px rgba(31, 41, 36, 0.06),
-    inset 0 2px 3px rgba(255, 255, 255, 0.95),
-    inset 0 -2px 4px rgba(200, 187, 166, 0.14);
-
-  --clay-input-shadow:
-    inset 0 2px 4px rgba(31, 41, 36, 0.04),
-    0 2px 8px rgba(31, 41, 36, 0.03);
-
-  --clay-avatar-shadow:
-    inset 0 2px 4px rgba(255, 255, 255, 0.8),
-    inset 0 -2px 5px rgba(31, 41, 36, 0.08),
-    0 4px 10px rgba(31, 41, 36, 0.06);
-}
-
 [data-theme="berry-velvet"] {
   color-scheme: dark;
-  --bg-outer: radial-gradient(circle at 14% 16%, #0C0714 0%, #1B1028 52%, #0F0918 100%);
+  --bg-outer: #0E0916;
   --bg-app: #120C1C;
+  --bg-sidebar: #181024;
+  --bg-card: #1D152B;
   --bg-subtle: #281E3B;
+  --bg-muted: #281E3B;
+  --bg-hover: #241A36;
   --surface-white: #1D152B;
   --clay-card-bg: #1D152B;
-  --border-clay: rgba(255, 255, 255, 0.14);
-  --border-input: #3B2A52;
+
+  --border: #33244A;
+  --border-strong: #463266;
+  --border-clay: #33244A;
+  --border-input: #33244A;
+
   --receipt-bg: #1D142B;
   --receipt-border: #523D70;
   --receipt-divider: #9A85B8;
@@ -219,18 +125,18 @@
   --toast-success: #34D399;
   --toast-danger: #FB7185;
   --toast-info: #D8B4FE;
-  --toast-shadow: 0 14px 28px rgba(0, 0, 0, 0.45);
+  --toast-shadow: 0 12px 26px rgba(0, 0, 0, 0.45);
 
   --text-primary: #F5F0FA;
   --text-secondary: #C9BADF;
   --text-muted: #AA9BC2;
   --text-on-brand: #FFFFFF;
-  --text-on-brand-soft: rgba(255, 255, 255, 0.94);
+  --text-on-brand-soft: rgba(255, 255, 255, 0.92);
 
   --primary: #D946EF;
   --primary-pink: #F472B6;
   --primary-tint: rgba(162, 28, 175, 0.24);
-  --primary-ring: rgba(217, 70, 239, 0.36);
+  --primary-ring: rgba(217, 70, 239, 0.34);
   --brand-start: #A21CAF;
   --brand-end: #DB2777;
   --brand-grad: linear-gradient(135deg, #A21CAF 0%, #DB2777 100%);
@@ -238,77 +144,43 @@
   --chip-active-bg: #A21CAF;
   --chip-active-text: #FFFFFF;
 
-  /* Semantic Dark Mode: Rose-Red & Soft Emerald */
+  /* Semantic Dark Mode: Rose-Red, Soft Emerald & Warm Amber */
   --debt: #FB7185;
   --debt-grad: linear-gradient(135deg, #FDA4AF 0%, #F43F5E 100%);
-  --debt-tint: rgba(244, 63, 94, 0.16);
-  --debt-border: rgba(251, 113, 133, 0.34);
+  --debt-tint: rgba(244, 63, 94, 0.14);
+  --debt-border: rgba(251, 113, 133, 0.3);
   --debt-ring: rgba(251, 113, 133, 0.32);
 
   --paid: #34D399;
   --paid-grad: linear-gradient(135deg, #34D399 0%, #10B981 100%);
-  --paid-tint: rgba(16, 185, 129, 0.16);
-  --paid-border: rgba(52, 211, 153, 0.34);
+  --paid-tint: rgba(16, 185, 129, 0.14);
+  --paid-border: rgba(52, 211, 153, 0.3);
 
-  --clay-bottom-bar-bg: rgba(18, 12, 28, 0.94);
-  --clay-shell-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-  --clay-sheet-shadow: 0 -12px 32px rgba(0, 0, 0, 0.45);
-  --clay-popover-shadow:
-    0 16px 32px rgba(0, 0, 0, 0.45),
-    0 4px 10px rgba(147, 51, 234, 0.14);
+  --warn: #FBBF24;
+  --warn-tint: rgba(245, 158, 11, 0.14);
+  --warn-border: rgba(251, 191, 36, 0.3);
 
-  --clay-card-shadow:
-    0 10px 24px rgba(0, 0, 0, 0.34),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    inset 0 -3px 6px rgba(0, 0, 0, 0.24);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.32);
+  --clay-bottom-bar-bg: rgba(18, 12, 28, 0.95);
+  --clay-shell-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  --clay-sheet-shadow: 0 -10px 28px rgba(0, 0, 0, 0.45);
+  --clay-popover-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
 
-  --clay-hero-shadow:
-    0 12px 26px rgba(0, 0, 0, 0.4),
-    0 4px 12px rgba(217, 38, 211, 0.24),
-    inset 0 2px 4px rgba(255, 255, 255, 0.22),
-    inset 0 -3px 6px rgba(88, 7, 100, 0.36);
+  --clay-card-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+  --clay-hero-shadow: 0 8px 18px rgba(219, 39, 119, 0.26);
+  --paid-hero-shadow: 0 8px 18px rgba(16, 185, 129, 0.22);
 
-  --paid-hero-shadow:
-    0 12px 26px rgba(0, 0, 0, 0.4),
-    0 4px 12px rgba(16, 185, 129, 0.22),
-    inset 0 2px 4px rgba(255, 255, 255, 0.22),
-    inset 0 -3px 6px rgba(6, 78, 59, 0.36);
+  --clay-btn-shadow: 0 6px 14px rgba(219, 39, 119, 0.24);
+  --clay-btn-secondary-bg: #1D152B;
+  --clay-btn-secondary-shadow: 0 1px 2px rgba(0, 0, 0, 0.32);
+  --clay-btn-danger-shadow: 0 6px 14px rgba(244, 63, 94, 0.24);
+  --clay-btn-paid-shadow: 0 6px 14px rgba(16, 185, 129, 0.22);
 
-  --clay-btn-shadow:
-    0 8px 18px rgba(0, 0, 0, 0.34),
-    0 2px 8px rgba(217, 38, 211, 0.2),
-    inset 0 1px 3px rgba(255, 255, 255, 0.24),
-    inset 0 -3px 5px rgba(88, 7, 100, 0.32);
-
-  --clay-btn-secondary-bg: linear-gradient(180deg, #281E3B 0%, #1D152B 100%);
-  --clay-btn-secondary-shadow:
-    0 6px 14px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.09),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.22);
-
-  --clay-btn-danger-shadow:
-    0 8px 18px rgba(0, 0, 0, 0.34),
-    0 2px 8px rgba(244, 63, 94, 0.22),
-    inset 0 1px 3px rgba(255, 255, 255, 0.22),
-    inset 0 -3px 5px rgba(136, 19, 55, 0.32);
-
-  --clay-btn-paid-shadow:
-    0 8px 18px rgba(0, 0, 0, 0.34),
-    0 2px 8px rgba(16, 185, 129, 0.22),
-    inset 0 1px 3px rgba(255, 255, 255, 0.22),
-    inset 0 -3px 5px rgba(6, 78, 59, 0.32);
-
-  --clay-input-shadow:
-    inset 0 2px 5px rgba(0, 0, 0, 0.26),
-    0 2px 8px rgba(0, 0, 0, 0.14);
-
-  --clay-avatar-shadow:
-    inset 0 1px 3px rgba(255, 255, 255, 0.16),
-    inset 0 -2px 5px rgba(0, 0, 0, 0.3),
-    0 4px 10px rgba(0, 0, 0, 0.24);
+  --clay-input-shadow: 0 1px 2px rgba(0, 0, 0, 0.26);
+  --clay-avatar-shadow: none;
 
   --on-dark-pill-bg: rgba(255, 255, 255, 0.18);
-  --on-dark-pill-border: rgba(255, 255, 255, 0.3);
+  --on-dark-pill-border: rgba(255, 255, 255, 0.28);
 
   --avatar-mauve-bg: linear-gradient(135deg, #4C1D95 0%, #6B21A8 100%);
   --avatar-mauve-text: #E9D5FF;
@@ -327,42 +199,43 @@
 }
 
 .clay-press {
-  transition: transform 0.12s ease, opacity 0.12s ease;
+  transition: transform 0.12s ease, opacity 0.12s ease, background-color 0.12s ease;
 }
 
 .clay-press:active:not(:disabled) {
-  transform: translateY(2px) scale(0.98);
+  transform: scale(0.985);
 }
 
 .clay-input {
-  background: var(--surface-white);
-  border: 1.5px solid var(--border-input);
-  border-radius: 14px;
-  min-height: 48px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  min-height: 46px;
   color: var(--text-primary);
   box-shadow: var(--clay-input-shadow);
   outline: none;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
 .clay-input:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-ring), var(--clay-input-shadow);
+  box-shadow: 0 0 0 3px var(--primary-ring);
 }
 
 .clay-input-error {
   border-color: var(--debt);
-  box-shadow: 0 0 0 3px var(--debt-ring), var(--clay-input-shadow);
+  box-shadow: 0 0 0 3px var(--debt-ring);
 }
 
 .clay-input-error:focus {
   border-color: var(--debt);
-  box-shadow: 0 0 0 3px var(--debt-ring), var(--clay-input-shadow);
+  box-shadow: 0 0 0 3px var(--debt-ring);
 }
 
 .receipt-paper {
   background: var(--receipt-bg);
-  border: 1.5px dashed var(--receipt-border);
-  border-radius: 18px;
+  border: 1px dashed var(--receipt-border);
+  border-radius: 14px;
   padding: 20px 16px;
   font-family: var(--font-mono);
   box-shadow: var(--clay-card-shadow);

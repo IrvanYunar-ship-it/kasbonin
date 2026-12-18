@@ -1,28 +1,32 @@
-import { isValidRecoveryCode } from '../../services/saldo';
+import { isValidNomorWa } from '../../services/saldo';
 
 export type AuthTab = 'login' | 'register';
 
 export interface AuthFormValues {
   namaWarung: string;
+  email: string;
+  nomorWa: string;
   password: string;
   confirmPassword: string;
 }
 
 export type AuthFormErrors = Partial<Record<keyof AuthFormValues, string>>;
 
-export interface ResetFormValues {
-  namaWarung: string;
-  recoveryCode: string;
-  passwordBaru: string;
-}
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export type ResetFormErrors = Partial<Record<keyof ResetFormValues, string>>;
+export function isValidEmailFormat(email: string): boolean {
+  const trimmed = email.trim().toLowerCase();
+  return trimmed.length > 0 && trimmed.length <= 120 && EMAIL_PATTERN.test(trimmed);
+}
 
 export function validateAuthForm(tab: AuthTab, values: AuthFormValues): AuthFormErrors {
   const errors: AuthFormErrors = {};
 
-  if (!values.namaWarung.trim()) {
-    errors.namaWarung = 'Nama warung wajib diisi.';
+  const trimmedEmail = values.email.trim();
+  if (!trimmedEmail) {
+    errors.email = 'Email wajib diisi.';
+  } else if (!isValidEmailFormat(trimmedEmail)) {
+    errors.email = 'Format email tidak valid.';
   }
 
   if (tab === 'login') {
@@ -32,35 +36,32 @@ export function validateAuthForm(tab: AuthTab, values: AuthFormValues): AuthForm
     return errors;
   }
 
-  if (values.password.length < 4) {
-    errors.password = 'Password minimal 4 karakter.';
+  const trimmedNama = values.namaWarung.trim();
+  if (!trimmedNama) {
+    errors.namaWarung = 'Nama warung wajib diisi.';
+  } else if (trimmedNama.length < 2) {
+    errors.namaWarung = 'Nama warung minimal 2 karakter.';
+  } else if (trimmedNama.length > 80) {
+    errors.namaWarung = 'Nama warung maksimal 80 karakter.';
+  }
+
+  const trimmedWa = values.nomorWa.trim();
+  if (!trimmedWa) {
+    errors.nomorWa = 'Nomor WhatsApp wajib diisi.';
+  } else if (!isValidNomorWa(trimmedWa)) {
+    errors.nomorWa = 'Format nomor WhatsApp tidak valid (9–15 digit, diawali 08 atau 62).';
+  }
+
+  if (!values.password) {
+    errors.password = 'Password wajib diisi.';
+  } else if (values.password.length < 6) {
+    errors.password = 'Password minimal 6 karakter.';
   }
 
   if (!values.confirmPassword) {
     errors.confirmPassword = 'Konfirmasi password wajib diisi.';
   } else if (values.confirmPassword !== values.password) {
     errors.confirmPassword = 'Konfirmasi password tidak cocok.';
-  }
-
-  return errors;
-}
-
-export function validateResetForm(values: ResetFormValues): ResetFormErrors {
-  const errors: ResetFormErrors = {};
-
-  if (!values.namaWarung.trim()) {
-    errors.namaWarung = 'Nama warung wajib diisi.';
-  }
-
-  const trimmedCode = values.recoveryCode.trim();
-  if (!trimmedCode) {
-    errors.recoveryCode = 'Kode pemulihan wajib diisi.';
-  } else if (!isValidRecoveryCode(trimmedCode)) {
-    errors.recoveryCode = 'Format kode pemulihan harus WRG-XXXX-XXXX.';
-  }
-
-  if (values.passwordBaru.length < 4) {
-    errors.passwordBaru = 'Password baru minimal 4 karakter.';
   }
 
   return errors;

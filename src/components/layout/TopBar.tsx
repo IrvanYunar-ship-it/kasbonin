@@ -15,7 +15,7 @@ const VARIANT_STYLE: Record<TopBarVariant, CSSProperties> = {
   default: {
     background: 'var(--bg-app)',
     color: 'var(--text-primary)',
-    borderBottom: '1px solid var(--border-input)',
+    borderBottom: '1px solid var(--border)',
   },
   brand: {
     background: 'var(--brand-grad)',
@@ -25,7 +25,7 @@ const VARIANT_STYLE: Record<TopBarVariant, CSSProperties> = {
   selection: {
     background: 'var(--primary-tint)',
     color: 'var(--text-primary)',
-    borderBottom: '1px solid var(--border-input)',
+    borderBottom: '1px solid var(--border)',
   },
 };
 

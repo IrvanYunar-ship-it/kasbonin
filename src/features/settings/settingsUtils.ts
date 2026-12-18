@@ -1,4 +1,5 @@
 import type { AvatarTone } from '../../components/ui';
+import { isValidNomorWa, normalisasiNomorWa } from '../../services/saldo';
 
 export interface DeveloperMember {
   name: string;
@@ -61,6 +62,98 @@ export function validateNamaWarung(value: string): string | undefined {
   return undefined;
 }
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export interface ProfilWarungFormValues {
+  namaWarung: string;
+  email: string;
+  ulangiEmail: string;
+  nomorWa: string;
+  passwordSaatIni: string;
+}
+
+export interface ProfilWarungCurrentValues {
+  namaWarung: string;
+  email: string;
+  nomorWa: string;
+}
+
+export interface ProfilWarungFormErrors {
+  namaWarung?: string;
+  email?: string;
+  ulangiEmail?: string;
+  nomorWa?: string;
+  passwordSaatIni?: string;
+}
+
+export function detectProfilChanges(
+  values: Pick<ProfilWarungFormValues, 'namaWarung' | 'email' | 'nomorWa'>,
+  current: ProfilWarungCurrentValues,
+) {
+  const nextNama = values.namaWarung.trim();
+  const nextEmail = values.email.trim().toLowerCase();
+  const currentEmail = current.email.trim().toLowerCase();
+  const nextWaRaw = values.nomorWa.trim();
+  const nextWaNormalized = nextWaRaw ? normalisasiNomorWa(nextWaRaw) : '';
+  const currentWaNormalized = current.nomorWa.trim()
+    ? normalisasiNomorWa(current.nomorWa.trim())
+    : '';
+
+  const namaChanged = nextNama !== current.namaWarung.trim();
+  const emailChanged = nextEmail !== currentEmail;
+  const waChanged = nextWaNormalized !== currentWaNormalized;
+
+  return {
+    namaChanged,
+    emailChanged,
+    waChanged,
+    hasAnyChange: namaChanged || emailChanged || waChanged,
+    requiresPassword: emailChanged || waChanged,
+  };
+}
+
+export function validateProfilWarungForm(
+  values: ProfilWarungFormValues,
+  current: ProfilWarungCurrentValues,
+): ProfilWarungFormErrors {
+  const errors: ProfilWarungFormErrors = {};
+  const changes = detectProfilChanges(values, current);
+
+  const namaErr = validateNamaWarung(values.namaWarung);
+  if (namaErr) {
+    errors.namaWarung = namaErr;
+  }
+
+  if (changes.emailChanged) {
+    const trimmedEmail = values.email.trim().toLowerCase();
+    if (!trimmedEmail) {
+      errors.email = 'Email wajib diisi.';
+    } else if (trimmedEmail.length > 120 || !EMAIL_PATTERN.test(trimmedEmail)) {
+      errors.email = 'Format email tidak valid.';
+    }
+
+    const trimmedConfirm = values.ulangiEmail.trim().toLowerCase();
+    if (!trimmedConfirm) {
+      errors.ulangiEmail = 'Ulangi email baru wajib diisi.';
+    } else if (trimmedConfirm !== trimmedEmail) {
+      errors.ulangiEmail = 'Konfirmasi email baru tidak cocok.';
+    }
+  }
+
+  if (changes.waChanged) {
+    const trimmedWa = values.nomorWa.trim();
+    if (trimmedWa && !isValidNomorWa(trimmedWa)) {
+      errors.nomorWa = 'Format nomor WhatsApp tidak valid (9–15 digit, diawali 08 atau 62).';
+    }
+  }
+
+  if (changes.requiresPassword && !values.passwordSaatIni) {
+    errors.passwordSaatIni = 'Password saat ini wajib diisi untuk mengubah email atau nomor WhatsApp.';
+  }
+
+  return errors;
+}
+
 export interface ChangePasswordFormValues {
   passwordLama: string;
   passwordBaru: string;
@@ -84,8 +177,8 @@ export function validateChangePasswordForm(
 
   if (!values.passwordBaru) {
     errors.passwordBaru = 'Password baru wajib diisi.';
-  } else if (values.passwordBaru.length < 4) {
-    errors.passwordBaru = 'Password baru minimal 4 karakter.';
+  } else if (values.passwordBaru.length < 6) {
+    errors.passwordBaru = 'Password baru minimal 6 karakter.';
   } else if (values.passwordLama && values.passwordBaru === values.passwordLama) {
     errors.passwordBaru = 'Password baru harus berbeda dari password lama.';
   }
@@ -97,11 +190,4 @@ export function validateChangePasswordForm(
   }
 
   return errors;
-}
-
-export function validateRecoveryPassword(password: string): string | undefined {
-  if (!password) {
-    return 'Password saat ini wajib diisi.';
-  }
-  return undefined;
 }

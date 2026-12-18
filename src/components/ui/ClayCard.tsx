@@ -19,33 +19,33 @@ const PADDING_CLASS: Record<ClayCardPadding, string> = {
 
 const VARIANT_STYLE: Record<ClayCardVariant, CSSProperties> = {
   default: {
-    background: 'var(--clay-card-bg)',
-    border: '1.5px solid var(--border-clay)',
+    background: 'var(--bg-card)',
+    border: '1px solid var(--border)',
     boxShadow: 'var(--clay-card-shadow)',
     color: 'var(--text-primary)',
   },
   hero: {
     background: 'var(--brand-grad)',
-    border: '1.5px solid var(--on-dark-pill-border)',
+    border: '1px solid transparent',
     boxShadow: 'var(--clay-hero-shadow)',
     color: 'var(--text-on-brand)',
   },
   subtle: {
     background: 'var(--bg-subtle)',
-    border: '1.5px solid var(--border-input)',
-    boxShadow: 'var(--clay-input-shadow)',
+    border: '1px solid var(--border)',
+    boxShadow: 'none',
     color: 'var(--text-primary)',
   },
   debt: {
     background: 'var(--debt-tint)',
-    border: '1.5px solid var(--debt-border)',
-    boxShadow: 'var(--clay-card-shadow)',
+    border: '1px solid var(--debt-border)',
+    boxShadow: 'none',
     color: 'var(--text-primary)',
   },
   paid: {
     background: 'var(--paid-tint)',
-    border: '1.5px solid var(--paid-border)',
-    boxShadow: 'var(--clay-card-shadow)',
+    border: '1px solid var(--paid-border)',
+    boxShadow: 'none',
     color: 'var(--text-primary)',
   },
 };
@@ -59,7 +59,7 @@ export function ClayCard({
   children,
   ...rest
 }: ClayCardProps) {
-  const radiusClass = variant === 'hero' ? 'rounded-[22px]' : 'rounded-[20px]';
+  const radiusClass = variant === 'hero' ? 'rounded-[16px]' : 'rounded-[14px]';
   const interactiveClass = interactive ? 'clay-press cursor-pointer' : '';
 
   return (

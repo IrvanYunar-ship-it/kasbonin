@@ -607,7 +607,14 @@ export class SyncManager {
                   if (parsed.idWarung === data.warung.idWarung) {
                     const updatedSession: WarungSession = {
                       ...parsed,
+                      role: 'warung',
                       namaWarung: data.warung.namaWarung,
+                      ...(data.warung.email !== undefined ? { email: data.warung.email } : {}),
+                      ...(data.warung.nomorWa !== undefined ? { nomorWa: data.warung.nomorWa } : {}),
+                      ...(data.warung.isActive !== undefined ? { isActive: data.warung.isActive } : {}),
+                      ...(data.warung.accountStatus !== undefined
+                        ? { accountStatus: data.warung.accountStatus }
+                        : {}),
                     };
                     await localDb.sessionMeta.put({
                       key: SESSION_META_KEYS.WARUNG_SESSION,
