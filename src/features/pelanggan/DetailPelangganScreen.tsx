@@ -24,6 +24,7 @@ import {
   ConfirmDialog,
   EmptyState,
   IconButton,
+  KasboninMascot,
   Modal,
   PopoverMenu,
 } from '../../components/ui';
@@ -895,46 +896,66 @@ export function DetailPelangganScreen({
             ? {
                 background: 'var(--paid-grad)',
                 boxShadow: 'var(--paid-hero-shadow)',
+                color: 'var(--text-on-brand)',
+                border: '2px solid var(--border-craft)',
               }
             : undefined
         }
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold" style={{ color: 'var(--text-on-brand-soft)' }}>
-            Sisa Kasbon
-          </span>
           <span
-            className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+            className="text-xs font-extrabold"
             style={{
-              background: 'var(--on-dark-pill-bg)',
-              border: '1px solid var(--on-dark-pill-border)',
-              color: 'var(--text-on-brand)',
+              color: hasTransactions && isLunas ? 'var(--text-on-brand-soft)' : 'var(--hero-text-soft)',
             }}
           >
-            {!hasTransactions ? (
-              <>
-                <ReceiptText className="w-3 h-3" />
-                <span>Belum ada kasbon</span>
-              </>
-            ) : isLunas ? (
-              <>
-                <Check className="w-3 h-3" />
-                <span>Lunas</span>
-              </>
-            ) : (
-              <>
-                <Clock className="w-3 h-3" />
-                <span>Belum Lunas</span>
-              </>
-            )}
+            Sisa Kasbon
           </span>
+          <div className="flex items-center gap-1.5">
+            {hasTransactions && isLunas ? <KasboninMascot mood="celebrate" size="xs" /> : null}
+            <span
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+              style={
+                hasTransactions && isLunas
+                  ? {
+                      background: 'var(--on-dark-pill-bg)',
+                      border: '1px solid var(--on-dark-pill-border)',
+                      color: 'var(--text-on-brand)',
+                    }
+                  : {
+                      background: 'var(--hero-pill-bg)',
+                      border: '1.5px solid var(--hero-pill-border)',
+                      color: 'var(--hero-text)',
+                    }
+              }
+            >
+              {!hasTransactions ? (
+                <>
+                  <ReceiptText className="w-3 h-3" />
+                  <span>Belum ada kasbon</span>
+                </>
+              ) : isLunas ? (
+                <>
+                  <Check className="w-3 h-3" />
+                  <span>Lunas</span>
+                </>
+              ) : (
+                <>
+                  <Clock className="w-3 h-3" />
+                  <span>Belum Lunas</span>
+                </>
+              )}
+            </span>
+          </div>
         </div>
 
         <div>
           <div className="flex items-baseline gap-1.5 tabular">
             <span
               className="text-base font-bold"
-              style={{ color: 'var(--text-on-brand-soft)' }}
+              style={{
+                color: hasTransactions && isLunas ? 'var(--text-on-brand-soft)' : 'var(--hero-text-soft)',
+              }}
             >
               {sisaParts.prefix}
             </span>
@@ -945,7 +966,9 @@ export function DetailPelangganScreen({
           {pelanggan.catatan ? (
             <p
               className="m-0 mt-1.5 text-xs leading-relaxed"
-              style={{ color: 'var(--text-on-brand-soft)' }}
+              style={{
+                color: hasTransactions && isLunas ? 'var(--text-on-brand-soft)' : 'var(--hero-text-soft)',
+              }}
             >
               {pelanggan.catatan}
             </p>
@@ -955,18 +978,27 @@ export function DetailPelangganScreen({
         {hasTransactions ? (
           <div className="flex flex-col gap-2 pt-0.5">
             <div className="flex items-center justify-between text-xs font-bold">
-              <span style={{ color: 'var(--text-on-brand-soft)' }}>Terbayar</span>
+              <span
+                style={{
+                  color: hasTransactions && isLunas ? 'var(--text-on-brand-soft)' : 'var(--hero-text-soft)',
+                }}
+              >
+                Terbayar
+              </span>
               <span className="tabular">{`${saldoSummary.progressPct}%`}</span>
             </div>
             <div
-              className="w-full h-2 rounded-full overflow-hidden"
-              style={{ background: 'var(--on-dark-pill-bg)' }}
+              className="w-full h-2.5 rounded-full overflow-hidden"
+              style={{
+                background: hasTransactions && isLunas ? 'var(--on-dark-pill-bg)' : 'var(--hero-pill-bg)',
+                border: hasTransactions && isLunas ? 'none' : '1px solid var(--hero-pill-border)',
+              }}
             >
               <div
                 className="h-full rounded-full transition-all duration-300"
                 style={{
                   width: `${saldoSummary.progressPct}%`,
-                  background: 'var(--text-on-brand)',
+                  background: hasTransactions && isLunas ? 'var(--text-on-brand)' : 'var(--paid)',
                 }}
               />
             </div>
@@ -974,19 +1006,28 @@ export function DetailPelangganScreen({
             <div
               className="grid grid-cols-2 gap-2 pt-1.5 text-xs tabular"
               style={{
-                borderTop: '1px solid var(--on-dark-pill-border)',
-                color: 'var(--text-on-brand-soft)',
+                borderTop:
+                  hasTransactions && isLunas
+                    ? '1px solid var(--on-dark-pill-border)'
+                    : '1px dashed var(--hero-divider)',
+                color: hasTransactions && isLunas ? 'var(--text-on-brand-soft)' : 'var(--hero-text-soft)',
               }}
             >
               <div className="min-w-0">
                 <div className="text-[11px] font-semibold">Total Kasbon</div>
-                <div className="font-extrabold truncate" style={{ color: 'var(--text-on-brand)' }}>
+                <div
+                  className="font-extrabold truncate"
+                  style={{ color: hasTransactions && isLunas ? 'var(--text-on-brand)' : 'var(--hero-text)' }}
+                >
                   {formatRupiah(saldoSummary.totalUtang)}
                 </div>
               </div>
               <div className="min-w-0 text-right">
                 <div className="text-[11px] font-semibold">Total Bayar</div>
-                <div className="font-extrabold truncate" style={{ color: 'var(--text-on-brand)' }}>
+                <div
+                  className="font-extrabold truncate"
+                  style={{ color: hasTransactions && isLunas ? 'var(--text-on-brand)' : 'var(--hero-text)' }}
+                >
                   {formatRupiah(saldoSummary.totalBayar)}
                 </div>
               </div>

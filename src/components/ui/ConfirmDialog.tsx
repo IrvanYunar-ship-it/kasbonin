@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { AlertTriangle, Check } from 'lucide-react';
 import { formatRupiah } from '../../services/saldo';
 import { ClayButton } from './ClayButton';
+import { KasboninMascot } from './KasboninMascot';
 import { Modal } from './Modal';
 
 export interface GuardedDeleteConfig {
@@ -77,9 +78,14 @@ export function ConfirmDialog({
       }
     >
       <div className="flex flex-col gap-3">
-        <p className="m-0 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-          {description}
-        </p>
+        <div className="flex items-start gap-3">
+          {tone === 'danger' ? (
+            <KasboninMascot mood="alert" size="sm" className="mt-0.5" />
+          ) : null}
+          <p className="m-0 text-xs leading-relaxed flex-1" style={{ color: 'var(--text-secondary)' }}>
+            {description}
+          </p>
+        </div>
 
         {guarded ? (
           <div className="flex flex-col gap-3">

@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ThemeName } from '../types/domain';
 
-export const DEFAULT_THEME: ThemeName = 'violet-pink';
+export const DEFAULT_THEME: ThemeName = 'kakeibo-light';
 
 const THEME_STORAGE_KEY = 'kasbonin:theme:v2';
 
 const THEME_COLORS: Record<ThemeName, string> = {
-  'violet-pink': '#FAF8FC',
-  'berry-velvet': '#120C1C',
+  'kakeibo-light': '#FFFBF2',
+  'kakeibo-dark': '#171513',
 };
 
 const themeListeners = new Set<(theme: ThemeName) => void>();
 
 export function normalizeTheme(value: string | null): ThemeName {
-  if (value === 'berry-velvet') {
-    return 'berry-velvet';
+  if (value === 'kakeibo-dark' || value === 'berry-velvet') {
+    return 'kakeibo-dark';
   }
   return DEFAULT_THEME;
 }
@@ -37,14 +37,14 @@ export interface ThemeOption {
 
 export const THEME_OPTIONS: readonly ThemeOption[] = [
   {
-    id: 'violet-pink',
+    id: 'kakeibo-light',
     label: 'Mode Terang',
-    description: 'Pink × Ungu cerah & bersih',
+    description: 'Kertas krem hangat, Butter & Matcha',
   },
   {
-    id: 'berry-velvet',
+    id: 'kakeibo-dark',
     label: 'Mode Gelap',
-    description: 'Plum & pink kontras nyaman',
+    description: 'Arang hangat (Warm Charcoal) nyaman di mata',
   },
 ];
 
@@ -53,7 +53,11 @@ function readStoredTheme(): ThemeName {
   try {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
     const normalized = normalizeTheme(stored);
-    if (stored === 'cotton-candy' || stored === 'warung-segar') {
+    if (
+      stored &&
+      stored !== 'kakeibo-light' &&
+      stored !== 'kakeibo-dark'
+    ) {
       window.localStorage.setItem(THEME_STORAGE_KEY, normalized);
     }
     return normalized;
@@ -109,12 +113,12 @@ export function useTheme() {
   }, []);
 
   const toggleTheme = useCallback(() => {
-    setTheme(theme === 'berry-velvet' ? 'violet-pink' : 'berry-velvet');
+    setTheme(theme === 'kakeibo-dark' ? 'kakeibo-light' : 'kakeibo-dark');
   }, [setTheme, theme]);
 
   return {
     theme,
-    isDark: theme === 'berry-velvet',
+    isDark: theme === 'kakeibo-dark',
     setTheme,
     toggleTheme,
     themes: THEME_OPTIONS,

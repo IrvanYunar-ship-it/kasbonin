@@ -13,7 +13,6 @@ import {
   Plus,
   Search,
   Trash2,
-  Users,
   X,
 } from 'lucide-react';
 import {
@@ -34,6 +33,7 @@ import {
   ConfirmDialog,
   EmptyState,
   IconButton,
+  KasboninMascot,
   pickAvatarTone,
   QuickChip,
 } from '../../components/ui';
@@ -531,49 +531,55 @@ export function BerandaScreen({
               <div className="clay-skeleton h-[144px] rounded-[22px]" />
             ) : (
               <div
-                className="relative rounded-[22px] p-4 flex flex-col gap-3 overflow-hidden"
+                className="relative rounded-[18px] p-4 flex flex-col gap-3 overflow-hidden"
                 style={{
-                  background: 'var(--brand-grad)',
+                  background: 'var(--hero-bg)',
+                  border: '2px solid var(--border-craft)',
                   boxShadow: 'var(--clay-hero-shadow)',
-                  color: 'var(--text-on-brand)',
+                  color: 'var(--hero-text)',
                 }}
               >
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-x-0 -top-8 h-28 pointer-events-none"
-                  style={{
-                    background:
-                      'radial-gradient(ellipse 70% 100% at 50% 0%, rgba(255, 255, 255, 0.2) 0%, transparent 70%)',
-                  }}
-                />
                 <div className="relative flex items-center justify-between gap-2">
                   <span
-                    className="inline-flex items-center gap-1.5 text-xs font-bold"
-                    style={{ color: 'var(--text-on-brand-soft)' }}
+                    className="inline-flex items-center gap-1.5 text-xs font-extrabold"
+                    style={{ color: 'var(--hero-text-soft)' }}
                   >
                     <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
                     <span>Total Kasbon Aktif</span>
                   </span>
 
-                  <button
-                    type="button"
-                    onClick={toggleHideNominal}
-                    aria-label={hideNominal ? 'Tampilkan nominal kasbon' : 'Sembunyikan nominal kasbon'}
-                    className="clay-press w-8 h-8 rounded-full inline-flex items-center justify-center border-0 cursor-pointer transition"
-                    style={{
-                      background: 'var(--on-dark-pill-bg)',
-                      color: 'var(--text-on-brand)',
-                    }}
-                  >
-                    {hideNominal ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <KasboninMascot
+                      mood={
+                        !isOnline
+                          ? 'offline'
+                          : summary.countBelumLunas === 0 && pelangganList.length > 0
+                            ? 'celebrate'
+                            : 'default'
+                      }
+                      size="xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={toggleHideNominal}
+                      aria-label={hideNominal ? 'Tampilkan nominal kasbon' : 'Sembunyikan nominal kasbon'}
+                      className="clay-press w-8 h-8 rounded-full inline-flex items-center justify-center cursor-pointer transition"
+                      style={{
+                        background: 'var(--hero-pill-bg)',
+                        color: 'var(--hero-text)',
+                        border: '1.5px solid var(--hero-pill-border)',
+                      }}
+                    >
+                      {hideNominal ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="relative flex flex-col gap-1">
                   <div className="flex items-baseline gap-1.5 tabular">
                     <span
                       className="text-sm font-bold"
-                      style={{ color: 'var(--text-on-brand-soft)' }}
+                      style={{ color: 'var(--hero-text-soft)' }}
                     >
                       {totalKasbonParts.prefix}
                     </span>
@@ -582,8 +588,8 @@ export function BerandaScreen({
                     </span>
                   </div>
                   <span
-                    className="text-xs font-medium tabular"
-                    style={{ color: 'var(--text-on-brand-soft)' }}
+                    className="text-xs font-semibold tabular"
+                    style={{ color: 'var(--hero-text-soft)' }}
                   >
                     {summary.countBelumLunas > 0
                       ? `${summary.countBelumLunas} pelanggan belum lunas`
@@ -595,17 +601,17 @@ export function BerandaScreen({
 
                 <div
                   className="relative pt-2.5 flex items-center justify-between gap-2"
-                  style={{ borderTop: '1px solid var(--on-dark-pill-border)' }}
+                  style={{ borderTop: '1px dashed var(--hero-divider)' }}
                 >
                   <div
                     className="inline-flex items-center gap-1.5 text-xs min-w-0"
-                    style={{ color: 'var(--text-on-brand-soft)' }}
+                    style={{ color: 'var(--hero-text-soft)' }}
                   >
-                    <ArrowDownLeft className="w-3.5 h-3.5 shrink-0" />
+                    <ArrowDownLeft className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--paid)' }} />
                     <span className="truncate">Uang Masuk</span>
                     <strong
                       className="font-extrabold tabular whitespace-nowrap"
-                      style={{ color: 'var(--text-on-brand)' }}
+                      style={{ color: 'var(--hero-text)' }}
                     >
                       {hideNominal ? 'Rp ••••••' : formatRupiah(summary.uangMasuk)}
                     </strong>
@@ -613,8 +619,12 @@ export function BerandaScreen({
 
                   {pelangganList.length > 0 ? (
                     <span
-                      className="text-xs font-semibold tabular whitespace-nowrap shrink-0"
-                      style={{ color: 'var(--text-on-brand-soft)' }}
+                      className="text-xs font-bold tabular whitespace-nowrap shrink-0 px-2 py-0.5 rounded-full"
+                      style={{
+                        background: 'var(--hero-pill-bg)',
+                        color: 'var(--hero-text)',
+                        border: '1px solid var(--hero-pill-border)',
+                      }}
                     >
                       {`${summary.countLunas} lunas`}
                     </span>
@@ -644,7 +654,7 @@ export function BerandaScreen({
           </div>
         ) : pelangganList.length === 0 ? (
           <EmptyState
-            icon={<Users className="w-6 h-6" />}
+            icon={<KasboninMascot mood="default" size="md" />}
             title="Belum ada catatan kasbon"
             description="Ketuk tombol + Kasbon di bawah untuk mencatat kasbon pertama pelanggan."
             className="my-auto"

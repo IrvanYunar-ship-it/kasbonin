@@ -573,7 +573,14 @@ describe('direct self-registration & silent anti-spam safeguards', () => {
       }),
     );
     expect(pendingLoginRes.status).toBe(403);
-    expect(await pendingLoginRes.json()).toMatchObject({ code: 'account_pending' });
+    expect(await pendingLoginRes.json()).toMatchObject({
+      code: 'account_pending',
+      details: {
+        idWarung: regBody.warung.idWarung,
+        namaWarung: 'Warung Maju Jaya',
+        nomorWa: '6281349281746',
+      },
+    });
 
     // Nomor HP yang sama tidak bisa dipakai ulang (409)
     const dupPhoneRes = await registerHandler.fetch(

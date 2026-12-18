@@ -1,201 +1,227 @@
 :root,
-[data-theme="violet-pink"] {
+[data-theme="kakeibo-light"] {
   color-scheme: light;
-  --bg-outer: #F6F2FA;
-  --bg-app: #FAF8FC;
+  --bg-outer: #F3ECE0;
+  --bg-app: #FFFBF2;
   --bg-sidebar: #FFFFFF;
   --bg-card: #FFFFFF;
-  --bg-subtle: #F3EEF9;
-  --bg-muted: #F3EEF9;
-  --bg-hover: #F7F3FC;
+  --bg-subtle: #F6F0E2;
+  --bg-muted: #F6F0E2;
+  --bg-hover: #FBF6EA;
   --surface-white: #FFFFFF;
   --text-on-brand: #FFFFFF;
   --text-on-brand-soft: rgba(255, 255, 255, 0.92);
 
-  --border: #E8E0F2;
-  --border-strong: #D7C9EB;
-  --border-clay: #E8E0F2;
-  --border-input: #E8E0F2;
+  /* Warm Paper & Selective Craft Borders */
+  --border: #E5DEC9;
+  --border-strong: #D4CBB0;
+  --border-clay: #E5DEC9;
+  --border-input: #DFD7C0;
+  --border-craft: #1F2937;
 
   --receipt-bg: #FFFFFF;
-  --receipt-border: #D7C9EB;
-  --receipt-divider: #241634;
-  --backdrop: rgba(31, 21, 46, 0.44);
-  --toast-bg: #1F152E;
-  --toast-text: #FFFFFF;
-  --toast-success: #34D399;
+  --receipt-border: #C7BFAE;
+  --receipt-divider: #1F2937;
+  --backdrop: rgba(31, 41, 55, 0.48);
+  --toast-bg: #1F2937;
+  --toast-text: #FFFBF2;
+  --toast-success: #4ADE80;
   --toast-danger: #FB7185;
-  --toast-info: #C4B5FD;
-  --toast-shadow: 0 10px 24px rgba(31, 21, 46, 0.22);
+  --toast-info: #FEF08A;
+  --toast-shadow: 0 4px 0 #111827, 0 10px 20px rgba(31, 41, 55, 0.18);
 
-  --text-primary: #1F152E;
-  --text-secondary: #5B4E6E;
-  --text-muted: #7C6E90;
+  /* Ink Typography */
+  --text-primary: #1F2937;
+  --text-secondary: #4B5563;
+  --text-muted: #6B7280;
 
-  --primary: #6D28D9;
-  --primary-pink: #DB2777;
-  --primary-tint: #F4EEFF;
-  --primary-ring: rgba(109, 40, 217, 0.22);
-  --brand-start: #6D28D9;
-  --brand-end: #DB2777;
-  --brand-grad: linear-gradient(135deg, #6D28D9 0%, #DB2777 100%);
-  --brand-grad-soft: linear-gradient(135deg, #F4EEFF 0%, #FCE7F3 100%);
-  --chip-active-bg: #6D28D9;
-  --chip-active-text: #FFFFFF;
+  /* Brand: Kakeibo Matcha & Butter */
+  --primary: #15803D;
+  --primary-pink: #F59E0B;
+  --primary-tint: #DCFCE7;
+  --primary-ring: rgba(21, 128, 61, 0.22);
+  --brand-start: #16A34A;
+  --brand-end: #15803D;
+  --brand-grad: linear-gradient(180deg, #16A34A 0%, #15803D 100%);
+  --brand-grad-soft: linear-gradient(135deg, #FEF08A 0%, #DCFCE7 100%);
+  --chip-active-bg: #1F2937;
+  --chip-active-text: #FFFBF2;
 
-  /* Semantic: Warm Rose-Red (Kasbon) vs Soft Emerald (Bayar / Lunas / Uang Masuk) */
+  /* Kakeibo Butter Hero Tokens */
+  --brand-butter: #FEF08A;
+  --brand-butter-deep: #FDE047;
+  --hero-bg: #FEF08A;
+  --hero-text: #1F2937;
+  --hero-text-soft: #4B5563;
+  --hero-pill-bg: rgba(255, 255, 255, 0.72);
+  --hero-pill-border: #1F2937;
+  --hero-divider: rgba(31, 41, 55, 0.18);
+
+  /* Semantic: Warm Rose-Red (Kasbon) vs Matcha Emerald (Bayar / Lunas) */
   --debt: #E11D48;
-  --debt-grad: linear-gradient(135deg, #FB7185 0%, #E11D48 100%);
-  --debt-tint: #FFF1F2;
-  --debt-border: #FECDD3;
+  --debt-grad: linear-gradient(180deg, #F43F5E 0%, #E11D48 100%);
+  --debt-tint: #FFE4E6;
+  --debt-border: #FDA4AF;
   --debt-ring: rgba(225, 29, 72, 0.22);
 
-  --paid: #059669;
-  --paid-grad: linear-gradient(135deg, #10B981 0%, #059669 100%);
-  --paid-tint: #ECFDF5;
-  --paid-border: #A7F3D0;
+  --paid: #15803D;
+  --paid-grad: linear-gradient(180deg, #22C55E 0%, #15803D 100%);
+  --paid-tint: #DCFCE7;
+  --paid-border: #86EFAC;
 
   --warn: #B45309;
   --warn-tint: #FEF3C7;
-  --warn-border: #FDE68A;
+  --warn-border: #FCD34D;
 
-  /* Modern Clean / Flat Fintech shadows (halus, tanpa inner shadow 3D / glow neon) */
-  --shadow-sm: 0 1px 2px rgba(31, 21, 46, 0.05);
-  --top-bar-bg: rgba(250, 248, 252, 0.86);
-  --clay-bottom-bar-bg: rgba(255, 255, 255, 0.86);
-  --dock-shadow: 0 8px 24px rgba(31, 21, 46, 0.1), 0 2px 6px rgba(109, 40, 217, 0.08);
-  --clay-shell-shadow: 0 12px 32px rgba(31, 21, 46, 0.08), 0 2px 8px rgba(109, 40, 217, 0.05);
-  --clay-sheet-shadow: 0 -8px 24px rgba(31, 21, 46, 0.12);
-  --clay-popover-shadow: 0 10px 26px rgba(31, 21, 46, 0.12), 0 2px 6px rgba(31, 21, 46, 0.05);
+  /* Selective Craft Shadows (Chunky bottom-lip for Hero/CTA/FAB, subtle paper shadow for list cards) */
+  --shadow-sm: 0 1px 2px rgba(31, 41, 55, 0.06);
+  --top-bar-bg: rgba(255, 251, 242, 0.92);
+  --clay-bottom-bar-bg: rgba(255, 255, 255, 0.96);
+  --dock-shadow: 0 3px 0 #1F2937, 0 8px 20px rgba(31, 41, 55, 0.12);
+  --clay-shell-shadow: 0 12px 32px rgba(31, 41, 55, 0.1);
+  --clay-sheet-shadow: 0 -6px 24px rgba(31, 41, 55, 0.14);
+  --clay-popover-shadow: 0 3px 0 #1F2937, 0 10px 24px rgba(31, 41, 55, 0.14);
 
   --clay-card-bg: #FFFFFF;
-  --clay-card-shadow: 0 2px 8px rgba(109, 40, 217, 0.05), 0 1px 2px rgba(31, 21, 46, 0.04);
-  --clay-hero-shadow: 0 6px 16px rgba(109, 40, 217, 0.22);
-  --paid-hero-shadow: 0 6px 16px rgba(5, 150, 105, 0.2);
+  --clay-card-shadow: 0 1px 2px rgba(31, 41, 55, 0.04);
+  --clay-hero-shadow: 0 4px 0 #1F2937;
+  --paid-hero-shadow: 0 4px 0 #14532D;
 
-  --clay-btn-shadow: 0 4px 12px rgba(109, 40, 217, 0.2);
+  --clay-btn-shadow: 0 3px 0 #14532D;
   --clay-btn-secondary-bg: #FFFFFF;
-  --clay-btn-secondary-shadow: 0 1px 2px rgba(31, 21, 46, 0.05);
-  --clay-btn-danger-shadow: 0 4px 12px rgba(225, 29, 72, 0.18);
-  --clay-btn-paid-shadow: 0 4px 12px rgba(5, 150, 105, 0.18);
+  --clay-btn-secondary-shadow: 0 2px 0 #D4CBB0;
+  --clay-btn-danger-shadow: 0 3px 0 #881337;
+  --clay-btn-paid-shadow: 0 3px 0 #14532D;
+  --craft-fab-shadow: 0 3px 0 #1F2937;
 
-  --clay-input-shadow: 0 1px 2px rgba(31, 21, 46, 0.04);
+  --clay-input-shadow: inset 0 1px 2px rgba(31, 41, 55, 0.04);
   --clay-avatar-shadow: none;
 
   --on-dark-pill-bg: rgba(255, 255, 255, 0.2);
-  --on-dark-pill-border: rgba(255, 255, 255, 0.34);
+  --on-dark-pill-border: rgba(255, 255, 255, 0.36);
 
-  /* 5 Palet Avatar Pastel Pelanggan (Harmonis Pink × Ungu) */
-  --avatar-mauve-bg: linear-gradient(135deg, #F5D0FE 0%, #E9D5FF 100%);
-  --avatar-mauve-text: #7E22CE;
-  --avatar-rose-bg: linear-gradient(135deg, #FFE4E6 0%, #FBCFE8 100%);
-  --avatar-rose-text: #BE185D;
-  --avatar-orchid-bg: linear-gradient(135deg, #FCE7F3 0%, #E9D5FF 100%);
-  --avatar-orchid-text: #9333EA;
-  --avatar-periwinkle-bg: linear-gradient(135deg, #E0E7FF 0%, #DDD6FE 100%);
-  --avatar-periwinkle-text: #4338CA;
-  --avatar-peach-bg: linear-gradient(135deg, #FFEDD5 0%, #FDE68A 100%);
-  --avatar-peach-text: #B45309;
+  /* 5 Palet Avatar Pastel Kakeibo (Warm Earthy & Paper Tones) */
+  --avatar-mauve-bg: #FEF08A;
+  --avatar-mauve-text: #854D0E;
+  --avatar-rose-bg: #FFE4E6;
+  --avatar-rose-text: #BE123C;
+  --avatar-orchid-bg: #DCFCE7;
+  --avatar-orchid-text: #166534;
+  --avatar-periwinkle-bg: #E0F2FE;
+  --avatar-periwinkle-text: #0369A1;
+  --avatar-peach-bg: #FFEDD5;
+  --avatar-peach-text: #C2410C;
 
   --font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-[data-theme="berry-velvet"] {
+[data-theme="kakeibo-dark"] {
   color-scheme: dark;
-  --bg-outer: #09090B;
-  --bg-app: #09090B;
-  --bg-sidebar: #0E0E11;
-  --bg-card: #121216;
-  --bg-subtle: #18181D;
-  --bg-muted: #18181D;
-  --bg-hover: #1E1E24;
-  --surface-white: #121216;
-  --clay-card-bg: #121216;
+  --bg-outer: #100E0D;
+  --bg-app: #171513;
+  --bg-sidebar: #1D1A17;
+  --bg-card: #221F1C;
+  --bg-subtle: #2C2824;
+  --bg-muted: #2C2824;
+  --bg-hover: #332E29;
+  --surface-white: #221F1C;
+  --clay-card-bg: #221F1C;
 
-  --border: #24242B;
-  --border-strong: #32323C;
-  --border-clay: #24242B;
-  --border-input: #27272F;
+  --border: #38332D;
+  --border-strong: #4A433B;
+  --border-clay: #38332D;
+  --border-input: #3D3731;
+  --border-craft: #575047;
 
-  --receipt-bg: #121216;
-  --receipt-border: #32323C;
-  --receipt-divider: #71717A;
+  --receipt-bg: #221F1C;
+  --receipt-border: #4A433B;
+  --receipt-divider: #A8A095;
   --backdrop: rgba(0, 0, 0, 0.72);
-  --toast-bg: #18181D;
-  --toast-text: #F4F4F5;
-  --toast-success: #34D399;
+  --toast-bg: #2C2824;
+  --toast-text: #F5F2EB;
+  --toast-success: #4ADE80;
   --toast-danger: #FB7185;
-  --toast-info: #D8B4FE;
-  --toast-shadow: 0 12px 26px rgba(0, 0, 0, 0.45);
+  --toast-info: #FDE047;
+  --toast-shadow: 0 4px 0 #090807, 0 12px 24px rgba(0, 0, 0, 0.45);
 
-  --text-primary: #F4F4F5;
-  --text-secondary: #A1A1AA;
-  --text-muted: #71717A;
+  --text-primary: #F5F2EB;
+  --text-secondary: #C4BDB2;
+  --text-muted: #928B80;
   --text-on-brand: #FFFFFF;
   --text-on-brand-soft: rgba(255, 255, 255, 0.92);
 
-  --primary: #D946EF;
-  --primary-pink: #F472B6;
-  --primary-tint: rgba(217, 70, 239, 0.14);
-  --primary-ring: rgba(217, 70, 239, 0.28);
-  --brand-start: #A21CAF;
-  --brand-end: #DB2777;
-  --brand-grad: linear-gradient(135deg, #A21CAF 0%, #DB2777 100%);
-  --brand-grad-soft: linear-gradient(135deg, rgba(162, 28, 175, 0.16) 0%, rgba(219, 39, 119, 0.14) 100%);
-  --chip-active-bg: #A21CAF;
-  --chip-active-text: #FFFFFF;
+  --primary: #4ADE80;
+  --primary-pink: #FBBF24;
+  --primary-tint: rgba(74, 222, 128, 0.14);
+  --primary-ring: rgba(74, 222, 128, 0.28);
+  --brand-start: #22C55E;
+  --brand-end: #16A34A;
+  --brand-grad: linear-gradient(180deg, #22C55E 0%, #16A34A 100%);
+  --brand-grad-soft: linear-gradient(135deg, rgba(253, 224, 71, 0.16) 0%, rgba(74, 222, 128, 0.14) 100%);
+  --chip-active-bg: #FDE047;
+  --chip-active-text: #171513;
 
-  /* Semantic Dark Mode: Rose-Red, Soft Emerald & Warm Amber */
+  --brand-butter: #FDE047;
+  --brand-butter-deep: #FACC15;
+  --hero-bg: #2A2416;
+  --hero-text: #FEF9C3;
+  --hero-text-soft: #D6CEB8;
+  --hero-pill-bg: rgba(253, 224, 71, 0.14);
+  --hero-pill-border: rgba(253, 224, 71, 0.35);
+  --hero-divider: rgba(253, 224, 71, 0.22);
+
+  /* Semantic Dark Mode */
   --debt: #FB7185;
-  --debt-grad: linear-gradient(135deg, #FDA4AF 0%, #F43F5E 100%);
-  --debt-tint: rgba(244, 63, 94, 0.12);
-  --debt-border: rgba(251, 113, 133, 0.28);
+  --debt-grad: linear-gradient(180deg, #FB7185 0%, #E11D48 100%);
+  --debt-tint: rgba(251, 113, 133, 0.14);
+  --debt-border: rgba(251, 113, 133, 0.32);
   --debt-ring: rgba(251, 113, 133, 0.28);
 
-  --paid: #34D399;
-  --paid-grad: linear-gradient(135deg, #34D399 0%, #10B981 100%);
-  --paid-tint: rgba(16, 185, 129, 0.12);
-  --paid-border: rgba(52, 211, 153, 0.28);
+  --paid: #4ADE80;
+  --paid-grad: linear-gradient(180deg, #4ADE80 0%, #22C55E 100%);
+  --paid-tint: rgba(74, 222, 128, 0.14);
+  --paid-border: rgba(74, 222, 128, 0.32);
 
   --warn: #FBBF24;
-  --warn-tint: rgba(245, 158, 11, 0.12);
-  --warn-border: rgba(251, 191, 36, 0.28);
+  --warn-tint: rgba(251, 191, 36, 0.14);
+  --warn-border: rgba(251, 191, 36, 0.32);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.32);
-  --top-bar-bg: rgba(9, 9, 11, 0.86);
-  --clay-bottom-bar-bg: rgba(24, 24, 29, 0.86);
-  --dock-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
-  --clay-shell-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --top-bar-bg: rgba(23, 21, 19, 0.92);
+  --clay-bottom-bar-bg: rgba(34, 31, 28, 0.96);
+  --dock-shadow: 0 3px 0 #090807, 0 10px 24px rgba(0, 0, 0, 0.5);
+  --clay-shell-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
   --clay-sheet-shadow: 0 -10px 28px rgba(0, 0, 0, 0.5);
-  --clay-popover-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+  --clay-popover-shadow: 0 3px 0 #090807, 0 12px 26px rgba(0, 0, 0, 0.5);
 
   --clay-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --clay-hero-shadow: 0 6px 16px rgba(162, 28, 175, 0.22);
-  --paid-hero-shadow: 0 6px 16px rgba(16, 185, 129, 0.2);
+  --clay-hero-shadow: 0 4px 0 #090807;
+  --paid-hero-shadow: 0 4px 0 #052E16;
 
-  --clay-btn-shadow: 0 2px 8px rgba(162, 28, 175, 0.22);
-  --clay-btn-secondary-bg: #18181D;
-  --clay-btn-secondary-shadow: 0 1px 2px rgba(0, 0, 0, 0.32);
-  --clay-btn-danger-shadow: 0 2px 8px rgba(244, 63, 94, 0.2);
-  --clay-btn-paid-shadow: 0 2px 8px rgba(16, 185, 129, 0.2);
+  --clay-btn-shadow: 0 3px 0 #052E16;
+  --clay-btn-secondary-bg: #2C2824;
+  --clay-btn-secondary-shadow: 0 2px 0 #090807;
+  --clay-btn-danger-shadow: 0 3px 0 #4C0519;
+  --clay-btn-paid-shadow: 0 3px 0 #052E16;
+  --craft-fab-shadow: 0 3px 0 #090807;
 
-  --clay-input-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --clay-input-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
   --clay-avatar-shadow: none;
 
-  --on-dark-pill-bg: rgba(255, 255, 255, 0.18);
+  --on-dark-pill-bg: rgba(255, 255, 255, 0.16);
   --on-dark-pill-border: rgba(255, 255, 255, 0.28);
 
-  --avatar-mauve-bg: linear-gradient(135deg, #4C1D95 0%, #6B21A8 100%);
-  --avatar-mauve-text: #E9D5FF;
-  --avatar-rose-bg: linear-gradient(135deg, #881337 0%, #9D174D 100%);
-  --avatar-rose-text: #FBCFE8;
-  --avatar-orchid-bg: linear-gradient(135deg, #701A75 0%, #581C87 100%);
-  --avatar-orchid-text: #F5D0FE;
-  --avatar-periwinkle-bg: linear-gradient(135deg, #312E81 0%, #3730A3 100%);
-  --avatar-periwinkle-text: #C7D2FE;
-  --avatar-peach-bg: linear-gradient(135deg, #78350F 0%, #92400E 100%);
-  --avatar-peach-text: #FDE68A;
+  --avatar-mauve-bg: #3D351E;
+  --avatar-mauve-text: #FDE047;
+  --avatar-rose-bg: #4C1D28;
+  --avatar-rose-text: #FDA4AF;
+  --avatar-orchid-bg: #1A3A27;
+  --avatar-orchid-text: #86EFAC;
+  --avatar-periwinkle-bg: #1E3346;
+  --avatar-periwinkle-text: #7DD3FC;
+  --avatar-peach-bg: #432818;
+  --avatar-peach-text: #FDBA74;
 }
 
 .tabular {
@@ -203,17 +229,24 @@
 }
 
 .clay-press {
-  transition: transform 0.12s ease, opacity 0.12s ease, background-color 0.12s ease;
+  transition: transform 90ms ease, box-shadow 90ms ease, opacity 120ms ease, background-color 120ms ease;
 }
 
 .clay-press:active:not(:disabled) {
-  transform: scale(0.985);
+  transform: translateY(2px);
+}
+
+.craft-hero {
+  background: var(--hero-bg);
+  color: var(--hero-text);
+  border: 2px solid var(--border-craft);
+  box-shadow: var(--clay-hero-shadow);
 }
 
 .clay-input {
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
   min-height: 46px;
   color: var(--text-primary);
   box-shadow: var(--clay-input-shadow);
@@ -222,7 +255,7 @@
 }
 
 .clay-input:focus {
-  border-color: var(--primary);
+  border-color: var(--border-craft);
   box-shadow: 0 0 0 3px var(--primary-ring);
 }
 
@@ -238,7 +271,7 @@
 
 .receipt-paper {
   background: var(--receipt-bg);
-  border: 1px dashed var(--receipt-border);
+  border: 1.5px dashed var(--receipt-border);
   border-radius: 14px;
   padding: 20px 16px;
   font-family: var(--font-mono);

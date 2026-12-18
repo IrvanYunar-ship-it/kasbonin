@@ -69,10 +69,10 @@ export function BottomNavBar({
   return (
     <nav
       aria-label="Navigasi utama"
-      className="grid grid-cols-3 gap-1 p-1.5 rounded-full backdrop-blur-xl"
+      className="grid grid-cols-3 gap-1 p-1.5 rounded-[18px] backdrop-blur-xl"
       style={{
         background: 'var(--clay-bottom-bar-bg)',
-        border: '1px solid var(--border)',
+        border: '2px solid var(--border-craft)',
         boxShadow: 'var(--dock-shadow)',
       }}
     >
@@ -89,10 +89,11 @@ export function BottomNavBar({
             aria-label={
               showAlertDot ? `${tab.label} (ada sinkronisasi perlu dicek)` : tab.label
             }
-            className="clay-press relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-full border-0 cursor-pointer transition-colors"
+            className="clay-press relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-[12px] cursor-pointer transition-colors"
             style={{
-              background: isActive ? 'var(--primary-tint)' : 'transparent',
-              color: isActive ? 'var(--primary)' : 'var(--text-muted)',
+              background: isActive ? 'var(--brand-butter)' : 'transparent',
+              color: isActive ? '#1F2937' : 'var(--text-muted)',
+              border: isActive ? '1.5px solid var(--border-craft)' : '1.5px solid transparent',
             }}
           >
             <span className="relative inline-flex items-center justify-center">

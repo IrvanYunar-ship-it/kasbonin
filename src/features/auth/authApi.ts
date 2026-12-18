@@ -16,12 +16,14 @@ import type {
 export class AuthApiError extends Error {
   readonly status: number;
   readonly code?: ApiErrorCode;
+  readonly details?: unknown;
 
-  constructor(message: string, status: number, code?: ApiErrorCode) {
+  constructor(message: string, status: number, code?: ApiErrorCode, details?: unknown) {
     super(message);
     this.name = 'AuthApiError';
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -66,7 +68,7 @@ async function requestAuthJson<TRes>(
       apiError && typeof apiError.error === 'string' && apiError.error.trim().length > 0
         ? apiError.error
         : 'Permintaan gagal diproses. Silakan coba lagi.';
-    throw new AuthApiError(message, response.status, apiError?.code);
+    throw new AuthApiError(message, response.status, apiError?.code, apiError?.details);
   }
 
   return data as TRes;

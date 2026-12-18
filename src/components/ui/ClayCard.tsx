@@ -20,31 +20,31 @@ const PADDING_CLASS: Record<ClayCardPadding, string> = {
 const VARIANT_STYLE: Record<ClayCardVariant, CSSProperties> = {
   default: {
     background: 'var(--bg-card)',
-    border: '1px solid var(--border)',
+    border: '1.5px solid var(--border)',
     boxShadow: 'var(--clay-card-shadow)',
     color: 'var(--text-primary)',
   },
   hero: {
-    background: 'var(--brand-grad)',
-    border: '1px solid transparent',
+    background: 'var(--hero-bg)',
+    border: '2px solid var(--border-craft)',
     boxShadow: 'var(--clay-hero-shadow)',
-    color: 'var(--text-on-brand)',
+    color: 'var(--hero-text)',
   },
   subtle: {
     background: 'var(--bg-subtle)',
-    border: '1px solid var(--border)',
+    border: '1.5px solid var(--border)',
     boxShadow: 'none',
     color: 'var(--text-primary)',
   },
   debt: {
     background: 'var(--debt-tint)',
-    border: '1px solid var(--debt-border)',
+    border: '1.5px solid var(--debt-border)',
     boxShadow: 'none',
     color: 'var(--text-primary)',
   },
   paid: {
     background: 'var(--paid-tint)',
-    border: '1px solid var(--paid-border)',
+    border: '1.5px solid var(--paid-border)',
     boxShadow: 'none',
     color: 'var(--text-primary)',
   },

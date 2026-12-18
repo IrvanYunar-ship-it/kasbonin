@@ -126,7 +126,11 @@ export default {
         return errorResponse(
           'Akun Anda masih menunggu konfirmasi Admin.',
           403,
-          undefined,
+          {
+            idWarung: doc.id,
+            namaWarung: data.namaWarung ?? '',
+            nomorWa: data.nomorWa ?? '',
+          },
           'account_pending',
         );
       }

@@ -8,6 +8,12 @@ export {
   type AppLogoSize,
 } from './AppLogo';
 export {
+  KasboninMascot,
+  type KasboninMascotProps,
+  type MascotMood,
+  type MascotSize,
+} from './KasboninMascot';
+export {
   AvatarSquircle,
   getInitials,
   pickAvatarTone,

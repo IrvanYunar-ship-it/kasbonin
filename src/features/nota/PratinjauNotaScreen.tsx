@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowLeft, Check, Copy, Download, ReceiptText, Send } from 'lucide-react';
 import { AppShell, FixedBottomBar, TopBar } from '../../components/layout';
-import { ClayButton, EmptyState, IconButton } from '../../components/ui';
+import { ClayButton, EmptyState, IconButton, KasboninMascot } from '../../components/ui';
 import { localDb } from '../../db/localDb';
 import { useToast } from '../../hooks';
 import {
@@ -244,7 +244,13 @@ export function PratinjauNotaScreen({
       contentClassName="gap-3 pt-4"
     >
       <article className="receipt-paper relative overflow-hidden flex flex-col gap-3">
-        <header className="text-center pb-2.5" style={{ borderBottom: '1px solid var(--receipt-divider)' }}>
+        <header className="text-center pb-2.5 flex flex-col items-center" style={{ borderBottom: '1px solid var(--receipt-divider)' }}>
+          <KasboninMascot
+            mood={pelanggan.sisaUtang <= 0 ? 'celebrate' : 'default'}
+            size="xs"
+            monochrome
+            className="mb-1 opacity-85"
+          />
           <h2
             className="m-0 text-[15px] font-bold tracking-wide break-words"
             style={{ color: 'var(--text-primary)' }}
