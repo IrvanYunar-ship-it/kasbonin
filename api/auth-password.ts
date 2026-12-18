@@ -16,7 +16,12 @@ import {
   jsonWithCookie,
   methodNotAllowedResponse,
 } from './_lib/http.js';
-import { authPasswordSchema, parseJsonBody, type WarungDoc } from './_lib/validation.js';
+import {
+  authPasswordSchema,
+  parseJsonBody,
+  resolveAccountStatus,
+  type WarungDoc,
+} from './_lib/validation.js';
 
 /**
  * POST /api/auth-password — Verifikasi password lama & simpan hash password baru (khusus Warung, wajib online).
@@ -66,9 +71,21 @@ export default {
         );
       }
 
-      if (data.isActive === false) {
+      const accountStatus = resolveAccountStatus(data);
+      if (accountStatus === 'pending') {
         return jsonWithCookie(
-          { error: 'Akun warung Anda sedang dinonaktifkan. Hubungi Admin Kasbonin.' },
+          { error: 'Akun Anda masih menunggu konfirmasi Admin.', code: 'account_pending' },
+          buildClearSessionCookie(req),
+          403,
+        );
+      }
+
+      if (accountStatus === 'disabled') {
+        return jsonWithCookie(
+          {
+            error: 'Akun warung Anda sedang dinonaktifkan. Hubungi Admin Kasbonin.',
+            code: 'account_disabled',
+          },
           buildClearSessionCookie(req),
           403,
         );

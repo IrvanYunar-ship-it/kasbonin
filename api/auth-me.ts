@@ -17,7 +17,13 @@ import {
   jsonWithCookie,
   methodNotAllowedResponse,
 } from './_lib/http.js';
-import { authMePatchSchema, parseJsonBody, toWarungProfile, type WarungDoc } from './_lib/validation.js';
+import {
+  authMePatchSchema,
+  parseJsonBody,
+  resolveAccountStatus,
+  toWarungProfile,
+  type WarungDoc,
+} from './_lib/validation.js';
 
 /**
  * GET /api/auth-me — Cek sesi aktif (Admin 24 jam ketat atau Warung sliding 7 hari).
@@ -73,9 +79,21 @@ export default {
         );
       }
 
-      if (data.isActive === false) {
+      const accountStatus = resolveAccountStatus(data);
+      if (accountStatus === 'pending') {
         return jsonWithCookie(
-          { error: 'Akun warung Anda sedang dinonaktifkan. Hubungi Admin Kasbonin.' },
+          { error: 'Akun Anda masih menunggu konfirmasi Admin.', code: 'account_pending' },
+          buildClearSessionCookie(req),
+          403,
+        );
+      }
+
+      if (accountStatus === 'disabled') {
+        return jsonWithCookie(
+          {
+            error: 'Akun warung Anda sedang dinonaktifkan. Hubungi Admin Kasbonin.',
+            code: 'account_disabled',
+          },
           buildClearSessionCookie(req),
           403,
         );

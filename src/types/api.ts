@@ -1,7 +1,21 @@
-import type { Pelanggan, SyncFailureReason, SyncQueueItem, Transaksi, UserRole } from './domain';
+import type {
+  Pelanggan,
+  SyncFailureReason,
+  SyncQueueItem,
+  Transaksi,
+  UserRole,
+  WarungAccountStatus,
+} from './domain';
+
+export type ApiErrorCode =
+  | 'account_pending'
+  | 'account_disabled'
+  | 'registration_closed'
+  | 'rate_limited';
 
 export interface ApiErrorResponse {
   error: string;
+  code?: ApiErrorCode;
   details?: unknown;
 }
 
@@ -16,6 +30,8 @@ export interface WarungProfile {
   namaWarung: string;
   email?: string;
   isActive?: boolean;
+  accountStatus?: WarungAccountStatus;
+  approvedAt?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -23,6 +39,24 @@ export interface WarungProfile {
 export interface AdminProfile {
   role: 'admin';
   email: string;
+}
+
+export interface AuthRegisterStatusResponse {
+  allowSelfRegister: boolean;
+  queueFull: boolean;
+}
+
+export interface AuthRegisterRequest {
+  namaWarung: string;
+  email: string;
+  password: string;
+  website?: string;
+}
+
+export interface AuthRegisterResponse {
+  status: 'pending';
+  email: string;
+  message: string;
 }
 
 export interface AuthLoginRequest {
@@ -85,6 +119,8 @@ export interface StorageQuotaConfig {
   maxStorageBytesPerWarung: number;
   globalStorageLimitBytes: number;
   warningThresholdPercent: number;
+  allowSelfRegister: boolean;
+  maxPendingAccounts: number;
   updatedAt?: string;
 }
 
@@ -93,6 +129,8 @@ export interface AdminWarungSummary {
   namaWarung: string;
   email: string;
   isActive: boolean;
+  accountStatus: WarungAccountStatus;
+  approvedAt?: string;
   pelangganCount: number;
   transaksiCount: number;
   buktiBayarCount: number;
@@ -118,8 +156,16 @@ export interface AdminStorageOverview {
   generatedAt: string;
 }
 
+export interface AdminAccountsCounts {
+  total: number;
+  pending: number;
+  active: number;
+  disabled: number;
+}
+
 export interface AdminAccountsListResponse {
   accounts: AdminWarungSummary[];
+  counts: AdminAccountsCounts;
   config: StorageQuotaConfig;
   totalWarung: number;
   maxWarungAccounts: number;
@@ -139,6 +185,7 @@ export interface AdminCreateWarungResponse {
 
 export interface AdminUpdateWarungRequest {
   idWarung: string;
+  action?: 'approve';
   namaWarung?: string;
   email?: string;
   isActive?: boolean;
@@ -150,15 +197,16 @@ export interface AdminUpdateWarungResponse {
   account: AdminWarungSummary;
 }
 
-export interface AdminDeleteWarungRequest {
-  idWarung: string;
-}
+export type AdminDeleteWarungRequest =
+  | { idWarung: string }
+  | { action: 'purge_pending' };
 
 export interface AdminDeleteWarungResponse {
   ok: boolean;
-  idWarung: string;
-  deletedPelanggan: number;
-  deletedTransaksi: number;
+  idWarung?: string;
+  deletedPelanggan?: number;
+  deletedTransaksi?: number;
+  deletedCount?: number;
 }
 
 export interface AdminStoragePatchRequest {
@@ -169,6 +217,8 @@ export interface AdminStoragePatchRequest {
   maxStorageBytesPerWarung?: number;
   globalStorageLimitBytes?: number;
   warningThresholdPercent?: number;
+  allowSelfRegister?: boolean;
+  maxPendingAccounts?: number;
 }
 
 export interface AdminStoragePatchResponse {

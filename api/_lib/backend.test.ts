@@ -199,6 +199,9 @@ vi.mock('./firebase.js', () => ({
 }));
 
 const { default: loginHandler } = await import('../auth-login.js');
+const { default: registerHandler, resetRegisterCooldownForTests } = await import(
+  '../auth-register.js'
+);
 const { default: logoutHandler } = await import('../auth-logout.js');
 const { default: meHandler } = await import('../auth-me.js');
 const { default: passwordHandler } = await import('../auth-password.js');
@@ -283,6 +286,7 @@ beforeEach(() => {
   warungStore.clear();
   warungEmailsStore.clear();
   systemConfigStore.clear();
+  resetRegisterCooldownForTests();
   process.env.JWT_SECRET = 'test-super-secret-jwt-key-32-chars-minimum';
   process.env.ADMIN_EMAIL = 'admin@kasbonin.local';
   process.env.ADMIN_PASSWORD = 'AdminPassword123!';
@@ -957,5 +961,219 @@ describe('sync endpoint (new fields, admin rejection, and quota enforcement)', (
       buktiBayarSizeBytes: 512,
       isDenda: false,
     });
+  });
+});
+
+describe('controlled self-registration & admin approval workflow (Poin 3b)', () => {
+  it('supports GET status, 4 anti-spam layers, pending login 403, admin approve, and purge_pending', async () => {
+    const adminCookie = await loginAsAdmin();
+
+    // 1. GET status awal (terbuka, tidak penuh, tanpa membocorkan jumlah akun)
+    const statusRes = await registerHandler.fetch(makeRequest('/api/auth-register'));
+    expect(statusRes.status).toBe(200);
+    const statusBody = (await statusRes.json()) as Record<string, unknown>;
+    expect(statusBody).toEqual({ allowSelfRegister: true, queueFull: false });
+
+    // 2. Honeypot terisi ditolak 400 tanpa membuat akun
+    const honeypotRes = await registerHandler.fetch(
+      makeRequest('/api/auth-register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '203.0.113.10' },
+        body: {
+          namaWarung: 'Bot Spam',
+          email: 'bot@spam.id',
+          password: 'password123',
+          website: 'https://spam.example',
+        },
+      }),
+    );
+    expect(honeypotRes.status).toBe(400);
+    expect(warungStore.size).toBe(0);
+
+    // 3. Daftar mandiri valid -> status pending, tanpa cookie sesi
+    const reg1 = await registerHandler.fetch(
+      makeRequest('/api/auth-register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '203.0.113.11' },
+        body: {
+          namaWarung: 'Warung Baru Mandiri',
+          email: 'mandiri1@warung.id',
+          password: 'password123',
+        },
+      }),
+    );
+    expect(reg1.status).toBe(201);
+    expect(reg1.headers.get('set-cookie')).toBeNull();
+    const reg1Body = (await reg1.json()) as { status: string; email: string };
+    expect(reg1Body.status).toBe('pending');
+    expect(reg1Body.email).toBe('mandiri1@warung.id');
+
+    // 4. Cooldown IP yang sama langsung ditolak 429
+    const cooldownRes = await registerHandler.fetch(
+      makeRequest('/api/auth-register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '203.0.113.11' },
+        body: {
+          namaWarung: 'Warung Cepat',
+          email: 'cepat@warung.id',
+          password: 'password123',
+        },
+      }),
+    );
+    expect(cooldownRes.status).toBe(429);
+    const cooldownBody = (await cooldownRes.json()) as { code?: string };
+    expect(cooldownBody.code).toBe('rate_limited');
+
+    // 5. Login akun pending: password salah tetap 401 generik; password benar -> 403 account_pending
+    const wrongPassPending = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        body: { email: 'mandiri1@warung.id', password: 'passwordsalah' },
+      }),
+    );
+    expect(wrongPassPending.status).toBe(401);
+    const wrongPassBody = (await wrongPassPending.json()) as { error: string; code?: string };
+    expect(wrongPassBody.error).toBe('Email atau password salah.');
+    expect(wrongPassBody.code).toBeUndefined();
+
+    const validPassPending = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        body: { email: 'mandiri1@warung.id', password: 'password123' },
+      }),
+    );
+    expect(validPassPending.status).toBe(403);
+    const pendingBody = (await validPassPending.json()) as { error: string; code?: string };
+    expect(pendingBody.code).toBe('account_pending');
+
+    // 6. Batas keras maxPendingAccounts = 2
+    const patchLimit = await adminStorageHandler.fetch(
+      makeRequest('/api/admin-storage', {
+        method: 'PATCH',
+        cookie: adminCookie,
+        body: { maxPendingAccounts: 2 },
+      }),
+    );
+    expect(patchLimit.status).toBe(200);
+
+    const reg2 = await registerHandler.fetch(
+      makeRequest('/api/auth-register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '203.0.113.12' },
+        body: {
+          namaWarung: 'Warung Pending Kedua',
+          email: 'mandiri2@warung.id',
+          password: 'password123',
+        },
+      }),
+    );
+    expect(reg2.status).toBe(201);
+
+    // Status GET kini queueFull: true
+    const fullStatusRes = await registerHandler.fetch(makeRequest('/api/auth-register'));
+    expect(await fullStatusRes.json()).toEqual({ allowSelfRegister: true, queueFull: true });
+
+    // Pendaftar ke-3 ditolak 409 registration_closed
+    const reg3 = await registerHandler.fetch(
+      makeRequest('/api/auth-register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '203.0.113.13' },
+        body: {
+          namaWarung: 'Warung Pending Ketiga',
+          email: 'mandiri3@warung.id',
+          password: 'password123',
+        },
+      }),
+    );
+    expect(reg3.status).toBe(409);
+    expect(((await reg3.json()) as { code?: string }).code).toBe('registration_closed');
+
+    // 7. Admin GET accounts menyertakan counts pending/active/disabled
+    const listRes = await adminAccountsHandler.fetch(
+      makeRequest('/api/admin-accounts', { cookie: adminCookie }),
+    );
+    expect(listRes.status).toBe(200);
+    const listBody = (await listRes.json()) as {
+      accounts: Array<{ idWarung: string; email: string; accountStatus: string }>;
+      counts: { total: number; pending: number; active: number; disabled: number };
+    };
+    expect(listBody.counts).toEqual({ total: 2, pending: 2, active: 0, disabled: 0 });
+
+    // 8. Admin approve akun pertama -> aktif + approvedAt -> bisa login!
+    const acc1 = listBody.accounts.find((a) => a.email === 'mandiri1@warung.id')!;
+    const approveRes = await adminAccountsHandler.fetch(
+      makeRequest('/api/admin-accounts', {
+        method: 'PATCH',
+        cookie: adminCookie,
+        body: { idWarung: acc1.idWarung, action: 'approve' },
+      }),
+    );
+    expect(approveRes.status).toBe(200);
+    const approveBody = (await approveRes.json()) as {
+      account: { accountStatus: string; isActive: boolean; approvedAt?: string };
+    };
+    expect(approveBody.account.accountStatus).toBe('active');
+    expect(approveBody.account.isActive).toBe(true);
+    expect(typeof approveBody.account.approvedAt).toBe('string');
+
+    const approvedLogin = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        body: { email: 'mandiri1@warung.id', password: 'password123' },
+      }),
+    );
+    expect(approvedLogin.status).toBe(200);
+
+    // 9. Admin purge_pending menghapus sisa akun pending & melepas kunci emailnya, akun aktif tetap utuh
+    const purgeRes = await adminAccountsHandler.fetch(
+      makeRequest('/api/admin-accounts', {
+        method: 'DELETE',
+        cookie: adminCookie,
+        body: { action: 'purge_pending' },
+      }),
+    );
+    expect(purgeRes.status).toBe(200);
+    expect(await purgeRes.json()).toEqual({ ok: true, deletedCount: 1 });
+
+    // Email mandiri2@warung.id sudah bebas dan bisa didaftarkan ulang
+    const reregisterRes = await registerHandler.fetch(
+      makeRequest('/api/auth-register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '203.0.113.14' },
+        body: {
+          namaWarung: 'Warung Daftar Ulang',
+          email: 'mandiri2@warung.id',
+          password: 'password123',
+        },
+      }),
+    );
+    expect(reregisterRes.status).toBe(201);
+
+    // 10. Admin menutup saklar allowSelfRegister -> GET false & POST 403 registration_closed
+    const closeRes = await adminStorageHandler.fetch(
+      makeRequest('/api/admin-storage', {
+        method: 'PATCH',
+        cookie: adminCookie,
+        body: { allowSelfRegister: false },
+      }),
+    );
+    expect(closeRes.status).toBe(200);
+
+    const closedStatus = await registerHandler.fetch(makeRequest('/api/auth-register'));
+    expect(await closedStatus.json()).toEqual({ allowSelfRegister: false, queueFull: false });
+
+    const closedPost = await registerHandler.fetch(
+      makeRequest('/api/auth-register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '203.0.113.15' },
+        body: {
+          namaWarung: 'Warung Ditolak',
+          email: 'ditolak@warung.id',
+          password: 'password123',
+        },
+      }),
+    );
+    expect(closedPost.status).toBe(403);
+    expect(((await closedPost.json()) as { code?: string }).code).toBe('registration_closed');
   });
 });

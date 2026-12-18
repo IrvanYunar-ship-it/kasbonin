@@ -15,8 +15,19 @@ export function jsonWithCookie(data: unknown, cookie: string, status = 200): Res
   });
 }
 
-export function errorResponse(message: string, status = 400, details?: unknown): Response {
-  const body = details === undefined ? { error: message } : { error: message, details };
+export function errorResponse(
+  message: string,
+  status = 400,
+  details?: unknown,
+  code?: string,
+): Response {
+  const body: Record<string, unknown> = { error: message };
+  if (code) {
+    body.code = code;
+  }
+  if (details !== undefined) {
+    body.details = details;
+  }
   return Response.json(body, { status });
 }
 

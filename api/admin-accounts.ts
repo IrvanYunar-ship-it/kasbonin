@@ -27,6 +27,7 @@ import {
   adminDeleteWarungSchema,
   adminUpdateWarungSchema,
   parseJsonBody,
+  resolveAccountStatus,
   type WarungDoc,
 } from './_lib/validation.js';
 import {
@@ -101,9 +102,24 @@ export default {
 
         accounts.sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
 
+        let pending = 0;
+        let active = 0;
+        let disabled = 0;
+        for (const acc of accounts) {
+          if (acc.accountStatus === 'pending') pending += 1;
+          else if (acc.accountStatus === 'disabled') disabled += 1;
+          else active += 1;
+        }
+
         return jsonResponse(
           {
             accounts,
+            counts: {
+              total: accounts.length,
+              pending,
+              active,
+              disabled,
+            },
             config,
             totalWarung: accounts.length,
             maxWarungAccounts: config.maxWarungAccounts,
@@ -145,6 +161,8 @@ export default {
           emailKey: toEmailKey(email),
           passwordHash,
           isActive: parsed.data.isActive,
+          accountStatus: parsed.data.isActive ? 'active' : 'disabled',
+          ...(parsed.data.isActive ? { approvedAt: now } : {}),
           quotaOverride,
           sessionVersion: 1,
           createdAt: now,
@@ -170,7 +188,8 @@ export default {
           return parsed.response;
         }
 
-        const { idWarung, namaWarung, email, isActive, passwordBaru, quotaOverride } = parsed.data;
+        const { idWarung, action, namaWarung, email, isActive, passwordBaru, quotaOverride } =
+          parsed.data;
         const warungRef = db.collection('warung').doc(idWarung);
         const existingSnap = await warungRef.get();
         if (!existingSnap.exists) {
@@ -178,6 +197,8 @@ export default {
         }
 
         const currentData = existingSnap.data() as Partial<WarungDoc>;
+        const currentStatus = resolveAccountStatus(currentData);
+        const updatedAt = new Date().toISOString();
         const updates: Record<string, unknown> = {};
 
         if (namaWarung !== undefined) {
@@ -198,8 +219,16 @@ export default {
         }
 
         let shouldBumpSession = false;
-        if (isActive !== undefined) {
+        if (action === 'approve') {
+          updates.isActive = true;
+          updates.accountStatus = 'active';
+          updates.approvedAt = updatedAt;
+        } else if (isActive !== undefined) {
           updates.isActive = isActive;
+          updates.accountStatus = isActive ? 'active' : 'disabled';
+          if (isActive && currentStatus === 'pending') {
+            updates.approvedAt = updatedAt;
+          }
           if (isActive === false) {
             shouldBumpSession = true;
           }
@@ -218,7 +247,6 @@ export default {
           updates.sessionVersion = resolveSessionVersion(currentData.sessionVersion) + 1;
         }
 
-        const updatedAt = new Date().toISOString();
         let updatedDoc: Partial<WarungDoc>;
         try {
           updatedDoc = await updateWarungAccountAtomic(db, {
@@ -246,6 +274,34 @@ export default {
       const parsed = await parseJsonBody(req, adminDeleteWarungSchema);
       if (!parsed.ok) {
         return parsed.response;
+      }
+
+      if ('action' in parsed.data) {
+        const warungSnap = await db.collection('warung').get();
+        let deletedCount = 0;
+
+        for (const doc of warungSnap.docs) {
+          const warungData = doc.data() as Partial<WarungDoc>;
+          if (resolveAccountStatus(warungData) !== 'pending') {
+            continue;
+          }
+          const ref = db.collection('warung').doc(doc.id);
+          await Promise.all([
+            deleteSubcollectionDocs(db, ref.collection('pelanggan')),
+            deleteSubcollectionDocs(db, ref.collection('transaksi')),
+          ]);
+          await releaseWarungEmailLock(db, doc.id, warungData.emailKey);
+          await ref.delete();
+          deletedCount += 1;
+        }
+
+        return jsonResponse(
+          {
+            ok: true,
+            deletedCount,
+          },
+          { status: 200 },
+        );
       }
 
       const { idWarung } = parsed.data;

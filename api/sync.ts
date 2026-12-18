@@ -25,6 +25,7 @@ import {
 import {
   parseJsonBody,
   pelangganUpsertPayloadSchema,
+  resolveAccountStatus,
   syncPushSchema,
   toWarungProfile,
   transaksiUpsertPayloadSchema,
@@ -166,9 +167,21 @@ export default {
         );
       }
 
-      if (warungData.isActive === false) {
+      const accountStatus = resolveAccountStatus(warungData);
+      if (accountStatus === 'pending') {
         return jsonWithCookie(
-          { error: 'Akun warung Anda sedang dinonaktifkan. Hubungi Admin Kasbonin.' },
+          { error: 'Akun Anda masih menunggu konfirmasi Admin.', code: 'account_pending' },
+          buildClearSessionCookie(req),
+          403,
+        );
+      }
+
+      if (accountStatus === 'disabled') {
+        return jsonWithCookie(
+          {
+            error: 'Akun warung Anda sedang dinonaktifkan. Hubungi Admin Kasbonin.',
+            code: 'account_disabled',
+          },
           buildClearSessionCookie(req),
           403,
         );

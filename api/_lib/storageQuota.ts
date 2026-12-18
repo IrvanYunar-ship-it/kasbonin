@@ -1,5 +1,10 @@
 import type { Firestore } from 'firebase-admin/firestore';
-import type { WarungDoc, WarungQuotaOverride } from './validation.js';
+import {
+  resolveAccountStatus,
+  type WarungAccountStatus,
+  type WarungDoc,
+  type WarungQuotaOverride,
+} from './validation.js';
 
 export const SPARK_PLAN_LIMIT_BYTES = 1024 * 1024 * 1024; // 1 GiB
 const SYSTEM_CONFIG_COLLECTION = 'system_config';
@@ -20,6 +25,8 @@ export interface StorageQuotaConfig {
   maxStorageBytesPerWarung: number;
   globalStorageLimitBytes: number;
   warningThresholdPercent: number;
+  allowSelfRegister: boolean;
+  maxPendingAccounts: number;
   updatedAt?: string;
 }
 
@@ -28,6 +35,8 @@ export interface AdminWarungSummary {
   namaWarung: string;
   email: string;
   isActive: boolean;
+  accountStatus: WarungAccountStatus;
+  approvedAt?: string;
   pelangganCount: number;
   transaksiCount: number;
   buktiBayarCount: number;
@@ -61,6 +70,8 @@ export const DEFAULT_STORAGE_QUOTA_CONFIG: StorageQuotaConfig = {
   maxStorageBytesPerWarung: 15 * 1024 * 1024, // 15 MB
   globalStorageLimitBytes: 800 * 1024 * 1024, // 800 MB (margin aman di bawah 1 GiB Spark Plan)
   warningThresholdPercent: 80,
+  allowSelfRegister: true,
+  maxPendingAccounts: 15,
 };
 
 function positiveIntOrDefault(value: unknown, fallback: number, min = 0): number {
@@ -136,6 +147,15 @@ export async function getStorageQuotaConfig(db: Firestore): Promise<StorageQuota
       DEFAULT_STORAGE_QUOTA_CONFIG.warningThresholdPercent,
       50,
     ),
+    allowSelfRegister:
+      typeof raw.allowSelfRegister === 'boolean'
+        ? raw.allowSelfRegister
+        : DEFAULT_STORAGE_QUOTA_CONFIG.allowSelfRegister,
+    maxPendingAccounts: positiveIntOrDefault(
+      raw.maxPendingAccounts,
+      DEFAULT_STORAGE_QUOTA_CONFIG.maxPendingAccounts,
+      1,
+    ),
     ...(typeof raw.updatedAt === 'string' ? { updatedAt: raw.updatedAt } : {}),
   };
 }
@@ -208,12 +228,15 @@ export async function computeWarungSummary(
 
   const quotaOverride = normalizeQuotaOverride(warungData.quotaOverride);
   const effectiveQuota = resolveEffectiveWarungQuota(config, quotaOverride);
+  const accountStatus = resolveAccountStatus(warungData);
 
   return {
     idWarung,
     namaWarung: typeof warungData.namaWarung === 'string' ? warungData.namaWarung : '',
     email: typeof warungData.email === 'string' ? warungData.email : '',
-    isActive: warungData.isActive !== false,
+    isActive: accountStatus === 'active',
+    accountStatus,
+    ...(typeof warungData.approvedAt === 'string' ? { approvedAt: warungData.approvedAt } : {}),
     pelangganCount: pelangganSnap.docs.length,
     transaksiCount: transaksiSnap.docs.length,
     buktiBayarCount,

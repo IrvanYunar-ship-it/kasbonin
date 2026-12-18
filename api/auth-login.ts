@@ -16,7 +16,13 @@ import {
   jsonWithCookie,
   methodNotAllowedResponse,
 } from './_lib/http.js';
-import { authLoginSchema, parseJsonBody, toWarungProfile, type WarungDoc } from './_lib/validation.js';
+import {
+  authLoginSchema,
+  parseJsonBody,
+  resolveAccountStatus,
+  toWarungProfile,
+  type WarungDoc,
+} from './_lib/validation.js';
 
 const GENERIC_LOGIN_ERROR = 'Email atau password salah.';
 
@@ -74,10 +80,22 @@ export default {
         return errorResponse(GENERIC_LOGIN_ERROR, 401);
       }
 
-      if (data.isActive === false) {
+      const accountStatus = resolveAccountStatus(data);
+      if (accountStatus === 'pending') {
+        return errorResponse(
+          'Akun Anda masih menunggu konfirmasi Admin.',
+          403,
+          undefined,
+          'account_pending',
+        );
+      }
+
+      if (accountStatus === 'disabled') {
         return errorResponse(
           'Akun warung Anda sedang dinonaktifkan. Hubungi Admin Kasbonin.',
           403,
+          undefined,
+          'account_disabled',
         );
       }
 

@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { errorResponse } from './http.js';
 
+export type WarungAccountStatus = 'pending' | 'active' | 'disabled';
+
 export interface WarungQuotaOverride {
   maxPelanggan?: number;
   maxTransaksi?: number;
@@ -15,10 +17,26 @@ export interface WarungDoc {
   emailKey?: string;
   passwordHash: string;
   isActive?: boolean;
+  accountStatus?: WarungAccountStatus;
+  approvedAt?: string;
   quotaOverride?: WarungQuotaOverride | null;
   sessionVersion?: number;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export function resolveAccountStatus(data: {
+  accountStatus?: unknown;
+  isActive?: unknown;
+}): WarungAccountStatus {
+  if (
+    data.accountStatus === 'pending' ||
+    data.accountStatus === 'active' ||
+    data.accountStatus === 'disabled'
+  ) {
+    return data.accountStatus;
+  }
+  return data.isActive === false ? 'disabled' : 'active';
 }
 
 export type SyncFailureReason =
@@ -41,6 +59,8 @@ export interface WarungProfile {
   namaWarung: string;
   email?: string;
   isActive?: boolean;
+  accountStatus?: WarungAccountStatus;
+  approvedAt?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -94,14 +114,19 @@ export interface CloudTransaksi {
  * tidak pernah ikut dikirim ke browser.
  */
 export function toWarungProfile(idWarung: string, data: Partial<WarungDoc>): WarungProfile {
+  const accountStatus = resolveAccountStatus(data);
   const profile: WarungProfile = {
     idWarung,
     namaWarung: typeof data.namaWarung === 'string' ? data.namaWarung : '',
-    isActive: data.isActive !== false,
+    isActive: accountStatus === 'active',
+    accountStatus,
   };
 
   if (typeof data.email === 'string' && data.email.trim().length > 0) {
     profile.email = data.email;
+  }
+  if (typeof data.approvedAt === 'string') {
+    profile.approvedAt = data.approvedAt;
   }
   if (typeof data.createdAt === 'string') {
     profile.createdAt = data.createdAt;
@@ -139,6 +164,13 @@ export const currentPasswordSchema = z
 export const authLoginSchema = z.object({
   email: emailSchema,
   password: currentPasswordSchema,
+});
+
+export const authRegisterSchema = z.object({
+  namaWarung: namaWarungSchema,
+  email: emailSchema,
+  password: passwordSchema,
+  website: z.string().max(200).optional(),
 });
 
 export const authMePatchSchema = z.object({
@@ -179,6 +211,7 @@ export const adminCreateWarungSchema = z.object({
 
 export const adminUpdateWarungSchema = z.object({
   idWarung: firestoreDocIdSchema,
+  action: z.literal('approve').optional(),
   namaWarung: namaWarungSchema.optional(),
   email: emailSchema.optional(),
   isActive: z.boolean().optional(),
@@ -186,9 +219,14 @@ export const adminUpdateWarungSchema = z.object({
   quotaOverride: warungQuotaOverrideSchema.nullable().optional(),
 });
 
-export const adminDeleteWarungSchema = z.object({
-  idWarung: firestoreDocIdSchema,
-});
+export const adminDeleteWarungSchema = z.union([
+  z.object({
+    action: z.literal('purge_pending'),
+  }),
+  z.object({
+    idWarung: firestoreDocIdSchema,
+  }),
+]);
 
 export const adminStoragePatchSchema = z.object({
   maxWarungAccounts: z.number().int().min(1).max(10_000).optional(),
@@ -198,6 +236,8 @@ export const adminStoragePatchSchema = z.object({
   maxStorageBytesPerWarung: z.number().int().min(100_000).max(1_073_741_824).optional(),
   globalStorageLimitBytes: z.number().int().min(1_000_000).max(1_073_741_824).optional(),
   warningThresholdPercent: z.number().int().min(50).max(95).optional(),
+  allowSelfRegister: z.boolean().optional(),
+  maxPendingAccounts: z.number().int().min(1).max(500).optional(),
 });
 
 export const adminPurgeProofsSchema = z.object({

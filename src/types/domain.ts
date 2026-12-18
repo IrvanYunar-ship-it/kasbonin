@@ -6,6 +6,8 @@ export type TransaksiTipe = 'utang' | 'bayar';
 
 export type UserRole = 'warung' | 'admin';
 
+export type WarungAccountStatus = 'pending' | 'active' | 'disabled';
+
 export type DendaSkema = 'sekali' | 'harian' | 'bulanan';
 
 export interface TransaksiItem {
@@ -22,6 +24,7 @@ export interface WarungSession {
   namaWarung: string;
   email?: string;
   isActive?: boolean;
+  accountStatus?: WarungAccountStatus;
   loggedInAt: string;
 }
 
