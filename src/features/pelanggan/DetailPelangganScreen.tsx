@@ -517,7 +517,7 @@ export function DetailPelangganScreen({
         }
       >
         <EmptyState
-          icon={<ReceiptText className="w-6 h-6" />}
+          icon={<KasboninMascot mood="alert" size="md" />}
           title="Pelanggan tidak ditemukan"
           description="Data pelanggan ini mungkin sudah dihapus."
           actionLabel="Kembali ke Beranda"
@@ -1131,7 +1131,7 @@ export function DetailPelangganScreen({
 
         {transaksiList.length === 0 ? (
           <EmptyState
-            icon={<ReceiptText className="w-6 h-6" />}
+            icon={<KasboninMascot mood="default" size="md" />}
             title="Belum ada transaksi"
             description="Ketuk tombol + Kasbon di bawah untuk mulai mencatat transaksi pelanggan ini."
           />

@@ -742,7 +742,7 @@ export function BerandaScreen({
 
             {filtered.allVisible.length === 0 ? (
               <EmptyState
-                icon={<Search className="w-6 h-6" />}
+                icon={<KasboninMascot mood="default" size="md" />}
                 title="Pelanggan tidak ditemukan"
                 description={
                   matchesInAllCount > 0

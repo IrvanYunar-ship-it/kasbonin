@@ -3,7 +3,6 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  BarChart3,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -21,6 +20,7 @@ import {
   ClayCard,
   EmptyState,
   IconButton,
+  KasboninMascot,
   pickAvatarTone,
 } from '../../components/ui';
 import { localDb } from '../../db/localDb';
@@ -331,7 +331,7 @@ export function RekapMingguanScreen({
 
       {rekap.jumlahTransaksi === 0 ? (
         <EmptyState
-          icon={<BarChart3 className="w-7 h-7" />}
+          icon={<KasboninMascot mood="default" size="md" />}
           title={
             weekOffset === 0
               ? 'Belum ada transaksi minggu ini'

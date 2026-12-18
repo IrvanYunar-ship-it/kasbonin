@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowLeft, CalendarClock, ChevronDown, ChevronUp, ReceiptText } from 'lucide-react';
+import { ArrowLeft, CalendarClock, ChevronDown, ChevronUp } from 'lucide-react';
 import { AppShell, FixedBottomBar, TopBar } from '../../components/layout';
 import {
   AvatarSquircle,
@@ -11,6 +11,7 @@ import {
   ConfirmDialog,
   EmptyState,
   IconButton,
+  KasboninMascot,
   pickAvatarTone,
   QuickChip,
 } from '../../components/ui';
@@ -313,7 +314,7 @@ export function CatatKasbonScreen({
         }
       >
         <EmptyState
-          icon={<ReceiptText className="w-6 h-6" />}
+          icon={<KasboninMascot mood="alert" size="md" />}
           title="Pelanggan tidak ditemukan"
           description="Data pelanggan ini mungkin sudah dihapus."
           actionLabel="Kembali"

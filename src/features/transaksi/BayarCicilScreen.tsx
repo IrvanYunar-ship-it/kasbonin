@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowLeft, CheckCircle2, ReceiptText } from 'lucide-react';
+import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { AppShell, FixedBottomBar, TopBar } from '../../components/layout';
 import {
   AvatarSquircle,
@@ -10,6 +10,7 @@ import {
   ConfirmDialog,
   EmptyState,
   IconButton,
+  KasboninMascot,
   pickAvatarTone,
   QuickChip,
 } from '../../components/ui';
@@ -201,7 +202,7 @@ export function BayarCicilScreen({
         }
       >
         <EmptyState
-          icon={<ReceiptText className="w-6 h-6" />}
+          icon={<KasboninMascot mood="alert" size="md" />}
           title="Pelanggan tidak ditemukan"
           description="Data pelanggan ini mungkin sudah dihapus."
           actionLabel="Kembali"

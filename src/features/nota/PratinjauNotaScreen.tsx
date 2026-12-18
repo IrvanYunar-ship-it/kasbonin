@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowLeft, Check, Copy, Download, ReceiptText, Send } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Download, Send } from 'lucide-react';
 import { AppShell, FixedBottomBar, TopBar } from '../../components/layout';
 import { ClayButton, EmptyState, IconButton, KasboninMascot } from '../../components/ui';
 import { localDb } from '../../db/localDb';
@@ -173,7 +173,7 @@ export function PratinjauNotaScreen({
         }
       >
         <EmptyState
-          icon={<ReceiptText className="w-6 h-6" />}
+          icon={<KasboninMascot mood="alert" size="md" />}
           title="Pelanggan tidak ditemukan"
           description="Data pelanggan ini mungkin sudah dihapus."
           actionLabel="Kembali"

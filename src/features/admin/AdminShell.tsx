@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Database, LogOut, Moon, RefreshCw, Sun, Users } from 'lucide-react';
+import { AppLogo } from '../../components/ui';
 import { useTheme } from '../../hooks';
 import { formatStorageBytes, formatUsagePercent } from './adminApi';
 
@@ -68,15 +69,7 @@ export function AdminShell({
       >
         <div className="space-y-5">
           <div className="flex items-center gap-2.5 px-1">
-            <div
-              aria-hidden="true"
-              className="w-7 h-7 rounded-[9px] flex items-center justify-center text-white font-extrabold text-xs shrink-0"
-              style={{
-                background: 'var(--brand-grad)',
-              }}
-            >
-              K
-            </div>
+            <AppLogo size="sm" className="!w-8 !h-8 !rounded-[10px]" />
             <div className="min-w-0">
               <div className="text-[13px] font-extrabold leading-tight truncate">Kasbonin</div>
               <div className="text-[11px] font-medium truncate" style={{ color: 'var(--text-muted)' }}>
@@ -227,13 +220,7 @@ export function AdminShell({
           }}
         >
           <div className="flex items-center gap-2 min-w-0">
-            <div
-              aria-hidden="true"
-              className="md:hidden w-7 h-7 rounded-[8px] flex items-center justify-center text-white font-extrabold text-xs shrink-0"
-              style={{ background: 'var(--brand-grad)' }}
-            >
-              K
-            </div>
+            <AppLogo size="sm" className="md:hidden !w-7 !h-7 !rounded-[8px]" />
             <span className="hidden md:inline text-xs" style={{ color: 'var(--text-muted)' }}>
               Admin
             </span>
