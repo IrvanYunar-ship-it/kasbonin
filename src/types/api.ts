@@ -56,6 +56,7 @@ export interface AuthRegisterRequest {
 
 export interface AuthRegisterResponse {
   role: 'warung';
+  status?: 'pending' | 'active';
   warung: WarungProfile;
   message: string;
 }

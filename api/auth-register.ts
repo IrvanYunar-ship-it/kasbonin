@@ -1,10 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
-  WARUNG_SESSION_MAX_AGE_SECONDS,
-  buildSessionCookie,
   hashSecret,
   normalizeNamaWarung,
-  signWarungSessionToken,
   toNamaWarungKey,
 } from './_lib/auth.js';
 import { getFirestoreDb } from './_lib/firebase.js';
@@ -12,7 +9,6 @@ import {
   errorResponse,
   handleUnexpectedError,
   jsonResponse,
-  jsonWithCookie,
   methodNotAllowedResponse,
   verifySameOriginMutation,
 } from './_lib/http.js';
@@ -47,8 +43,8 @@ const PUBLIC_REGISTER_STATUS_CACHE = 'public, s-maxage=30, stale-while-revalidat
 
 /**
  * GET /api/auth-register — Status publik ringan pendaftaran mandiri (tanpa membocorkan info sensitif).
- * POST /api/auth-register — Daftar akun warung baru langsung aktif dengan pengaman anti-spam senyap
- *   (Nomor HP unik & non-dummy, honeypot, rate-limit per IP, batas kuota akun, & saklar tutup pendaftaran).
+ * POST /api/auth-register — Daftar akun warung baru berstatus pending (menunggu persetujuan Admin)
+ *   dengan pengaman anti-spam senyap (Nomor HP unik & non-dummy, honeypot, rate-limit per IP, batas kuota akun, & saklar tutup pendaftaran).
  */
 export default {
   async fetch(req: Request): Promise<Response> {
@@ -139,9 +135,8 @@ export default {
         nomorWa,
         phoneKey: nomorWa,
         passwordHash,
-        isActive: true,
-        accountStatus: 'active',
-        approvedAt: nowIso,
+        isActive: false,
+        accountStatus: 'pending',
         sessionVersion: 1,
         createdAt: nowIso,
         updatedAt: nowIso,
@@ -168,27 +163,22 @@ export default {
       }
 
       await notifyAdminWarungRegistered({
+        idWarung,
         namaWarung,
         nomorWa,
       });
 
       const warung = toWarungProfile(idWarung, docData);
-      const token = await signWarungSessionToken({
-        idWarung: warung.idWarung,
-        namaWarung: warung.namaWarung,
-        nomorWa: warung.nomorWa ?? nomorWa,
-        sessionVersion: 1,
-      });
-      const cookie = buildSessionCookie(token, req, WARUNG_SESSION_MAX_AGE_SECONDS);
 
-      return jsonWithCookie(
+      return jsonResponse(
         {
           role: 'warung',
+          status: 'pending',
           warung,
-          message: 'Akun warung berhasil dibuat dan langsung aktif.',
+          message:
+            'Pendaftaran berhasil dikirim. Akun Anda menunggu persetujuan Admin sebelum dapat masuk.',
         },
-        cookie,
-        201,
+        { status: 201 },
       );
     } catch (error) {
       return handleUnexpectedError(error, 'Gagal memproses pendaftaran akun warung.');

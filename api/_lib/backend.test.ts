@@ -225,6 +225,7 @@ const { default: adminAccountsHandler } = await import('../admin-accounts.js');
 const { default: adminStorageHandler } = await import('../admin-storage.js');
 const { default: syncHandler } = await import('../sync.js');
 const { default: healthHandler } = await import('../health.js');
+const { default: telegramWebhookHandler } = await import('../telegram-webhook.js');
 
 function makeRequest(
   path: string,
@@ -312,6 +313,7 @@ beforeEach(() => {
   process.env.ADMIN_PASSWORD = 'AdminPassword123!';
   delete process.env.TELEGRAM_BOT_TOKEN;
   delete process.env.TELEGRAM_ADMIN_CHAT_ID;
+  delete process.env.TELEGRAM_WEBHOOK_SECRET;
   delete process.env.VERCEL_ENV;
   delete process.env.VERCEL;
   vi.unstubAllGlobals();
@@ -504,7 +506,7 @@ describe('auth endpoints (phone login, admin username 24h strict, warung 7d slid
 });
 
 describe('direct self-registration & silent anti-spam safeguards', () => {
-  it('registers warung immediately as active without invite code and enforces phone uniqueness, honeypot, quota, toggle, and per-IP rate limit', async () => {
+  it('registers warung as pending without session cookie and enforces phone uniqueness, honeypot, quota, toggle, and per-IP rate limit', async () => {
     const adminCookie = await loginAsAdmin();
 
     // Tolak nomor dummy
@@ -536,7 +538,7 @@ describe('direct self-registration & silent anti-spam safeguards', () => {
     );
     expect(honeypotRes.status).toBe(400);
 
-    // Registrasi berhasil dari IP normal tanpa kode undangan
+    // Registrasi berhasil dari IP normal dengan status pending (tanpa cookie login)
     const regRes = await registerHandler.fetch(
       makeRequest('/api/auth-register', {
         method: 'POST',
@@ -549,14 +551,29 @@ describe('direct self-registration & silent anti-spam safeguards', () => {
       }),
     );
     expect(regRes.status).toBe(201);
-    expect(regRes.headers.get('set-cookie')).toContain(SESSION_COOKIE_NAME);
+    expect(regRes.headers.get('set-cookie')).toBeNull();
     const regBody = (await regRes.json()) as {
       role: string;
+      status: string;
       warung: { idWarung: string; namaWarung: string; nomorWa: string; accountStatus: string };
     };
     expect(regBody.role).toBe('warung');
-    expect(regBody.warung.accountStatus).toBe('active');
+    expect(regBody.status).toBe('pending');
+    expect(regBody.warung.accountStatus).toBe('pending');
     expect(regBody.warung.nomorWa).toBe('6281349281746');
+
+    // Login sebelum disetujui Admin harus ditolak 403 account_pending
+    const pendingLoginRes = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        body: {
+          identifier: '081349281746',
+          password: 'password123',
+        },
+      }),
+    );
+    expect(pendingLoginRes.status).toBe(403);
+    expect(await pendingLoginRes.json()).toMatchObject({ code: 'account_pending' });
 
     // Nomor HP yang sama tidak bisa dipakai ulang (409)
     const dupPhoneRes = await registerHandler.fetch(
@@ -838,14 +855,26 @@ describe('telegram notifications (fail-safe registration & 24h cooldown storage 
       }),
     );
     expect(regWithEnv.status).toBe(201);
+    const regWithEnvBody = (await regWithEnv.json()) as {
+      warung: { idWarung: string };
+    };
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('https://api.telegram.org/bot123456:TEST_TOKEN/sendMessage');
-    const payload = JSON.parse(String(init.body)) as { chat_id: string; text: string };
+    const payload = JSON.parse(String(init.body)) as {
+      chat_id: string;
+      text: string;
+      reply_markup?: { inline_keyboard: Array<Array<{ text: string; callback_data?: string }>> };
+    };
     expect(payload.chat_id).toBe('99887766');
+    expect(payload.text).toContain('Menunggu Persetujuan');
     expect(payload.text).toContain('Warung Maju &amp; Jaya');
     expect(payload.text).toContain('https://wa.me/6281349281751');
     expect(payload.text).not.toContain('Kode Undangan');
+    expect(payload.reply_markup?.inline_keyboard[0]).toEqual([
+      { text: '✅ Setujui', callback_data: `approve:${regWithEnvBody.warung.idWarung}` },
+      { text: '❌ Tolak', callback_data: `reject:${regWithEnvBody.warung.idWarung}` },
+    ]);
 
     // Fail-safe: registrasi tetap 201 walaupun Telegram API error/reject
     fetchMock.mockRejectedValueOnce(new Error('Telegram timeout'));
@@ -1191,5 +1220,195 @@ describe('Fase 18: keamanan tipis-tipis, rate-limit, usageStats incremental & ca
     };
     expect(storedAfterDelete.pelangganCount).toBe(1);
     expect(storedAfterDelete.transaksiCount).toBe(0);
+  });
+});
+
+describe('telegram webhook approve/reject callback', () => {
+  it('validates secret & admin chat, approves pending warung, and safely rejects only pending accounts', async () => {
+    const fetchMock = vi.fn().mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    // 1. Secret belum disetel -> 503
+    const unconfiguredRes = await telegramWebhookHandler.fetch(
+      makeRequest('/api/telegram-webhook', {
+        method: 'POST',
+        body: { update_id: 1 },
+      }),
+    );
+    expect(unconfiguredRes.status).toBe(503);
+
+    process.env.TELEGRAM_BOT_TOKEN = '123456:TEST_TOKEN';
+    process.env.TELEGRAM_ADMIN_CHAT_ID = '99887766';
+    process.env.TELEGRAM_WEBHOOK_SECRET = 'secret-webhook-2026';
+
+    // 2. Header secret salah / kosong -> 401
+    const unauthorizedRes = await telegramWebhookHandler.fetch(
+      makeRequest('/api/telegram-webhook', {
+        method: 'POST',
+        headers: { 'x-telegram-bot-api-secret-token': 'wrong-secret' },
+        body: { update_id: 2 },
+      }),
+    );
+    expect(unauthorizedRes.status).toBe(401);
+
+    // 3. Chat ID bukan admin -> 403
+    const forbiddenChatRes = await telegramWebhookHandler.fetch(
+      makeRequest('/api/telegram-webhook', {
+        method: 'POST',
+        headers: { 'x-telegram-bot-api-secret-token': 'secret-webhook-2026' },
+        body: {
+          callback_query: {
+            id: 'cb-forbidden',
+            data: 'approve:00000000-0000-4000-8000-000000000001',
+            message: { message_id: 10, chat: { id: 11223344 } },
+          },
+        },
+      }),
+    );
+    expect(forbiddenChatRes.status).toBe(403);
+
+    // 4. Daftarkan warung baru (status pending) -> approve via Telegram webhook
+    const regApproveRes = await registerHandler.fetch(
+      makeRequest('/api/auth-register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '10.2.0.1' },
+        body: {
+          namaWarung: 'Warung Webhook Berkah',
+          nomorWa: '081349281791',
+          password: 'password123',
+        },
+      }),
+    );
+    expect(regApproveRes.status).toBe(201);
+    const regApproveBody = (await regApproveRes.json()) as {
+      warung: { idWarung: string };
+    };
+    const approvedId = regApproveBody.warung.idWarung;
+    fetchMock.mockClear();
+
+    const approveWebhookRes = await telegramWebhookHandler.fetch(
+      makeRequest('/api/telegram-webhook', {
+        method: 'POST',
+        headers: { 'x-telegram-bot-api-secret-token': 'secret-webhook-2026' },
+        body: {
+          callback_query: {
+            id: 'cb-approve-1',
+            data: `approve:${approvedId}`,
+            message: { message_id: 101, chat: { id: 99887766 } },
+          },
+        },
+      }),
+    );
+    expect(approveWebhookRes.status).toBe(200);
+    expect(await approveWebhookRes.json()).toMatchObject({
+      ok: true,
+      status: 'approved',
+      idWarung: approvedId,
+    });
+
+    const calledUrls = fetchMock.mock.calls.map((call) => String(call[0]));
+    expect(calledUrls).toContain('https://api.telegram.org/bot123456:TEST_TOKEN/answerCallbackQuery');
+    expect(calledUrls).toContain('https://api.telegram.org/bot123456:TEST_TOKEN/editMessageText');
+
+    // Edit message menyertakan tombol Kabari via WhatsApp
+    const editCall = fetchMock.mock.calls.find((call) =>
+      String(call[0]).endsWith('/editMessageText'),
+    ) as [string, RequestInit];
+    const editPayload = JSON.parse(String(editCall[1].body)) as {
+      text: string;
+      reply_markup?: { inline_keyboard: Array<Array<{ text: string; url?: string }>> };
+    };
+    expect(editPayload.text).toContain('Pendaftaran Disetujui');
+    expect(editPayload.reply_markup?.inline_keyboard[0][0].url).toContain('https://wa.me/6281349281791');
+
+    // Setelah disetujui, login berhasil 200
+    const loginAfterApprove = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        body: { identifier: '081349281791', password: 'password123' },
+      }),
+    );
+    expect(loginAfterApprove.status).toBe(200);
+
+    // 5. Reject pada akun yang sudah aktif tidak boleh menghapus akun
+    const rejectActiveRes = await telegramWebhookHandler.fetch(
+      makeRequest('/api/telegram-webhook', {
+        method: 'POST',
+        headers: { 'x-telegram-bot-api-secret-token': 'secret-webhook-2026' },
+        body: {
+          callback_query: {
+            id: 'cb-reject-active',
+            data: `reject:${approvedId}`,
+            message: { message_id: 101, chat: { id: 99887766 } },
+          },
+        },
+      }),
+    );
+    expect(rejectActiveRes.status).toBe(200);
+    expect(await rejectActiveRes.json()).toMatchObject({
+      ok: true,
+      status: 'not_pending',
+      idWarung: approvedId,
+    });
+    expect(warungStore.has(approvedId)).toBe(true);
+
+    // 6. Daftarkan warung kedua (pending) -> reject via webhook -> terhapus & nomor HP bebas lagi
+    const regRejectRes = await registerHandler.fetch(
+      makeRequest('/api/auth-register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '10.2.0.2' },
+        body: {
+          namaWarung: 'Warung Ditolak',
+          nomorWa: '081349281792',
+          password: 'password123',
+        },
+      }),
+    );
+    expect(regRejectRes.status).toBe(201);
+    const regRejectBody = (await regRejectRes.json()) as {
+      warung: { idWarung: string };
+    };
+    const rejectedId = regRejectBody.warung.idWarung;
+
+    const rejectPendingRes = await telegramWebhookHandler.fetch(
+      makeRequest('/api/telegram-webhook', {
+        method: 'POST',
+        headers: { 'x-telegram-bot-api-secret-token': 'secret-webhook-2026' },
+        body: {
+          callback_query: {
+            id: 'cb-reject-pending',
+            data: `reject:${rejectedId}`,
+            message: { message_id: 102, chat: { id: 99887766 } },
+          },
+        },
+      }),
+    );
+    expect(rejectPendingRes.status).toBe(200);
+    expect(await rejectPendingRes.json()).toMatchObject({
+      ok: true,
+      status: 'rejected',
+      idWarung: rejectedId,
+    });
+    expect(warungStore.has(rejectedId)).toBe(false);
+
+    // Nomor HP yang ditolak bisa dipakai daftar lagi
+    const reRegisterRes = await registerHandler.fetch(
+      makeRequest('/api/auth-register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '10.2.0.3' },
+        body: {
+          namaWarung: 'Warung Daftar Ulang',
+          nomorWa: '081349281792',
+          password: 'password123',
+        },
+      }),
+    );
+    expect(reRegisterRes.status).toBe(201);
   });
 });

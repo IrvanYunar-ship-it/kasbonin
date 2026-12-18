@@ -141,14 +141,33 @@ export function AuthScreen({
           password,
           website,
         });
-        showToast({
-          message: `Akun ${result.warung.namaWarung} aktif`,
-          tone: 'success',
-        });
-        await onLoginSuccess({
-          role: 'warung',
-          warung: result.warung,
-        });
+        if (result.status === 'pending' || result.warung.accountStatus === 'pending') {
+          setIdentifier(nomorWa.trim());
+          setNamaWarung('');
+          setNomorWa('');
+          setPassword('');
+          setConfirmPassword('');
+          setErrors({});
+          setServerError(null);
+          setPendingNotice(
+            result.message ||
+              'Pendaftaran berhasil dikirim. Akun Anda menunggu persetujuan Admin sebelum dapat masuk.',
+          );
+          setTab('login');
+          showToast({
+            message: 'Pendaftaran dikirim · Menunggu persetujuan Admin',
+            tone: 'success',
+          });
+        } else {
+          showToast({
+            message: `Akun ${result.warung.namaWarung} aktif`,
+            tone: 'success',
+          });
+          await onLoginSuccess({
+            role: 'warung',
+            warung: result.warung,
+          });
+        }
       }
     } catch (error) {
       if (error instanceof AuthApiError && error.code === 'account_pending') {
@@ -362,7 +381,7 @@ export function AuthScreen({
                   className="m-0 mt-0.5 text-xs leading-relaxed"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  Daftar dengan Nama Warung dan Nomor HP aktif agar akun langsung bisa dipakai.
+                  Daftar dengan Nama Warung dan Nomor HP aktif. Akun akan aktif setelah disetujui Admin.
                 </p>
               </div>
             </header>
@@ -519,7 +538,7 @@ export function AuthScreen({
                     disabled={isSubmitting || isCheckingRegisterStatus}
                     className="mt-1"
                   >
-                    Daftar &amp; Masuk
+                    Daftar Akun
                   </ClayButton>
                 </form>
               )}

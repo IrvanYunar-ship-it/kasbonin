@@ -11,6 +11,16 @@ export const STORAGE_CHECK_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6 jam
 export const STORAGE_CHECK_BYPASS_DELTA_BYTES = 50 * 1024; // 50 KB lonjakan per sync -> tetap cek
 const TELEGRAM_REQUEST_TIMEOUT_MS = 4_000;
 
+export interface TelegramInlineKeyboardButton {
+  text: string;
+  callback_data?: string;
+  url?: string;
+}
+
+export interface TelegramInlineKeyboardMarkup {
+  inline_keyboard: TelegramInlineKeyboardButton[][];
+}
+
 function getTelegramCredentials(): { token: string; chatId: string } | null {
   const token = process.env.TELEGRAM_BOT_TOKEN?.trim() ?? '';
   const chatId = process.env.TELEGRAM_ADMIN_CHAT_ID?.trim() ?? '';
@@ -20,11 +30,19 @@ function getTelegramCredentials(): { token: string; chatId: string } | null {
   return { token, chatId };
 }
 
+export function getTelegramAdminChatId(): string {
+  return process.env.TELEGRAM_ADMIN_CHAT_ID?.trim() ?? '';
+}
+
+export function getTelegramWebhookSecret(): string {
+  return process.env.TELEGRAM_WEBHOOK_SECRET?.trim() ?? '';
+}
+
 export function isTelegramConfigured(): boolean {
   return getTelegramCredentials() !== null;
 }
 
-function escapeTelegramHtml(raw: string): string {
+export function escapeTelegramHtml(raw: string): string {
   return raw
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -36,28 +54,19 @@ function formatMb(bytes: number): string {
   return `${mb.toFixed(mb >= 100 ? 0 : 2)} MB`;
 }
 
-/**
- * Mengirim pesan HTML ke Telegram Admin secara fail-safe (tidak pernah melempar error).
- */
-export async function sendTelegramMessage(htmlText: string): Promise<boolean> {
-  const creds = getTelegramCredentials();
-  if (!creds) {
-    return false;
-  }
-
+async function postTelegramBotApi(
+  token: string,
+  method: string,
+  payload: Record<string, unknown>,
+): Promise<boolean> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), TELEGRAM_REQUEST_TIMEOUT_MS);
 
   try {
-    const response = await fetch(`https://api.telegram.org/bot${creds.token}/sendMessage`, {
+    const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: creds.chatId,
-        text: htmlText,
-        parse_mode: 'HTML',
-        disable_web_page_preview: true,
-      }),
+      body: JSON.stringify(payload),
       signal: controller.signal,
     });
     return response.ok;
@@ -68,7 +77,67 @@ export async function sendTelegramMessage(htmlText: string): Promise<boolean> {
   }
 }
 
+/**
+ * Mengirim pesan HTML ke Telegram Admin secara fail-safe (tidak pernah melempar error).
+ */
+export async function sendTelegramMessage(
+  htmlText: string,
+  options?: { replyMarkup?: TelegramInlineKeyboardMarkup },
+): Promise<boolean> {
+  const creds = getTelegramCredentials();
+  if (!creds) {
+    return false;
+  }
+
+  return postTelegramBotApi(creds.token, 'sendMessage', {
+    chat_id: creds.chatId,
+    text: htmlText,
+    parse_mode: 'HTML',
+    disable_web_page_preview: true,
+    ...(options?.replyMarkup ? { reply_markup: options.replyMarkup } : {}),
+  });
+}
+
+export async function answerTelegramCallbackQuery(
+  callbackQueryId: string,
+  text?: string,
+  showAlert = false,
+): Promise<boolean> {
+  const token = process.env.TELEGRAM_BOT_TOKEN?.trim() ?? '';
+  if (!token || !callbackQueryId) {
+    return false;
+  }
+
+  return postTelegramBotApi(token, 'answerCallbackQuery', {
+    callback_query_id: callbackQueryId,
+    ...(text ? { text } : {}),
+    show_alert: showAlert,
+  });
+}
+
+export async function editTelegramMessageText(params: {
+  chatId: string | number;
+  messageId: number;
+  htmlText: string;
+  replyMarkup?: TelegramInlineKeyboardMarkup;
+}): Promise<boolean> {
+  const token = process.env.TELEGRAM_BOT_TOKEN?.trim() ?? '';
+  if (!token) {
+    return false;
+  }
+
+  return postTelegramBotApi(token, 'editMessageText', {
+    chat_id: params.chatId,
+    message_id: params.messageId,
+    text: params.htmlText,
+    parse_mode: 'HTML',
+    disable_web_page_preview: true,
+    ...(params.replyMarkup ? { reply_markup: params.replyMarkup } : {}),
+  });
+}
+
 export async function notifyAdminWarungRegistered(params: {
+  idWarung: string;
   namaWarung: string;
   nomorWa: string;
 }): Promise<boolean> {
@@ -80,14 +149,24 @@ export async function notifyAdminWarungRegistered(params: {
   const safeWa = escapeTelegramHtml(params.nomorWa.trim());
 
   const lines = [
-    '<b>Warung Baru Terdaftar — Kasbonin</b>',
+    '<b>Pendaftaran Warung Baru (Menunggu Persetujuan) — Kasbonin</b>',
     '',
     `<b>Nama Warung:</b> ${safeNama}`,
     `<b>Nomor HP/WA:</b> <code>${safeWa}</code>`,
+    '<b>Status:</b> Menunggu Persetujuan Admin',
     `<b>WhatsApp:</b> https://wa.me/${safeWa}`,
   ];
 
-  return sendTelegramMessage(lines.join('\n'));
+  return sendTelegramMessage(lines.join('\n'), {
+    replyMarkup: {
+      inline_keyboard: [
+        [
+          { text: '✅ Setujui', callback_data: `approve:${params.idWarung}` },
+          { text: '❌ Tolak', callback_data: `reject:${params.idWarung}` },
+        ],
+      ],
+    },
+  });
 }
 
 export async function maybeNotifyAdminStorageWarning(
