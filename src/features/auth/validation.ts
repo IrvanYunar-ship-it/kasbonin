@@ -18,9 +18,9 @@ export function validateAuthForm(tab: AuthTab, values: AuthFormValues): AuthForm
   if (tab === 'login') {
     const trimmedIdentifier = values.identifier.trim();
     if (!trimmedIdentifier) {
-      errors.identifier = 'Nomor HP atau username wajib diisi.';
+      errors.identifier = 'Nomor HP wajib diisi.';
     } else if (trimmedIdentifier.length > 120) {
-      errors.identifier = 'Nomor HP atau username terlalu panjang.';
+      errors.identifier = 'Nomor HP terlalu panjang.';
     }
     if (!values.password) {
       errors.password = 'Password wajib diisi.';

@@ -420,7 +420,7 @@ export function AuthScreen({
             <ClayCard padding="md" className="flex flex-col gap-3.5">
               <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3">
                 <ClayInput
-                  label="Nomor HP / Username"
+                  label="Nomor HP"
                   type="text"
                   placeholder="0812xxxxxxxx"
                   autoComplete="username"

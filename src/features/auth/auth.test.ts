@@ -18,7 +18,7 @@ describe('Auth Validation Helpers', () => {
         confirmPassword: '',
       }),
     ).toEqual({
-      identifier: 'Nomor HP atau username wajib diisi.',
+      identifier: 'Nomor HP wajib diisi.',
       password: 'Password wajib diisi.',
     });
 
