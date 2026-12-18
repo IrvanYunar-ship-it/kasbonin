@@ -345,7 +345,7 @@ export function BerandaScreen({
         ) : undefined
       }
       floatingAction={
-        !selectionMode && pelangganList.length > 0 ? (
+        !selectionMode ? (
           <FloatingActionButton
             label="Kasbon"
             icon={<Plus className="w-5 h-5" />}
@@ -646,10 +646,7 @@ export function BerandaScreen({
           <EmptyState
             icon={<Users className="w-6 h-6" />}
             title="Belum ada catatan kasbon"
-            description="Mulai catat kasbon pertama pelanggan warung Anda."
-            actionLabel="Catat Kasbon"
-            actionIcon={<Plus className="w-4 h-4" />}
-            onAction={onOpenCatatKasbon}
+            description="Ketuk tombol + Kasbon di bawah untuk mencatat kasbon pertama pelanggan."
             className="my-auto"
           />
         ) : (
