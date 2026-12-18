@@ -1,16 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Pelanggan, Transaksi } from '../types/domain';
 import {
+  buatPdfRekapMingguan,
   buatTeksRekapMingguan,
   computeChartScaleMax,
-  eksporRekapPNG,
   extractLocalDateKey,
   formatNominalRingkas,
   getWeekRange,
   hitungRekapMingguan,
   renderRekapCanvas,
   salinTeksRekap,
-  unduhGambarRekap,
+  unduhPdfRekap,
 } from './rekapMingguan';
 
 function makeTx(
@@ -308,7 +308,7 @@ describe('ekspor teks & PNG rekap mingguan', () => {
     expect(writeText).toHaveBeenCalledWith('ringkasan test');
   });
 
-  it('merender canvas, mengekspor PNG blob, dan mengunduh gambar rekap', async () => {
+  it('merender canvas, membuat PDF blob, dan mengunduh PDF rekap', async () => {
     const { canvases, anchors } = installFakeDom();
     const createObjectURL = vi.fn(() => 'blob:rekap-url');
     const revokeObjectURL = vi.fn();
@@ -317,21 +317,23 @@ describe('ekspor teks & PNG rekap mingguan', () => {
     const canvas = renderRekapCanvas('Warung Maju', rekap, refDate);
     expect(canvas.width).toBe(780);
     expect(canvas.height).toBe(1080);
+    expect(canvases.length).toBe(1);
 
-    const blob = await eksporRekapPNG('Warung Maju', rekap, refDate);
+    const blob = await buatPdfRekapMingguan('Warung Maju', rekap, refDate);
     expect(blob).toBeInstanceOf(Blob);
+    expect(blob.type).toBe('application/pdf');
+    expect(blob.size).toBeGreaterThan(500);
 
-    const downloaded = await unduhGambarRekap('Warung Maju', rekap, refDate);
+    const downloaded = await unduhPdfRekap('Warung Maju', rekap, refDate);
     expect(downloaded).toBe(true);
-    expect(canvases.length).toBe(3);
     expect(anchors).toHaveLength(1);
-    expect(anchors[0].download).toBe('rekap-mingguan-2026-11-30-sd-2026-12-06.png');
+    expect(anchors[0].download).toBe('rekap-mingguan-2026-11-30-sd-2026-12-06.pdf');
     expect(anchors[0].click).toHaveBeenCalledTimes(1);
   });
 
-  it('mengembalikan false saat blob gagal dibuat', async () => {
-    installFakeDom({ blob: null });
-    const downloaded = await unduhGambarRekap('Warung Maju', rekap, refDate);
+  it('mengembalikan false saat document tidak tersedia untuk unduh PDF', async () => {
+    vi.stubGlobal('document', undefined);
+    const downloaded = await unduhPdfRekap('Warung Maju', rekap, refDate);
     expect(downloaded).toBe(false);
   });
 });

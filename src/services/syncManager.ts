@@ -21,6 +21,9 @@ export interface SyncResult {
   skippedOffline: boolean;
   lastSyncedAt?: string;
   error?: string;
+  errorCode?: string;
+  quotaExceeded?: boolean;
+  accountDisabled?: boolean;
 }
 
 export interface PullResult {
@@ -30,6 +33,8 @@ export interface PullResult {
   skippedOffline: boolean;
   lastSyncedAt?: string;
   error?: string;
+  errorCode?: string;
+  accountDisabled?: boolean;
 }
 
 export interface SyncStatusSnapshot {
@@ -172,6 +177,8 @@ export class SyncManager {
       let totalSynced = 0;
       let permanentFailedInRun = 0;
       let lastSyncedAt: string | undefined;
+      let quotaExceededInRun = false;
+      let quotaErrorMessage: string | undefined;
 
       try {
         for (let i = 0; i < retryableQueue.length; i += SYNC_CHUNK_SIZE) {
@@ -202,6 +209,33 @@ export class SyncManager {
               skippedOffline: false,
               ...(lastSyncedAt ? { lastSyncedAt } : {}),
               error: 'HTTP 401',
+            };
+          }
+
+          if (response.status === 403) {
+            let errorMessage = 'Akun warung tidak aktif atau menunggu konfirmasi Admin.';
+            let errorCode: string | undefined;
+            try {
+              const errBody = (await response.json()) as { error?: unknown; code?: unknown };
+              if (typeof errBody?.error === 'string' && errBody.error.trim().length > 0) {
+                errorMessage = errBody.error;
+              }
+              if (typeof errBody?.code === 'string' && errBody.code.trim().length > 0) {
+                errorCode = errBody.code;
+              }
+            } catch {
+              // Abaikan jika respons bukan JSON
+            }
+            const totalPermanent = existingPermanentCount + permanentFailedInRun;
+            return {
+              syncedCount: totalSynced,
+              failedCount: Math.max(0, queue.length - totalSynced),
+              ...(totalPermanent > 0 ? { permanentFailedCount: totalPermanent } : {}),
+              skippedOffline: false,
+              ...(lastSyncedAt ? { lastSyncedAt } : {}),
+              error: errorMessage,
+              ...(errorCode ? { errorCode } : {}),
+              accountDisabled: true,
             };
           }
 
@@ -273,6 +307,12 @@ export class SyncManager {
             for (const entry of data.failedItems) {
               if (entry && typeof entry.id === 'number') {
                 failedItemsMap.set(entry.id, entry);
+                if (entry.reason === 'quota_exceeded') {
+                  quotaExceededInRun = true;
+                  if (!quotaErrorMessage && typeof entry.message === 'string' && entry.message.trim()) {
+                    quotaErrorMessage = entry.message;
+                  }
+                }
               }
             }
           }
@@ -399,6 +439,12 @@ export class SyncManager {
           ...(totalPermanent > 0 ? { permanentFailedCount: totalPermanent } : {}),
           skippedOffline: false,
           ...(lastSyncedAt ? { lastSyncedAt } : {}),
+          ...(quotaExceededInRun
+            ? {
+                quotaExceeded: true,
+                error: quotaErrorMessage ?? 'Kuota penyimpanan warung telah penuh.',
+              }
+            : {}),
         };
       } catch (error) {
         const totalPermanent = existingPermanentCount + permanentFailedInRun;
@@ -448,12 +494,30 @@ export class SyncManager {
         });
 
         if (!response.ok) {
+          let errorMessage = `HTTP ${response.status}`;
+          let errorCode: string | undefined;
+          if (response.status === 403) {
+            errorMessage = 'Akun warung tidak aktif atau menunggu konfirmasi Admin.';
+            try {
+              const errBody = (await response.json()) as { error?: unknown; code?: unknown };
+              if (typeof errBody?.error === 'string' && errBody.error.trim().length > 0) {
+                errorMessage = errBody.error;
+              }
+              if (typeof errBody?.code === 'string' && errBody.code.trim().length > 0) {
+                errorCode = errBody.code;
+              }
+            } catch {
+              // Abaikan jika respons bukan JSON
+            }
+          }
           return {
             success: false,
             pelangganCount: 0,
             transaksiCount: 0,
             skippedOffline: false,
-            error: `HTTP ${response.status}`,
+            error: errorMessage,
+            ...(errorCode ? { errorCode } : {}),
+            ...(response.status === 403 ? { accountDisabled: true } : {}),
           };
         }
 

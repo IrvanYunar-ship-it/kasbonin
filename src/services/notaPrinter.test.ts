@@ -451,38 +451,41 @@ describe('NotaPrinter canvas & PNG export', () => {
     );
   });
 
-  it('eksporPNG resolves to a PNG blob and waits for fonts readiness', async () => {
-    const { canvases } = installFakeDom();
-    const blob = await printer.eksporPNG('Warung', pelangganUtang, transaksiContoh);
+  it('buatPdfNota generates a valid PDF Blob with tenggat, denda, and bukti bayar info', async () => {
+    const blob = await printer.buatPdfNota(
+      'Warung',
+      {
+        nama: 'Bu Siti',
+        sisaUtang: 50_000,
+        jatuhTempo: '2026-12-01',
+        dendaNominal: 5_000,
+        dendaSkema: 'sekali',
+        dendaKeterangan: 'Denda keterlambatan',
+      },
+      [
+        ...transaksiContoh,
+        {
+          tipe: 'bayar',
+          nominal: 10_000,
+          catatanBarang: 'Cicilan transfer',
+          tanggal: '2026-12-07',
+          buktiBayarDataUrl: 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=',
+        },
+      ],
+      new Date(2026, 11, 10),
+    );
 
     expect(blob).toBeInstanceOf(Blob);
-    expect(blob?.type).toBe('image/png');
-    const finalCanvas = canvases[canvases.length - 1];
-    expect(finalCanvas.toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/png');
+    expect(blob.type).toBe('application/pdf');
+    expect(blob.size).toBeGreaterThan(500);
   });
 
-  it('eksporPNG still renders when fonts.ready rejects', async () => {
-    installFakeDom({ fontsReady: Promise.reject(new Error('font gagal')) });
-    const blob = await printer.eksporPNG('Warung', pelangganUtang, []);
-
-    expect(blob).toBeInstanceOf(Blob);
-  });
-
-  it('eksporPNG returns null without document and null when toBlob yields null', async () => {
-    vi.stubGlobal('document', undefined);
-    await expect(printer.eksporPNG('Warung', pelangganUtang, [])).resolves.toBeNull();
-
-    vi.unstubAllGlobals();
-    installFakeDom({ blob: null });
-    await expect(printer.eksporPNG('Warung', pelangganUtang, [])).resolves.toBeNull();
-  });
-
-  it('unduhGambarNota triggers a download with slugified filename and revokes URL', async () => {
+  it('unduhPdfNota triggers a PDF download with slugified filename and revokes URL', async () => {
     const { anchors, body } = installFakeDom();
     const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:nota-1');
     const revokeUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
 
-    const ok = await printer.unduhGambarNota(
+    const ok = await printer.unduhPdfNota(
       'Warung',
       { nama: '  Bu Siti / RT 02!  ', sisaUtang: 10_000 },
       transaksiContoh,
@@ -491,7 +494,7 @@ describe('NotaPrinter canvas & PNG export', () => {
     expect(ok).toBe(true);
     expect(createUrl).toHaveBeenCalledTimes(1);
     expect(anchors[0].href).toBe('blob:nota-1');
-    expect(anchors[0].download).toMatch(/^nota-bu-siti-rt-02-\d{4}-\d{2}-\d{2}\.png$/);
+    expect(anchors[0].download).toMatch(/^nota-bu-siti-rt-02-\d{4}-\d{2}-\d{2}\.pdf$/);
     expect(anchors[0].click).toHaveBeenCalledTimes(1);
     expect(body.appendChild).toHaveBeenCalledWith(anchors[0]);
     expect(body.removeChild).toHaveBeenCalledWith(anchors[0]);
@@ -501,22 +504,41 @@ describe('NotaPrinter canvas & PNG export', () => {
     expect(revokeUrl).toHaveBeenCalledWith('blob:nota-1');
   });
 
-  it('unduhGambarNota uses fallback filename for non-alphanumeric names', async () => {
+  it('unduhPdfNota uses fallback filename for non-alphanumeric names', async () => {
     const { anchors } = installFakeDom();
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:nota-2');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
 
-    await printer.unduhGambarNota('Warung', { nama: '###', sisaUtang: 0 }, []);
+    await printer.unduhPdfNota('Warung', { nama: '###', sisaUtang: 0 }, []);
 
-    expect(anchors[0].download).toMatch(/^nota-pelanggan-\d{4}-\d{2}-\d{2}\.png$/);
+    expect(anchors[0].download).toMatch(/^nota-pelanggan-\d{4}-\d{2}-\d{2}\.pdf$/);
   });
 
-  it('unduhGambarNota returns false and skips download when PNG export fails', async () => {
-    const { anchors } = installFakeDom({ blob: null });
-    const createUrl = vi.spyOn(URL, 'createObjectURL');
+  it('buatTeksPengingatWa and buatTautanWaPengingat format reminder message and normalized WA URL', () => {
+    const teks = printer.buatTeksPengingatWa(
+      'Warung Berkah',
+      {
+        nama: 'Pak Budi',
+        sisaUtang: 100_000,
+        jatuhTempo: '2026-12-05',
+        dendaNominal: 10_000,
+        dendaSkema: 'sekali',
+        dendaKeterangan: 'Denda beras',
+      },
+      new Date(2026, 11, 10, 12, 0, 0),
+    );
 
-    await expect(printer.unduhGambarNota('Warung', pelangganUtang, [])).resolves.toBe(false);
-    expect(createUrl).not.toHaveBeenCalled();
-    expect(anchors).toHaveLength(0);
+    expect(teks).toContain('Pak Budi');
+    expect(teks).toContain('*Warung Berkah*');
+    expect(teks).toContain('terlambat 5 hari');
+    expect(teks).toContain('Pokok kasbon: Rp 100.000');
+    expect(teks).toContain('Denda keterlambatan (Denda beras): Rp 10.000');
+    expect(teks).toContain('*Total tagihan: Rp 110.000*');
+
+    const urlWithNumber = printer.buatTautanWaPengingat('0812-3456-7890', teks);
+    expect(urlWithNumber.startsWith('https://wa.me/6281234567890?text=')).toBe(true);
+
+    const urlWithoutNumber = printer.buatTautanWaPengingat(undefined, teks);
+    expect(urlWithoutNumber.startsWith('https://wa.me/?text=')).toBe(true);
   });
 });

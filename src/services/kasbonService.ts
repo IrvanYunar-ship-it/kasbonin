@@ -1,5 +1,6 @@
 import { localDb, SESSION_META_KEYS } from '../db/localDb';
 import type {
+  DendaSkema,
   Pelanggan,
   SyncStatus,
   Transaksi,
@@ -7,12 +8,21 @@ import type {
   TransaksiTipe,
   WarungSession,
 } from '../types/domain';
-import { hitungUlangSaldo } from './saldo';
+import { hitungUlangSaldo, isValidNomorWa, normalisasiNomorWa } from './saldo';
 import { syncManager } from './syncManager';
 
 export interface EditPelangganInput {
   nama: string;
   catatan?: string;
+  nomorWa?: string | null;
+}
+
+export interface TenggatDendaInput {
+  jatuhTempo?: string | null;
+  dendaNominal?: number | null;
+  dendaSkema?: DendaSkema | null;
+  dendaKeterangan?: string | null;
+  dendaDibebaskan?: boolean;
 }
 
 export interface CatatTransaksiInput {
@@ -23,16 +33,28 @@ export interface CatatTransaksiInput {
   catatanBarang: string;
   items?: TransaksiItem[];
   tanggal: string;
+  buktiBayarDataUrl?: string;
+  buktiBayarSizeBytes?: number;
+  dendaNominalDibayar?: number;
+  dendaKeterangan?: string;
+  jatuhTempo?: string;
+  dendaNominal?: number;
+  dendaSkema?: DendaSkema;
 }
 
 export interface CatatKasbonPelangganBaruInput {
   idWarung: string;
   namaPelanggan: string;
   catatanPelanggan?: string;
+  nomorWa?: string;
   nominal: number;
   catatanBarang: string;
   items?: TransaksiItem[];
   tanggal: string;
+  jatuhTempo?: string;
+  dendaNominal?: number;
+  dendaSkema?: DendaSkema;
+  dendaKeterangan?: string;
 }
 
 export interface EditTransaksiInput {
@@ -41,6 +63,8 @@ export interface EditTransaksiInput {
   catatanBarang: string;
   items?: TransaksiItem[] | null;
   tanggal: string;
+  buktiBayarDataUrl?: string | null;
+  buktiBayarSizeBytes?: number | null;
 }
 
 export function sanitizeTransaksiItems(
@@ -99,6 +123,100 @@ function resolveLastDate(transaksiList: ReadonlyArray<Transaksi>, fallbackDate: 
   );
 }
 
+function sanitizeOptionalNomorWa(raw?: string | null): string | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (!isValidNomorWa(trimmed)) {
+    throw new Error('Format nomor WhatsApp tidak valid (9–15 digit, contoh: 081234567890).');
+  }
+  return normalisasiNomorWa(trimmed);
+}
+
+function sanitizeBuktiBayar(
+  dataUrl?: string | null,
+  sizeBytes?: number | null,
+): { buktiBayarDataUrl?: string; buktiBayarSizeBytes?: number } {
+  if (!dataUrl) {
+    return {};
+  }
+  const trimmed = dataUrl.trim();
+  if (!trimmed) return {};
+  if (
+    trimmed.length > 150_000 ||
+    !/^data:image\/(webp|jpeg|jpg|png);base64,[A-Za-z0-9+/=]+$/.test(trimmed)
+  ) {
+    throw new Error('Format atau ukuran foto bukti pembayaran tidak valid (maks. 100 KB).');
+  }
+  const computedBytes =
+    typeof sizeBytes === 'number' && Number.isFinite(sizeBytes) && sizeBytes >= 0
+      ? Math.min(110_000, Math.round(sizeBytes))
+      : Math.round((trimmed.split(',')[1]?.length ?? 0) * 0.75);
+  return {
+    buktiBayarDataUrl: trimmed,
+    buktiBayarSizeBytes: computedBytes,
+  };
+}
+
+function sanitizeJatuhTempo(raw?: string | null): string | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const dateMatch = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (dateMatch) {
+    return dateMatch[1];
+  }
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) {
+    throw new Error('Format tanggal jatuh tempo tidak valid.');
+  }
+  return parsed.toISOString().slice(0, 10);
+}
+
+function stripTenggatDendaFields(pelanggan: Pelanggan): Pelanggan {
+  const {
+    jatuhTempo: _jt,
+    dendaNominal: _dn,
+    dendaSkema: _ds,
+    dendaKeterangan: _dk,
+    dendaDibebaskan: _dd,
+    ...rest
+  } = pelanggan;
+  return rest;
+}
+
+function applyTenggatDendaFields(pelanggan: Pelanggan, input: TenggatDendaInput): Pelanggan {
+  const base = stripTenggatDendaFields(pelanggan);
+  const jatuhTempo = sanitizeJatuhTempo(input.jatuhTempo);
+  if (!jatuhTempo) {
+    return base;
+  }
+
+  const rawNominal = input.dendaNominal ?? 0;
+  const dendaNominal =
+    Number.isFinite(rawNominal) && rawNominal > 0
+      ? Math.min(1_000_000_000, Math.round(rawNominal))
+      : 0;
+  const dendaSkema: DendaSkema =
+    input.dendaSkema === 'harian' || input.dendaSkema === 'bulanan'
+      ? input.dendaSkema
+      : 'sekali';
+  const dendaKeterangan = (input.dendaKeterangan ?? '').trim().slice(0, 160);
+
+  return {
+    ...base,
+    jatuhTempo,
+    ...(dendaNominal > 0
+      ? {
+          dendaNominal,
+          dendaSkema,
+          ...(dendaKeterangan ? { dendaKeterangan } : {}),
+        }
+      : {}),
+    dendaDibebaskan: Boolean(input.dendaDibebaskan),
+  };
+}
+
 async function recalculatePelanggan(idPelanggan: string, now: string): Promise<Pelanggan> {
   const existing = await localDb.pelanggan.get(idPelanggan);
   if (!existing) {
@@ -145,11 +263,15 @@ export async function editPelanggan(
       }
 
       const now = new Date().toISOString();
+      const { nomorWa: _prevWa, ...baseExisting } = existing;
+      const nextNomorWa =
+        input.nomorWa !== undefined ? sanitizeOptionalNomorWa(input.nomorWa) : existing.nomorWa;
       const updated: Pelanggan = {
-        ...existing,
+        ...baseExisting,
         nama,
         catatan:
           input.catatan !== undefined ? input.catatan.trim().slice(0, 500) : existing.catatan,
+        ...(nextNomorWa ? { nomorWa: nextNomorWa } : {}),
         updatedAt: now,
         syncStatus: 'pending',
       };
@@ -213,7 +335,7 @@ export async function hapusPelanggan(idPelanggan: string): Promise<void> {
 
 export async function catatTransaksi(
   input: CatatTransaksiInput,
-): Promise<{ transaksi: Transaksi; pelanggan: Pelanggan }> {
+): Promise<{ transaksi: Transaksi; pelanggan: Pelanggan; dendaTransaksi?: Transaksi }> {
   const sanitizedItems =
     input.tipe === 'utang' ? sanitizeTransaksiItems(input.items) : undefined;
   const computedNominal = sanitizedItems
@@ -223,6 +345,18 @@ export async function catatTransaksi(
   if (!Number.isFinite(nominal) || nominal <= 0) {
     throw new Error('Nominal harus lebih dari Rp 0.');
   }
+
+  const bukti =
+    input.tipe === 'bayar'
+      ? sanitizeBuktiBayar(input.buktiBayarDataUrl, input.buktiBayarSizeBytes)
+      : {};
+  const dendaDibayar =
+    input.tipe === 'bayar' &&
+    typeof input.dendaNominalDibayar === 'number' &&
+    Number.isFinite(input.dendaNominalDibayar) &&
+    input.dendaNominalDibayar > 0
+      ? Math.round(input.dendaNominalDibayar)
+      : 0;
 
   return localDb.transaction(
     'rw',
@@ -235,8 +369,33 @@ export async function catatTransaksi(
 
       const nowDate = new Date();
       const now = nowDate.toISOString();
+      const tanggalTx = input.tanggal || todayNoonUtcIso(nowDate);
       const defaultNote = input.tipe === 'bayar' ? 'Pembayaran tunai' : 'Catatan kasbon';
       const fallbackNote = sanitizedItems ? formatRingkasanBarang(sanitizedItems) : defaultNote;
+
+      let dendaTransaksi: Transaksi | undefined;
+      if (dendaDibayar > 0) {
+        const dendaNote = (
+          input.dendaKeterangan?.trim() ||
+          existingPelanggan.dendaKeterangan?.trim() ||
+          'Denda keterlambatan'
+        ).slice(0, 500);
+        dendaTransaksi = {
+          idTransaksi: generateId(),
+          idPelanggan: input.idPelanggan,
+          idWarung: input.idWarung,
+          tipe: 'utang',
+          nominal: dendaDibayar,
+          catatanBarang: dendaNote,
+          isDenda: true,
+          tanggal: tanggalTx,
+          createdAt: now,
+          updatedAt: now,
+          syncStatus: 'pending',
+        };
+        await localDb.transaksi.put(dendaTransaksi);
+      }
+
       const transaksi: Transaksi = {
         idTransaksi: generateId(),
         idPelanggan: input.idPelanggan,
@@ -245,15 +404,52 @@ export async function catatTransaksi(
         nominal,
         catatanBarang: (input.catatanBarang.trim() || fallbackNote || defaultNote).slice(0, 500),
         ...(sanitizedItems ? { items: sanitizedItems } : {}),
-        tanggal: input.tanggal || todayNoonUtcIso(nowDate),
+        ...(bukti.buktiBayarDataUrl
+          ? {
+              buktiBayarDataUrl: bukti.buktiBayarDataUrl,
+              buktiBayarSizeBytes: bukti.buktiBayarSizeBytes,
+            }
+          : {}),
+        tanggal: tanggalTx,
         createdAt: now,
         updatedAt: now,
         syncStatus: 'pending',
       };
 
       await localDb.transaksi.put(transaksi);
-      const pelanggan = await recalculatePelanggan(input.idPelanggan, now);
 
+      // Jika mencatat kasbon baru beserta aturan tenggat/denda, perbarui metadata pelanggan
+      if (input.tipe === 'utang' && input.jatuhTempo !== undefined) {
+        const withTenggat = applyTenggatDendaFields(existingPelanggan, {
+          jatuhTempo: input.jatuhTempo,
+          dendaNominal: input.dendaNominal,
+          dendaSkema: input.dendaSkema,
+          dendaKeterangan: input.dendaKeterangan,
+          dendaDibebaskan: false,
+        });
+        await localDb.pelanggan.put(withTenggat);
+      }
+
+      let pelanggan = await recalculatePelanggan(input.idPelanggan, now);
+
+      // Jika pembayaran melunasi seluruh saldo, bersihkan tenggat/denda aktif agar siklus kasbon berikutnya bersih
+      if (input.tipe === 'bayar' && pelanggan.sisaUtang === 0 && pelanggan.jatuhTempo) {
+        pelanggan = {
+          ...stripTenggatDendaFields(pelanggan),
+          updatedAt: now,
+          syncStatus: 'pending',
+        };
+        await localDb.pelanggan.put(pelanggan);
+      }
+
+      if (dendaTransaksi) {
+        await syncManager.simpanLokal({
+          entityType: 'transaksi',
+          entityId: dendaTransaksi.idTransaksi,
+          action: 'upsert',
+          payload: toCloudPayload(dendaTransaksi),
+        });
+      }
       await syncManager.simpanLokal({
         entityType: 'transaksi',
         entityId: transaksi.idTransaksi,
@@ -267,7 +463,7 @@ export async function catatTransaksi(
         payload: toCloudPayload(pelanggan),
       });
 
-      return { transaksi, pelanggan };
+      return { transaksi, pelanggan, ...(dendaTransaksi ? { dendaTransaksi } : {}) };
     },
   );
 }
@@ -288,6 +484,8 @@ export async function catatKasbonPelangganBaru(
   if (!Number.isFinite(nominal) || nominal <= 0) {
     throw new Error('Nominal harus lebih dari Rp 0.');
   }
+
+  const nomorWa = sanitizeOptionalNomorWa(input.nomorWa);
 
   const nowDate = new Date();
   const now = nowDate.toISOString();
@@ -310,11 +508,12 @@ export async function catatKasbonPelangganBaru(
   };
 
   const summary = hitungUlangSaldo([transaksi]);
-  const pelanggan: Pelanggan = {
+  const basePelanggan: Pelanggan = {
     idPelanggan,
     idWarung: input.idWarung,
     nama: namaPelanggan,
     catatan: (input.catatanPelanggan ?? '').trim().slice(0, 500),
+    ...(nomorWa ? { nomorWa } : {}),
     totalUtang: summary.totalUtang,
     totalBayar: summary.totalBayar,
     sisaUtang: summary.sisaUtang,
@@ -324,6 +523,16 @@ export async function catatKasbonPelangganBaru(
     updatedAt: now,
     syncStatus: 'pending',
   };
+  const pelanggan =
+    input.jatuhTempo !== undefined
+      ? applyTenggatDendaFields(basePelanggan, {
+          jatuhTempo: input.jatuhTempo,
+          dendaNominal: input.dendaNominal,
+          dendaSkema: input.dendaSkema,
+          dendaKeterangan: input.dendaKeterangan,
+          dendaDibebaskan: false,
+        })
+      : basePelanggan;
 
   await localDb.transaction(
     'rw',
@@ -393,13 +602,37 @@ export async function editTransaksi(
 
       const defaultNote = nextTipe === 'bayar' ? 'Pembayaran tunai' : 'Catatan kasbon';
       const fallbackNote = nextItems ? formatRingkasanBarang(nextItems) : defaultNote;
-      const { items: _prevItems, ...baseExisting } = existing;
+      const {
+        items: _prevItems,
+        buktiBayarDataUrl: _prevBukti,
+        buktiBayarSizeBytes: _prevSize,
+        ...baseExisting
+      } = existing;
+      const nextBukti =
+        nextTipe !== 'bayar'
+          ? {}
+          : input.buktiBayarDataUrl === null
+            ? {}
+            : input.buktiBayarDataUrl !== undefined
+              ? sanitizeBuktiBayar(input.buktiBayarDataUrl, input.buktiBayarSizeBytes)
+              : existing.buktiBayarDataUrl
+                ? {
+                    buktiBayarDataUrl: existing.buktiBayarDataUrl,
+                    buktiBayarSizeBytes: existing.buktiBayarSizeBytes,
+                  }
+                : {};
       const updatedTx: Transaksi = {
         ...baseExisting,
         tipe: nextTipe,
         nominal: finalNominal,
         catatanBarang: (input.catatanBarang.trim() || fallbackNote || defaultNote).slice(0, 500),
         ...(nextItems ? { items: nextItems } : {}),
+        ...(nextBukti.buktiBayarDataUrl
+          ? {
+              buktiBayarDataUrl: nextBukti.buktiBayarDataUrl,
+              buktiBayarSizeBytes: nextBukti.buktiBayarSizeBytes,
+            }
+          : {}),
         tanggal: input.tanggal || existing.tanggal,
         updatedAt: now,
         syncStatus: 'pending',
@@ -616,6 +849,73 @@ export async function ubahNamaWarungLokal(
       });
 
       return baseSession;
+    },
+  );
+}
+
+export async function aturTenggatPelanggan(
+  idPelanggan: string,
+  input: TenggatDendaInput,
+): Promise<Pelanggan> {
+  return localDb.transaction(
+    'rw',
+    [localDb.pelanggan, localDb.transaksi, localDb.syncQueue, localDb.sessionMeta],
+    async () => {
+      const existing = await localDb.pelanggan.get(idPelanggan);
+      if (!existing) {
+        throw new Error('Pelanggan tidak ditemukan.');
+      }
+
+      const now = new Date().toISOString();
+      const updated: Pelanggan = {
+        ...applyTenggatDendaFields(existing, input),
+        updatedAt: now,
+        syncStatus: 'pending',
+      };
+
+      await localDb.pelanggan.put(updated);
+      await syncManager.simpanLokal({
+        entityType: 'pelanggan',
+        entityId: updated.idPelanggan,
+        action: 'upsert',
+        payload: toCloudPayload(updated),
+      });
+
+      return updated;
+    },
+  );
+}
+
+export async function bebaskanDendaPelanggan(
+  idPelanggan: string,
+  dibebaskan = true,
+): Promise<Pelanggan> {
+  return localDb.transaction(
+    'rw',
+    [localDb.pelanggan, localDb.transaksi, localDb.syncQueue, localDb.sessionMeta],
+    async () => {
+      const existing = await localDb.pelanggan.get(idPelanggan);
+      if (!existing) {
+        throw new Error('Pelanggan tidak ditemukan.');
+      }
+
+      const now = new Date().toISOString();
+      const updated: Pelanggan = {
+        ...existing,
+        dendaDibebaskan: Boolean(dibebaskan),
+        updatedAt: now,
+        syncStatus: 'pending',
+      };
+
+      await localDb.pelanggan.put(updated);
+      await syncManager.simpanLokal({
+        entityType: 'pelanggan',
+        entityId: updated.idPelanggan,
+        action: 'upsert',
+        payload: toCloudPayload(updated),
+      });
+
+      return updated;
     },
   );
 }

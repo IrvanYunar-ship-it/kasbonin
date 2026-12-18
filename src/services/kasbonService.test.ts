@@ -93,6 +93,8 @@ vi.mock('../db/localDb', () => {
 });
 
 import {
+  aturTenggatPelanggan,
+  bebaskanDendaPelanggan,
   bersihkanAntreanNamaWarung,
   catatKasbonPelangganBaru,
   catatTransaksi,
@@ -435,6 +437,100 @@ describe('kasbonService', () => {
     expect(state.pelanggan.size).toBe(0);
     expect(state.transaksi.size).toBe(0);
     expect(state.syncQueue).toHaveLength(0);
+  });
+
+  it('supports nomorWa, jatuhTempo, denda rules, aturTenggatPelanggan, and bebaskanDendaPelanggan', async () => {
+    const created = await catatKasbonPelangganBaru({
+      idWarung: 'warung-1',
+      namaPelanggan: 'Pelanggan Tenggat',
+      nomorWa: '0812-3456-7890',
+      nominal: 100_000,
+      catatanBarang: 'Beras 10kg',
+      tanggal: '2026-12-01T12:00:00.000Z',
+      jatuhTempo: '2026-12-08',
+      dendaNominal: 10_000,
+      dendaSkema: 'bulanan',
+      dendaKeterangan: 'Denda beras',
+    });
+
+    expect(created.pelanggan.nomorWa).toBe('6281234567890');
+    expect(created.pelanggan.jatuhTempo).toBe('2026-12-08');
+    expect(created.pelanggan.dendaNominal).toBe(10_000);
+    expect(created.pelanggan.dendaSkema).toBe('bulanan');
+    expect(created.pelanggan.dendaKeterangan).toBe('Denda beras');
+    expect(created.pelanggan.dendaDibebaskan).toBe(false);
+
+    const bebas = await bebaskanDendaPelanggan(created.pelanggan.idPelanggan, true);
+    expect(bebas.dendaDibebaskan).toBe(true);
+
+    const updatedTenggat = await aturTenggatPelanggan(created.pelanggan.idPelanggan, {
+      jatuhTempo: '2026-12-15',
+      dendaNominal: 5_000,
+      dendaSkema: 'harian',
+      dendaKeterangan: 'Denda harian',
+    });
+    expect(updatedTenggat.jatuhTempo).toBe('2026-12-15');
+    expect(updatedTenggat.dendaNominal).toBe(5_000);
+    expect(updatedTenggat.dendaSkema).toBe('harian');
+    expect(updatedTenggat.dendaDibebaskan).toBe(false);
+  });
+
+  it('records buktiBayarDataUrl and atomic isDenda transaction on settlement across cycles', async () => {
+    const created = await catatKasbonPelangganBaru({
+      idWarung: 'warung-1',
+      namaPelanggan: 'Pelanggan Denda',
+      nominal: 100_000,
+      catatanBarang: 'Beras',
+      tanggal: '2026-12-01T12:00:00.000Z',
+      jatuhTempo: '2026-12-05',
+      dendaNominal: 10_000,
+      dendaSkema: 'sekali',
+    });
+
+    const sampleProof = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
+    const settled = await catatTransaksi({
+      idWarung: 'warung-1',
+      idPelanggan: created.pelanggan.idPelanggan,
+      tipe: 'bayar',
+      nominal: 110_000,
+      catatanBarang: 'Bayar lunas + denda',
+      tanggal: '2026-12-10T12:00:00.000Z',
+      buktiBayarDataUrl: sampleProof,
+      buktiBayarSizeBytes: 512,
+      dendaNominalDibayar: 10_000,
+      dendaKeterangan: 'Denda keterlambatan',
+    });
+
+    expect(settled.dendaTransaksi?.isDenda).toBe(true);
+    expect(settled.dendaTransaksi?.tipe).toBe('utang');
+    expect(settled.dendaTransaksi?.nominal).toBe(10_000);
+    expect(settled.transaksi.buktiBayarDataUrl).toBe(sampleProof);
+    expect(settled.transaksi.buktiBayarSizeBytes).toBe(512);
+    expect(settled.pelanggan.totalUtang).toBe(110_000);
+    expect(settled.pelanggan.totalBayar).toBe(110_000);
+    expect(settled.pelanggan.sisaUtang).toBe(0);
+    expect(settled.pelanggan.status).toBe('lunas');
+    expect(settled.pelanggan.jatuhTempo).toBeUndefined();
+
+    // Siklus kasbon baru berikutnya harus tetap akurat Rp 50.000 (tidak terpotong denda)
+    const nextCycle = await catatTransaksi({
+      idWarung: 'warung-1',
+      idPelanggan: created.pelanggan.idPelanggan,
+      tipe: 'utang',
+      nominal: 50_000,
+      catatanBarang: 'Kasbon siklus baru',
+      tanggal: '2026-12-15T12:00:00.000Z',
+    });
+    expect(nextCycle.pelanggan.sisaUtang).toBe(50_000);
+
+    // Edit transaksi bayar untuk menghapus bukti foto
+    const edited = await editTransaksi(settled.transaksi.idTransaksi, {
+      nominal: 110_000,
+      catatanBarang: 'Bayar tanpa foto',
+      tanggal: '2026-12-10T12:00:00.000Z',
+      buktiBayarDataUrl: null,
+    });
+    expect(edited.transaksi.buktiBayarDataUrl).toBeUndefined();
   });
 });
 

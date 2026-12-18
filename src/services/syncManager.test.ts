@@ -487,4 +487,83 @@ describe('SyncManager', () => {
     expect(mockState.syncQueue.get(qPelanggan)?.permanentFailure).toBe(false);
     expect(mockState.pelanggan.get('p-bad')?.syncStatus).toBe('pending');
   });
+
+  it('menangani penolakan quota_exceeded dan HTTP 403 account_disabled tanpa menghapus antrean lokal', async () => {
+    const manager = new SyncManager();
+    vi.stubGlobal('navigator', { onLine: true });
+
+    const qId = (await manager.simpanLokal({
+      entityType: 'transaksi',
+      entityId: 't-quota',
+      action: 'upsert',
+      payload: { idTransaksi: 't-quota', idPelanggan: 'p-1', nominal: 10_000 },
+    })) as number;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: 'Akun warung dinonaktifkan oleh Admin.',
+            code: 'account_disabled',
+          }),
+          { status: 403, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    );
+
+    const res403 = await manager.sinkronKeCloud();
+    expect(res403.accountDisabled).toBe(true);
+    expect(res403.errorCode).toBe('account_disabled');
+    expect(res403.error).toContain('dinonaktifkan');
+    // Data lokal tetap aman di antrean tanpa menambah attempts
+    expect(mockState.syncQueue.get(qId)?.attempts).toBe(0);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            syncedIds: [],
+            failedIds: [qId],
+            failedItems: [
+              {
+                id: qId,
+                reason: 'quota_exceeded',
+                message: 'Kuota foto bukti pembayaran penuh.',
+                permanent: true,
+              },
+            ],
+            syncedAt: '2026-12-06T09:00:00.000Z',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    );
+
+    const resQuota = await manager.sinkronKeCloud();
+    expect(resQuota.quotaExceeded).toBe(true);
+    expect(resQuota.error).toBe('Kuota foto bukti pembayaran penuh.');
+    expect(mockState.syncQueue.get(qId)?.failureReason).toBe('quota_exceeded');
+    expect(mockState.syncQueue.get(qId)?.permanentFailure).toBe(true);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: 'Akun Anda masih menunggu konfirmasi Admin.',
+            code: 'account_pending',
+          }),
+          { status: 403, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    );
+
+    const pull403 = await manager.pullDariCloud();
+    expect(pull403.success).toBe(false);
+    expect(pull403.accountDisabled).toBe(true);
+    expect(pull403.errorCode).toBe('account_pending');
+    expect(pull403.error).toContain('menunggu konfirmasi');
+  });
 });

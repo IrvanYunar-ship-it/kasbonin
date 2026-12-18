@@ -704,37 +704,200 @@ export function renderRekapCanvas(
   return canvas;
 }
 
-export async function eksporRekapPNG(
+export async function buatPdfRekapMingguan(
+  warungName: string,
+  rekap: RekapMingguanSummary,
+  tanggalCetak: Date | string = new Date(),
+): Promise<Blob> {
+  const { jsPDF } = await import('jspdf');
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  const pageW = 210;
+  const margin = 16;
+  const contentW = pageW - margin * 2;
+  let y = 20;
+
+  // Header
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(16);
+  doc.setTextColor(31, 21, 46);
+  doc.text(warungName.trim() || 'Warung Kasbonin', margin, y);
+  y += 7;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(11);
+  doc.setTextColor(91, 78, 110);
+  doc.text(`Rekap Mingguan · ${rekap.range.labelRentang}`, margin, y);
+  doc.setFontSize(9.5);
+  doc.text(`Dicetak: ${formatTanggalCetak(tanggalCetak)}`, pageW - margin, y, { align: 'right' });
+  y += 5;
+
+  doc.setDrawColor(196, 181, 253);
+  doc.line(margin, y, pageW - margin, y);
+  y += 8;
+
+  // 2 Kartu Ringkasan
+  const cardGap = 6;
+  const cardW = (contentW - cardGap) / 2;
+  const cardH = 24;
+
+  // Kartu Kasbon Baru
+  doc.setFillColor(255, 241, 242);
+  doc.setDrawColor(253, 164, 175);
+  doc.roundedRect(margin, y, cardW, cardH, 3, 3, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(225, 29, 72);
+  doc.text('Kasbon Baru', margin + 5, y + 7);
+  doc.setFontSize(13);
+  doc.text(formatRupiah(rekap.totalUtang), margin + 5, y + 14.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(91, 78, 110);
+  doc.text(`${rekap.jumlahKasbon} catatan`, margin + 5, y + 20);
+
+  // Kartu Uang Masuk
+  const card2X = margin + cardW + cardGap;
+  doc.setFillColor(236, 253, 245);
+  doc.setDrawColor(110, 231, 183);
+  doc.roundedRect(card2X, y, cardW, cardH, 3, 3, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(5, 150, 105);
+  doc.text('Uang Masuk', card2X + 5, y + 7);
+  doc.setFontSize(13);
+  doc.text(formatRupiah(rekap.totalBayar), card2X + 5, y + 14.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(91, 78, 110);
+  doc.text(`${rekap.jumlahBayar} pembayaran`, card2X + 5, y + 20);
+
+  y += cardH + 6;
+
+  // Status Arus Kas
+  const statusText =
+    rekap.statusArusKas === 'surplus'
+      ? `Uang masuk lebih besar (+${formatRupiah(rekap.selisihMasuk)})`
+      : rekap.statusArusKas === 'defisit'
+        ? `Kasbon baru lebih besar (${formatRupiah(Math.abs(rekap.selisihMasuk))})`
+        : rekap.statusArusKas === 'seimbang'
+          ? 'Arus kas seimbang pekan ini'
+          : 'Belum ada transaksi pekan ini';
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(rekap.statusArusKas === 'defisit' ? 225 : 5, rekap.statusArusKas === 'defisit' ? 29 : 150, rekap.statusArusKas === 'defisit' ? 72 : 105);
+  doc.text(`Status Arus Kas: ${statusText}`, margin, y);
+  y += 9;
+
+  // Tabel Rincian 7 Hari
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(31, 21, 46);
+  doc.text('Rincian Harian (Senin – Minggu)', margin, y);
+  y += 5;
+
+  // Table header
+  doc.setFillColor(245, 240, 255);
+  doc.rect(margin, y, contentW, 8, 'F');
+  doc.setFontSize(9);
+  doc.setTextColor(91, 78, 110);
+  doc.text('Hari & Tanggal', margin + 3, y + 5.5);
+  doc.text('Kasbon Baru', margin + 78, y + 5.5, { align: 'right' });
+  doc.text('Uang Masuk', margin + 128, y + 5.5, { align: 'right' });
+  doc.text('Transaksi', pageW - margin - 3, y + 5.5, { align: 'right' });
+  y += 8;
+
+  for (const day of rekap.days) {
+    doc.setDrawColor(234, 227, 244);
+    doc.line(margin, y + 7.5, pageW - margin, y + 7.5);
+    doc.setFont('helvetica', day.isToday ? 'bold' : 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(31, 21, 46);
+    doc.text(`${day.labelHariLengkap}, ${day.labelTanggal}`, margin + 3, y + 5);
+
+    doc.setTextColor(225, 29, 72);
+    doc.text(day.totalUtang > 0 ? `+${formatRupiah(day.totalUtang)}` : '-', margin + 78, y + 5, {
+      align: 'right',
+    });
+
+    doc.setTextColor(5, 150, 105);
+    doc.text(day.totalBayar > 0 ? formatRupiah(day.totalBayar) : '-', margin + 128, y + 5, {
+      align: 'right',
+    });
+
+    doc.setTextColor(91, 78, 110);
+    doc.text(`${day.jumlahTransaksi}`, pageW - margin - 3, y + 5, { align: 'right' });
+    y += 7.5;
+  }
+
+  y += 8;
+
+  // Grafik Batang 7 Hari sederhana
+  const scaleMax = computeChartScaleMax(rekap.maxNominalHarian);
+  if (scaleMax > 0) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(31, 21, 46);
+    doc.text('Grafik 7 Hari', margin, y);
+    y += 5;
+
+    const chartH = 36;
+    const colW = contentW / 7;
+    const barW = 5;
+
+    doc.setDrawColor(234, 227, 244);
+    doc.line(margin, y + chartH, pageW - margin, y + chartH);
+
+    rekap.days.forEach((day, idx) => {
+      const centerX = margin + colW * idx + colW / 2;
+      if (day.totalUtang > 0) {
+        const h = Math.max(1.5, (day.totalUtang / scaleMax) * chartH);
+        doc.setFillColor(225, 29, 72);
+        doc.rect(centerX - barW - 0.8, y + chartH - h, barW, h, 'F');
+      }
+      if (day.totalBayar > 0) {
+        const h = Math.max(1.5, (day.totalBayar / scaleMax) * chartH);
+        doc.setFillColor(5, 150, 105);
+        doc.rect(centerX + 0.8, y + chartH - h, barW, h, 'F');
+      }
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(91, 78, 110);
+      doc.text(day.labelHari, centerX, y + chartH + 4.5, { align: 'center' });
+    });
+    y += chartH + 12;
+  }
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(124, 110, 144);
+  doc.text(`Dicatat dengan Kasbonin · ${formatTanggalCetak(tanggalCetak)}`, pageW / 2, 285, {
+    align: 'center',
+  });
+
+  return doc.output('blob');
+}
+
+export async function unduhPdfRekap(
   warungName: string,
   rekap: RekapMingguanSummary,
   tanggalCetak?: Date | string,
-): Promise<Blob | null> {
-  if (typeof document === 'undefined') return null;
-
-  if (document.fonts?.ready) {
-    try {
-      await document.fonts.ready;
-    } catch {
-      // Lanjutkan render meski font readiness gagal
-    }
-  }
-
-  const canvas = renderRekapCanvas(warungName, rekap, tanggalCetak);
-  return new Promise((resolve) => {
-    canvas.toBlob((blob) => resolve(blob), 'image/png');
-  });
+): Promise<boolean> {
+  const blob = await buatPdfRekapMingguan(warungName, rekap, tanggalCetak);
+  const filename = `rekap-mingguan-${rekap.range.startDateKey}-sd-${rekap.range.endDateKey}.pdf`;
+  return downloadBlobFile(blob, filename);
 }
 
+/** @deprecated Gunakan unduhPdfRekap() — dipertahankan sementara sampai Batch 4 memperbarui UI. */
 export async function unduhGambarRekap(
   warungName: string,
   rekap: RekapMingguanSummary,
   tanggalCetak?: Date | string,
 ): Promise<boolean> {
-  const blob = await eksporRekapPNG(warungName, rekap, tanggalCetak);
-  if (!blob) {
-    return false;
-  }
-
-  const filename = `rekap-mingguan-${rekap.range.startDateKey}-sd-${rekap.range.endDateKey}.png`;
-  return downloadBlobFile(blob, filename);
+  return unduhPdfRekap(warungName, rekap, tanggalCetak);
 }

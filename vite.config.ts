@@ -31,6 +31,9 @@ export default defineConfig({
           if (normalized.includes('/node_modules/lucide-react/')) {
             return 'vendor-icons';
           }
+          if (normalized.includes('/node_modules/jspdf')) {
+            return 'vendor-pdf';
+          }
           return undefined;
         },
       },

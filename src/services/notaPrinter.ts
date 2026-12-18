@@ -1,6 +1,11 @@
 import type { Pelanggan, Transaksi, TransaksiItem } from '../types/domain';
 import { copyTextToClipboard, downloadBlobFile } from './browserExport';
-import { formatRupiah } from './saldo';
+import {
+  formatRupiah,
+  hitungStatusTenggatDenda,
+  isValidNomorWa,
+  normalisasiNomorWa,
+} from './saldo';
 
 export function formatAngkaRibuan(nominal: number): string {
   const safe = Number.isFinite(nominal) ? Math.round(nominal) : 0;
@@ -177,13 +182,31 @@ function slugifyFileName(value: string): string {
 }
 
 /**
- * Layanan pratinjau, salin teks, ekspor gambar PNG (HTML5 Canvas 2D),
- * dan format pesan WhatsApp untuk nota pelanggan.
+ * Layanan pratinjau, salin teks, ekspor PDF,
+ * dan format pesan WhatsApp untuk nota & pengingat pelanggan.
  * Selaras dengan class NotaPrinter pada StarUML & Layar 10.
  */
-type NotaTransaksiItem = Pick<Transaksi, 'tipe' | 'nominal' | 'catatanBarang' | 'tanggal'> & {
+export type NotaPelangganInfo = Pick<Pelanggan, 'nama' | 'sisaUtang'> &
+  Partial<
+    Pick<
+      Pelanggan,
+      | 'nomorWa'
+      | 'jatuhTempo'
+      | 'dendaNominal'
+      | 'dendaSkema'
+      | 'dendaKeterangan'
+      | 'dendaDibebaskan'
+    >
+  >;
+
+export type NotaTransaksiItem = Pick<
+  Transaksi,
+  'tipe' | 'nominal' | 'catatanBarang' | 'tanggal'
+> & {
   createdAt?: string;
   items?: ReadonlyArray<TransaksiItem>;
+  buktiBayarDataUrl?: string;
+  isDenda?: boolean;
 };
 
 function sortNotaTransaksi(transaksiList: ReadonlyArray<NotaTransaksiItem>): NotaTransaksiItem[] {
@@ -210,7 +233,7 @@ export class NotaPrinter {
 
   buatFormatNota(
     warungName: string,
-    pelanggan: Pick<Pelanggan, 'nama' | 'sisaUtang'>,
+    pelanggan: NotaPelangganInfo,
     transaksiList: ReadonlyArray<NotaTransaksiItem>,
     tanggalCetak?: Date | string,
   ): string {
@@ -218,9 +241,11 @@ export class NotaPrinter {
     const lines = chrono.flatMap((tx) => {
       const sign = tx.tipe === 'bayar' ? '-' : '+';
       const tgl = formatTanggalItemNota(tx.tanggal);
+      const buktiTag = tx.tipe === 'bayar' && tx.buktiBayarDataUrl ? ' [Ada bukti foto]' : '';
+      const dendaTag = tx.isDenda ? ' [Denda]' : '';
       const txItems = tx.items && tx.items.length > 0 ? tx.items : null;
       if (!txItems) {
-        return [`- ${tgl}: ${tx.catatanBarang} (${sign}${formatRupiah(tx.nominal)})`];
+        return [`- ${tgl}: ${tx.catatanBarang}${dendaTag}${buktiTag} (${sign}${formatRupiah(tx.nominal)})`];
       }
       const header = `- ${tgl}: Kasbon ${txItems.length} barang (${sign}${formatRupiah(tx.nominal)})`;
       const subLines = txItems.map((item) => {
@@ -233,17 +258,103 @@ export class NotaPrinter {
       return [header, ...subLines];
     });
 
+    const tenggat = hitungStatusTenggatDenda({
+      sisaUtang: pelanggan.sisaUtang,
+      jatuhTempo: pelanggan.jatuhTempo,
+      dendaNominal: pelanggan.dendaNominal,
+      dendaSkema: pelanggan.dendaSkema,
+      dendaKeterangan: pelanggan.dendaKeterangan,
+      dendaDibebaskan: pelanggan.dendaDibebaskan,
+    });
+
+    const tenggatLines: string[] = [];
+    if (tenggat.hasJatuhTempo && tenggat.jatuhTempoDateKey && pelanggan.sisaUtang > 0) {
+      tenggatLines.push(`Jatuh Tempo: ${formatTanggalCetak(tenggat.jatuhTempoDateKey)}`);
+    }
+
+    const summaryLines: string[] = [];
+    if (tenggat.dendaAktif > 0) {
+      summaryLines.push(`Pokok Kasbon: ${formatRupiah(pelanggan.sisaUtang)}`);
+      summaryLines.push(
+        `Denda Keterlambatan${tenggat.dendaKeterangan ? ` (${tenggat.dendaKeterangan})` : ''}: ${formatRupiah(tenggat.dendaAktif)}`,
+      );
+      summaryLines.push(`*TOTAL TAGIHAN: ${formatRupiah(tenggat.totalTagihan)}*`);
+    } else {
+      summaryLines.push(`*TOTAL SISA KASBON: ${formatRupiah(pelanggan.sisaUtang)}*`);
+    }
+
     return [
       `*${warungName.toUpperCase()}*`,
       'Nota Catatan Kasbon Pelanggan',
       `Pelanggan: ${pelanggan.nama}`,
       `Tgl Cetak: ${formatTanggalCetak(tanggalCetak)}`,
+      ...tenggatLines,
       '--------------------------------',
       ...(lines.length > 0 ? lines : ['- Belum ada transaksi']),
       '--------------------------------',
-      `*TOTAL SISA KASBON: ${formatRupiah(pelanggan.sisaUtang)}*`,
+      ...summaryLines,
       'Terima kasih telah berbelanja',
     ].join('\n');
+  }
+
+  buatTeksPengingatWa(
+    warungName: string,
+    pelanggan: NotaPelangganInfo,
+    tanggalReferensi: Date = new Date(),
+  ): string {
+    const tenggat = hitungStatusTenggatDenda(
+      {
+        sisaUtang: pelanggan.sisaUtang,
+        jatuhTempo: pelanggan.jatuhTempo,
+        dendaNominal: pelanggan.dendaNominal,
+        dendaSkema: pelanggan.dendaSkema,
+        dendaKeterangan: pelanggan.dendaKeterangan,
+        dendaDibebaskan: pelanggan.dendaDibebaskan,
+      },
+      tanggalReferensi,
+    );
+
+    const namaWarung = warungName.trim() || 'Warung';
+    const namaPelanggan = pelanggan.nama.trim() || 'Pelanggan';
+    const dueLabel = tenggat.jatuhTempoDateKey
+      ? formatTanggalCetak(tenggat.jatuhTempoDateKey)
+      : '';
+
+    let statusLine = 'Berikut informasi catatan kasbon Anda saat ini:';
+    if (tenggat.status === 'lewat' && dueLabel) {
+      statusLine = `Kasbon Anda telah melewati jatuh tempo (${dueLabel}, terlambat ${tenggat.hariTerlambat} hari).`;
+    } else if (tenggat.status === 'jatuh_tempo' && dueLabel) {
+      statusLine = `Kasbon Anda jatuh tempo hari ini (${dueLabel}).`;
+    } else if (tenggat.status === 'mendekati' && dueLabel) {
+      statusLine = `Kasbon Anda akan jatuh tempo dalam ${tenggat.hariMenujuTenggat} hari (${dueLabel}).`;
+    }
+
+    const detailLines = [`Pokok kasbon: ${formatRupiah(pelanggan.sisaUtang)}`];
+    if (tenggat.dendaAktif > 0) {
+      const ket = tenggat.dendaKeterangan ? ` (${tenggat.dendaKeterangan})` : '';
+      detailLines.push(`Denda keterlambatan${ket}: ${formatRupiah(tenggat.dendaAktif)}`);
+      detailLines.push(`*Total tagihan: ${formatRupiah(tenggat.totalTagihan)}*`);
+    } else {
+      detailLines.push(`*Total tagihan: ${formatRupiah(pelanggan.sisaUtang)}*`);
+    }
+
+    return [
+      `Halo ${namaPelanggan},`,
+      `Pesan pengingat dari *${namaWarung}*.`,
+      '',
+      statusLine,
+      ...detailLines,
+      '',
+      'Terima kasih atas perhatian dan kerja samanya.',
+    ].join('\n');
+  }
+
+  buatTautanWaPengingat(nomorWa: string | undefined, text: string): string {
+    const normalized = nomorWa ? normalisasiNomorWa(nomorWa) : '';
+    if (normalized && isValidNomorWa(normalized)) {
+      return `https://wa.me/${normalized}?text=${encodeURIComponent(text)}`;
+    }
+    return `https://wa.me/?text=${encodeURIComponent(text)}`;
   }
 
   buildWhatsAppUrl(text: string): string {
@@ -604,42 +715,208 @@ export class NotaPrinter {
     return canvas;
   }
 
-  async eksporPNG(
+  async buatPdfNota(
     warungName: string,
-    pelanggan: Pick<Pelanggan, 'nama' | 'sisaUtang'>,
+    pelanggan: NotaPelangganInfo,
     transaksiList: ReadonlyArray<NotaTransaksiItem>,
     tanggalCetak?: Date | string,
-  ): Promise<Blob | null> {
-    if (typeof document === 'undefined') return null;
+  ): Promise<Blob> {
+    const { jsPDF } = await import('jspdf');
+    const chrono = sortNotaTransaksi(transaksiList);
+    const tenggat = hitungStatusTenggatDenda({
+      sisaUtang: pelanggan.sisaUtang,
+      jatuhTempo: pelanggan.jatuhTempo,
+      dendaNominal: pelanggan.dendaNominal,
+      dendaSkema: pelanggan.dendaSkema,
+      dendaKeterangan: pelanggan.dendaKeterangan,
+      dendaDibebaskan: pelanggan.dendaDibebaskan,
+    });
 
-    if (document.fonts?.ready) {
-      try {
-        await document.fonts.ready;
-      } catch {
-        // Lanjutkan render meski font readiness gagal
+    const isA4 = this.formatKertas === 'a4';
+    const pageWidth = isA4 ? 210 : 80;
+    const margin = isA4 ? 18 : 6;
+    const contentW = pageWidth - margin * 2;
+    const lineH = isA4 ? 5.5 : 4.2;
+
+    const estRows = chrono.reduce((acc, tx) => {
+      const subCount = tx.items && tx.items.length > 0 ? tx.items.length : 0;
+      return acc + 1 + subCount;
+    }, 0);
+    const estHeight = Math.max(
+      isA4 ? 297 : 120,
+      isA4 ? 297 : 68 + estRows * 5.2 + (tenggat.dendaAktif > 0 ? 18 : 0),
+    );
+
+    const doc = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: isA4 ? 'a4' : [pageWidth, estHeight],
+    });
+
+    let y = margin + 4;
+    const centerX = pageWidth / 2;
+
+    doc.setFont('courier', 'bold');
+    doc.setFontSize(isA4 ? 14 : 11);
+    doc.setTextColor(31, 21, 46);
+    const warungTitle = (warungName.trim() || 'WARUNG').toUpperCase();
+    const warungLines = doc.splitTextToSize(warungTitle, contentW) as string[];
+    doc.text(warungLines, centerX, y, { align: 'center' });
+    y += warungLines.length * (isA4 ? 6 : 4.5);
+
+    doc.setFont('courier', 'normal');
+    doc.setFontSize(isA4 ? 10 : 8);
+    doc.setTextColor(91, 78, 110);
+    doc.text('Nota Catatan Kasbon Pelanggan', centerX, y, { align: 'center' });
+    y += lineH + 1;
+
+    doc.setDrawColor(196, 181, 253);
+    doc.line(margin, y, pageWidth - margin, y);
+    y += lineH;
+
+    const drawMetaRow = (label: string, value: string) => {
+      doc.setFont('courier', 'normal');
+      doc.setTextColor(91, 78, 110);
+      doc.text(label, margin, y);
+      doc.setFont('courier', 'bold');
+      doc.setTextColor(31, 21, 46);
+      doc.text(value, pageWidth - margin, y, { align: 'right' });
+      y += lineH;
+    };
+
+    drawMetaRow('Pelanggan', pelanggan.nama || 'Pelanggan');
+    drawMetaRow('Tgl Cetak', formatTanggalCetak(tanggalCetak));
+    if (tenggat.hasJatuhTempo && tenggat.jatuhTempoDateKey && pelanggan.sisaUtang > 0) {
+      const statusSuffix =
+        tenggat.status === 'lewat'
+          ? ` (Lewat ${tenggat.hariTerlambat}h)`
+          : tenggat.status === 'jatuh_tempo'
+            ? ' (Hari ini)'
+            : '';
+      drawMetaRow('Jatuh Tempo', `${formatTanggalCetak(tenggat.jatuhTempoDateKey)}${statusSuffix}`);
+    }
+
+    y += 1;
+    doc.setDrawColor(234, 227, 244);
+    doc.line(margin, y, pageWidth - margin, y);
+    y += lineH;
+
+    const descMaxW = contentW - (isA4 ? 48 : 26);
+    if (chrono.length === 0) {
+      doc.setFont('courier', 'normal');
+      doc.setTextColor(124, 110, 144);
+      doc.text('Belum ada transaksi', centerX, y, { align: 'center' });
+      y += lineH;
+    } else {
+      for (const tx of chrono) {
+        const sign = tx.tipe === 'bayar' ? '-' : '+';
+        const tgl = formatTanggalItemNota(tx.tanggal);
+        const amountStr = `${sign}${formatRupiah(tx.nominal)}`;
+        const buktiTag = tx.tipe === 'bayar' && tx.buktiBayarDataUrl ? ' [Bukti foto]' : '';
+        const dendaTag = tx.isDenda ? ' [Denda]' : '';
+        const txItems = tx.items && tx.items.length > 0 ? tx.items : null;
+        const label = txItems
+          ? `${tgl} Kasbon (${txItems.length} brg)`
+          : `${tgl} ${tx.catatanBarang}${dendaTag}${buktiTag}`;
+
+        doc.setFont('courier', txItems ? 'bold' : 'normal');
+        doc.setFontSize(isA4 ? 9.5 : 7.5);
+        doc.setTextColor(31, 21, 46);
+        const wrapped = doc.splitTextToSize(label, descMaxW) as string[];
+        doc.text(wrapped, margin, y);
+
+        doc.setFont('courier', 'bold');
+        if (tx.tipe === 'bayar') {
+          doc.setTextColor(5, 150, 105);
+        } else {
+          doc.setTextColor(225, 29, 72);
+        }
+        doc.text(amountStr, pageWidth - margin, y, { align: 'right' });
+        y += Math.max(1, wrapped.length) * (lineH - 0.5);
+
+        if (txItems) {
+          doc.setFont('courier', 'normal');
+          doc.setFontSize(isA4 ? 8.5 : 7);
+          doc.setTextColor(91, 78, 110);
+          for (const item of txItems) {
+            const qtyText = item.qty > 1 ? ` ×${item.qty}` : '';
+            const subLabel = `• ${item.nama}${qtyText}`;
+            const subWrapped = doc.splitTextToSize(subLabel, descMaxW - 2) as string[];
+            doc.text(subWrapped, margin + 2, y);
+            doc.text(formatAngkaRibuan(item.qty * item.harga), pageWidth - margin, y, {
+              align: 'right',
+            });
+            y += Math.max(1, subWrapped.length) * (lineH - 0.8);
+          }
+        }
+        y += 1;
       }
     }
 
-    const canvas = this.renderNotaCanvas(warungName, pelanggan, transaksiList, tanggalCetak);
-    return new Promise((resolve) => {
-      canvas.toBlob((blob) => resolve(blob), 'image/png');
+    y += 1;
+    doc.setDrawColor(36, 22, 52);
+    doc.line(margin, y, pageWidth - margin, y);
+    y += lineH;
+
+    doc.setFontSize(isA4 ? 10 : 8.5);
+    if (tenggat.dendaAktif > 0) {
+      drawMetaRow('Pokok Kasbon', formatRupiah(pelanggan.sisaUtang));
+      drawMetaRow(
+        tenggat.dendaKeterangan ? `Denda (${tenggat.dendaKeterangan})` : 'Denda Terlambat',
+        formatRupiah(tenggat.dendaAktif),
+      );
+    }
+
+    const totalAkhir = tenggat.dendaAktif > 0 ? tenggat.totalTagihan : pelanggan.sisaUtang;
+    doc.setFont('courier', 'bold');
+    doc.setFontSize(isA4 ? 11.5 : 9.5);
+    doc.setTextColor(31, 21, 46);
+    doc.text(tenggat.dendaAktif > 0 ? 'TOTAL TAGIHAN' : 'TOTAL SISA', margin, y);
+    if (totalAkhir > 0) {
+      doc.setTextColor(225, 29, 72);
+    } else {
+      doc.setTextColor(5, 150, 105);
+    }
+    doc.text(formatRupiah(totalAkhir), pageWidth - margin, y, { align: 'right' });
+    y += lineH + 1;
+
+    doc.setFont('courier', 'bold');
+    doc.setFontSize(isA4 ? 9.5 : 8);
+    doc.text(totalAkhir > 0 ? 'STATUS: BELUM LUNAS' : 'STATUS: LUNAS', centerX, y, {
+      align: 'center',
     });
+    y += lineH + 2;
+
+    doc.setFont('courier', 'normal');
+    doc.setFontSize(isA4 ? 8.5 : 7);
+    doc.setTextColor(124, 110, 144);
+    doc.text('Terima kasih telah berbelanja · Dicatat dengan Kasbonin', centerX, y, {
+      align: 'center',
+    });
+
+    return doc.output('blob');
   }
 
-  async unduhGambarNota(
+  async unduhPdfNota(
     warungName: string,
-    pelanggan: Pick<Pelanggan, 'nama' | 'sisaUtang'>,
+    pelanggan: NotaPelangganInfo,
     transaksiList: ReadonlyArray<NotaTransaksiItem>,
     tanggalCetak?: Date | string,
   ): Promise<boolean> {
-    const blob = await this.eksporPNG(warungName, pelanggan, transaksiList, tanggalCetak);
-    if (!blob) {
-      return false;
-    }
-
+    const blob = await this.buatPdfNota(warungName, pelanggan, transaksiList, tanggalCetak);
     const dateStamp = formatLocalDateStamp();
-    const filename = `nota-${slugifyFileName(pelanggan.nama)}-${dateStamp}.png`;
+    const filename = `nota-${slugifyFileName(pelanggan.nama)}-${dateStamp}.pdf`;
     return downloadBlobFile(blob, filename);
+  }
+
+  /** @deprecated Gunakan unduhPdfNota() — dipertahankan sementara sampai Batch 4 memperbarui UI. */
+  async unduhGambarNota(
+    warungName: string,
+    pelanggan: NotaPelangganInfo,
+    transaksiList: ReadonlyArray<NotaTransaksiItem>,
+    tanggalCetak?: Date | string,
+  ): Promise<boolean> {
+    return this.unduhPdfNota(warungName, pelanggan, transaksiList, tanggalCetak);
   }
 }
 
