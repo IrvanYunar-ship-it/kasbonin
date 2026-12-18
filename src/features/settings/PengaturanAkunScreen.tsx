@@ -1,10 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import {
   AlertTriangle,
-  ArrowLeft,
   ChevronRight,
   Download,
   ExternalLink,
+  Info,
   Lock,
   LogOut,
   MessageCircle,
@@ -21,7 +21,6 @@ import {
   ClayButton,
   ClayCard,
   ClayInput,
-  IconButton,
 } from '../../components/ui';
 import { useOnlineStatus, usePwaInstall, useTheme, useToast } from '../../hooks';
 import { bersihkanAntreanNamaWarung } from '../../services/kasbonService';
@@ -77,7 +76,8 @@ function getFailedItemHint(item: SyncQueueItem): string {
 export interface PengaturanAkunScreenProps {
   session: WarungSession;
   adminWhatsapp?: string | null;
-  onBack: () => void;
+  bottomNav?: ReactNode;
+  onOpenAbout?: () => void;
   onSessionUpdated: (nextSession: WarungSession) => Promise<void>;
   onUpdateNamaLokal: (namaWarung: string) => Promise<WarungSession | null>;
   onManualSync: () => Promise<void>;
@@ -88,7 +88,8 @@ export interface PengaturanAkunScreenProps {
 export function PengaturanAkunScreen({
   session,
   adminWhatsapp = null,
-  onBack,
+  bottomNav,
+  onOpenAbout,
   onSessionUpdated,
   onUpdateNamaLokal,
   onManualSync,
@@ -300,14 +301,11 @@ export function PengaturanAkunScreen({
     <AppShell
       topBar={
         <TopBar
-          title="Pengaturan Akun"
-          leftAction={
-            <IconButton aria-label="Kembali ke beranda" onClick={onBack}>
-              <ArrowLeft className="w-4 h-4" />
-            </IconButton>
-          }
+          title="Akun & Pengaturan"
+          subtitle="Profil warung, tampilan & sinkronisasi"
         />
       }
+      bottomBar={bottomNav}
       overlay={
         <>
           <ChangePasswordModal
@@ -736,6 +734,40 @@ export function PengaturanAkunScreen({
               )
             ) : null}
           </div>
+
+          {onOpenAbout ? (
+            <button
+              type="button"
+              onClick={onOpenAbout}
+              className="clay-press w-full p-4 flex items-center justify-between gap-3 text-left cursor-pointer bg-transparent hover:bg-[var(--bg-hover)] transition"
+              style={{
+                borderTop: '1px solid var(--border)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                  className="w-9 h-9 rounded-[10px] inline-flex items-center justify-center shrink-0"
+                  style={{
+                    background: 'var(--primary-tint)',
+                    color: 'var(--primary)',
+                  }}
+                >
+                  <Info className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold tracking-tight">Tentang Aplikasi</div>
+                  <div
+                    className="text-xs truncate mt-0.5"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    Kasbonin v1.0 · Tim Pengembang
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
+            </button>
+          ) : null}
         </ClayCard>
       </section>
 

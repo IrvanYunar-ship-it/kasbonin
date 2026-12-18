@@ -1,13 +1,9 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { AppShell } from './components/layout';
+import { AppShell, BottomNavBar, type MainTabId } from './components/layout';
 import { AppLogo, ErrorBoundary, ToastViewport } from './components/ui';
 import { logoutWarung } from './features/auth/authApi';
 import { BerandaScreen } from './features/pelanggan/BerandaScreen';
-import {
-  AboutAppModal,
-  LogoutConfirmDialog,
-  SidebarDrawer,
-} from './features/settings';
+import { AboutAppModal, LogoutConfirmDialog } from './features/settings';
 import type { DraftPelangganBaru } from './features/transaksi';
 import {
   ToastProvider,
@@ -147,13 +143,12 @@ function AuthenticatedWorkspace({
   onClearSession,
   onExpireSession,
 }: AuthenticatedWorkspaceProps) {
-  const { isOnline, isSyncing, pendingCount, latestRetryableId, triggerSync, pullCloud } =
+  const { isOnline, isSyncing, pendingCount, failedCount, latestRetryableId, triggerSync, pullCloud } =
     useOnlineStatus();
   const { showToast, clearToasts } = useToast();
 
   const [route, setRoute] = useState<WorkspaceRoute>({ name: 'beranda' });
   const [pilihPelangganOpen, setPilihPelangganOpen] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -176,14 +171,12 @@ function AuthenticatedWorkspace({
 
   const hasAppOverlay =
     pilihPelangganOpen ||
-    sidebarOpen ||
     aboutOpen ||
     logoutConfirmOpen ||
     editingTxState !== null;
 
   const closeAllOverlaysState = useCallback(() => {
     setPilihPelangganOpen(false);
-    setSidebarOpen(false);
     setAboutOpen(false);
     setLogoutConfirmOpen(false);
     setEditingTxState(null);
@@ -598,6 +591,26 @@ function AuthenticatedWorkspace({
     });
   };
 
+  const handleSelectMainTab = (tab: MainTabId) => {
+    const nextRoute: WorkspaceRoute =
+      tab === 'rekap'
+        ? { name: 'rekap-mingguan' }
+        : tab === 'akun'
+          ? { name: 'pengaturan' }
+          : { name: 'beranda' };
+    const isMainTab =
+      route.name === 'beranda' || route.name === 'rekap-mingguan' || route.name === 'pengaturan';
+    navigateTo(nextRoute, { replace: isMainTab });
+  };
+
+  const renderBottomNav = (activeTab: MainTabId) => (
+    <BottomNavBar
+      activeTab={activeTab}
+      hasAccountAlert={failedCount > 0}
+      onSelectTab={handleSelectMainTab}
+    />
+  );
+
   return (
     <>
       <Suspense fallback={<RouteLoadingFallback />}>
@@ -605,7 +618,7 @@ function AuthenticatedWorkspace({
           <RekapMingguanScreen
             key="rekap-mingguan"
             session={session}
-            onBack={() => goBack({ name: 'beranda' })}
+            bottomNav={renderBottomNav('rekap')}
             onSelectPelanggan={(idPelanggan) =>
               navigateTo({ name: 'detail-pelanggan', idPelanggan })
             }
@@ -615,7 +628,8 @@ function AuthenticatedWorkspace({
             key="pengaturan"
             session={session}
             adminWhatsapp={adminWhatsapp}
-            onBack={() => goBack({ name: 'beranda' })}
+            bottomNav={renderBottomNav('akun')}
+            onOpenAbout={() => setAboutOpen(true)}
             onSessionUpdated={onSetSession}
             onUpdateNamaLokal={onUpdateNamaWarung}
             onManualSync={handleManualSync}
@@ -694,7 +708,7 @@ function AuthenticatedWorkspace({
           <BerandaScreen
             key="beranda"
             session={session}
-            onOpenSidebar={() => setSidebarOpen(true)}
+            bottomNav={renderBottomNav('beranda')}
             onOpenCatatKasbon={() => setPilihPelangganOpen(true)}
             onSelectPelanggan={(pelanggan) =>
               navigateTo({ name: 'detail-pelanggan', idPelanggan: pelanggan.idPelanggan })
@@ -730,17 +744,6 @@ function AuthenticatedWorkspace({
           />
         </Suspense>
       ) : null}
-
-      <SidebarDrawer
-        open={sidebarOpen}
-        namaWarung={session.namaWarung}
-        onClose={() => setSidebarOpen(false)}
-        onManualSync={handleManualSync}
-        onOpenRekap={() => navigateTo({ name: 'rekap-mingguan' })}
-        onOpenSettings={() => navigateTo({ name: 'pengaturan' })}
-        onOpenAbout={() => setAboutOpen(true)}
-        onRequestLogout={() => setLogoutConfirmOpen(true)}
-      />
 
       <AboutAppModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
 

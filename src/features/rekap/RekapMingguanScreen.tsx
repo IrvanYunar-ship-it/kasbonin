@@ -1,22 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowDownLeft,
-  ArrowLeft,
   ArrowUpRight,
   BarChart3,
-  Check,
   ChevronLeft,
   ChevronRight,
   Copy,
   Download,
   Minus,
+  Share2,
   X,
 } from 'lucide-react';
-import { AppShell, FixedBottomBar, TopBar } from '../../components/layout';
+import { AppShell, TopBar } from '../../components/layout';
 import {
   AvatarSquircle,
   Badge,
+  BottomSheet,
   ClayButton,
   ClayCard,
   EmptyState,
@@ -37,7 +37,7 @@ import { WeeklyBarChart } from './WeeklyBarChart';
 
 export interface RekapMingguanScreenProps {
   session: WarungSession;
-  onBack: () => void;
+  bottomNav?: ReactNode;
   onSelectPelanggan: (idPelanggan: string) => void;
 }
 
@@ -51,7 +51,7 @@ function formatDeltaPekanLalu(current: number, previous: number): string {
 
 export function RekapMingguanScreen({
   session,
-  onBack,
+  bottomNav,
   onSelectPelanggan,
 }: RekapMingguanScreenProps) {
   const { showToast } = useToast();
@@ -60,17 +60,8 @@ export function RekapMingguanScreen({
   const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null);
   const [filteredDayKey, setFilteredDayKey] = useState<string | null>(null);
   const [showAllActivities, setShowAllActivities] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [shareSheetOpen, setShareSheetOpen] = useState(false);
   const [isSavingPdf, setIsSavingPdf] = useState(false);
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current !== null) {
-        clearTimeout(copyTimerRef.current);
-      }
-    };
-  }, []);
 
   const pelangganList = useLiveQuery(
     () => localDb.pelanggan.where('idWarung').equals(session.idWarung).toArray(),
@@ -147,12 +138,8 @@ export function RekapMingguanScreen({
     if (rekap.jumlahTransaksi === 0) return;
     const text = buatTeksRekapMingguan(session.namaWarung, rekap);
     const ok = await salinTeksRekap(text);
+    setShareSheetOpen(false);
     if (ok) {
-      setCopied(true);
-      if (copyTimerRef.current !== null) {
-        clearTimeout(copyTimerRef.current);
-      }
-      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
       showToast({
         message: 'Ringkasan mingguan berhasil disalin',
         tone: 'success',
@@ -170,6 +157,7 @@ export function RekapMingguanScreen({
     setIsSavingPdf(true);
     try {
       const ok = await unduhPdfRekap(session.namaWarung, rekap);
+      setShareSheetOpen(false);
       if (ok) {
         showToast({
           message: 'Rekap PDF berhasil disimpan',
@@ -197,49 +185,94 @@ export function RekapMingguanScreen({
         <TopBar
           title="Rekap Mingguan"
           subtitle={session.namaWarung}
-          leftAction={
-            <IconButton aria-label="Kembali" onClick={onBack}>
-              <ArrowLeft className="w-4 h-4" />
-            </IconButton>
-          }
           rightAction={
             rekap.jumlahTransaksi > 0 ? (
               <button
                 type="button"
-                onClick={handleCopySummary}
-                aria-label="Salin ringkasan mingguan"
-                className="clay-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 min-h-[38px] text-xs font-bold cursor-pointer"
+                onClick={() => {
+                  triggerHaptic(8);
+                  setShareSheetOpen(true);
+                }}
+                aria-label="Bagikan rekap mingguan"
+                className="clay-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 min-h-[38px] text-xs font-bold cursor-pointer border-0"
                 style={{
-                  background: copied ? 'var(--paid-tint)' : 'var(--surface-white)',
-                  color: copied ? 'var(--paid)' : 'var(--text-primary)',
-                  border: copied
-                    ? '1px solid var(--paid-border)'
-                    : '1px solid var(--border-input)',
-                  boxShadow: 'var(--clay-input-shadow)',
+                  background: 'var(--primary-tint)',
+                  color: 'var(--primary)',
                 }}
               >
-                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copied ? 'Tersalin' : 'Salin'}</span>
+                <Share2 className="w-3.5 h-3.5" />
+                <span>Bagikan</span>
               </button>
             ) : null
           }
         />
       }
-      bottomBar={
-        rekap.jumlahTransaksi > 0 ? (
-          <FixedBottomBar>
-            <ClayButton
-              variant="primary"
-              size="lg"
-              fullWidth
-              loading={isSavingPdf}
-              leftIcon={<Download className="w-4 h-4" />}
-              onClick={handleSavePdf}
+      bottomBar={bottomNav}
+      overlay={
+        <BottomSheet
+          open={shareSheetOpen}
+          onClose={() => setShareSheetOpen(false)}
+          title="Bagikan Rekap Mingguan"
+        >
+          <div className="flex flex-col gap-2.5 pb-1">
+            <button
+              type="button"
+              onClick={() => void handleCopySummary()}
+              className="clay-press w-full p-3.5 rounded-[14px] flex items-center gap-3 text-left cursor-pointer"
+              style={{
+                background: 'var(--bg-subtle)',
+                border: '1px solid var(--border)',
+                color: 'var(--text-primary)',
+              }}
             >
-              Simpan PDF
-            </ClayButton>
-          </FixedBottomBar>
-        ) : null
+              <span
+                className="w-9 h-9 rounded-[10px] inline-flex items-center justify-center shrink-0"
+                style={{
+                  background: 'var(--primary-tint)',
+                  color: 'var(--primary)',
+                }}
+              >
+                <Copy className="w-4 h-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-bold">Salin Ringkasan Teks</div>
+                <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                  Siap tempel ke WhatsApp
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              disabled={isSavingPdf}
+              onClick={() => void handleSavePdf()}
+              className="clay-press w-full p-3.5 rounded-[14px] flex items-center gap-3 text-left cursor-pointer disabled:opacity-60"
+              style={{
+                background: 'var(--bg-subtle)',
+                border: '1px solid var(--border)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <span
+                className="w-9 h-9 rounded-[10px] inline-flex items-center justify-center shrink-0"
+                style={{
+                  background: 'var(--primary-tint)',
+                  color: 'var(--primary)',
+                }}
+              >
+                <Download className="w-4 h-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-bold">
+                  {isSavingPdf ? 'Menyiapkan PDF...' : 'Unduh PDF'}
+                </div>
+                <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                  Simpan laporan mingguan rapi
+                </div>
+              </div>
+            </button>
+          </div>
+        </BottomSheet>
       }
       contentClassName="gap-4 pb-6"
     >

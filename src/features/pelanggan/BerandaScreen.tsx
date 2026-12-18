@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowDownLeft,
   ArrowUpDown,
   ArrowUpRight,
   CalendarClock,
-  CheckSquare,
   ChevronDown,
   ChevronUp,
-  Menu,
+  Eye,
+  EyeOff,
   MessageCircle,
   Plus,
   Search,
@@ -16,8 +16,15 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { AppShell, ConnectionBadge, FixedBottomBar, TopBar } from '../../components/layout';
 import {
+  AppShell,
+  ConnectionBadge,
+  FixedBottomBar,
+  FloatingActionButton,
+  TopBar,
+} from '../../components/layout';
+import {
+  AppLogo,
   AvatarSquircle,
   Badge,
   BottomSheet,
@@ -45,9 +52,11 @@ import {
   type PelangganSort,
 } from './pelangganUtils';
 
+const HIDE_NOMINAL_KEY = 'kasbonin:hide-nominal';
+
 export interface BerandaScreenProps {
   session: WarungSession;
-  onOpenSidebar: () => void;
+  bottomNav?: ReactNode;
   onOpenCatatKasbon: () => void;
   onSelectPelanggan: (pelanggan: Pelanggan) => void;
   onManualSync: () => Promise<void>;
@@ -55,7 +64,7 @@ export interface BerandaScreenProps {
 
 export function BerandaScreen({
   session,
-  onOpenSidebar,
+  bottomNav,
   onOpenCatatKasbon,
   onSelectPelanggan,
   onManualSync,
@@ -67,6 +76,47 @@ export function BerandaScreen({
   const [filter, setFilter] = useState<PelangganFilter>('semua');
   const [sort, setSort] = useState<PelangganSort>('terbaru');
   const [showLunas, setShowLunas] = useState(false);
+  const [isFabCompact, setIsFabCompact] = useState(false);
+  const [hideNominal, setHideNominal] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem(HIDE_NOMINAL_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleHideNominal = () => {
+    triggerHaptic(8);
+    setHideNominal((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(HIDE_NOMINAL_KEY, next ? '1' : '0');
+      } catch {
+        // abaikan jika storage diblokir
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const frame = document.querySelector<HTMLElement>('[data-app-scroll-frame="true"]');
+
+    const handleScroll = () => {
+      const frameScroll = frame ? frame.scrollTop : 0;
+      const windowScroll = window.scrollY || document.documentElement.scrollTop || 0;
+      setIsFabCompact(Math.max(frameScroll, windowScroll) > 48);
+    };
+
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    frame?.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      frame?.removeEventListener('scroll', handleScroll);
+    };
+  }, []);
 
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
@@ -294,33 +344,34 @@ export function BerandaScreen({
           />
         ) : undefined
       }
-      bottomBar={
-        selectionMode || pelangganList.length > 0 ? (
-          <FixedBottomBar>
-            {selectionMode ? (
-              <ClayButton
-                variant="danger"
-                size="lg"
-                fullWidth
-                disabled={selectedIds.size === 0}
-                leftIcon={<Trash2 className="w-4 h-4" />}
-                onClick={() => setConfirmDeleteOpen(true)}
-              >
-                {`Hapus Terpilih (${selectedIds.size})`}
-              </ClayButton>
-            ) : (
-              <ClayButton
-                variant="primary"
-                size="lg"
-                fullWidth
-                leftIcon={<Plus className="w-4 h-4" />}
-                onClick={onOpenCatatKasbon}
-              >
-                Catat Kasbon
-              </ClayButton>
-            )}
-          </FixedBottomBar>
+      floatingAction={
+        !selectionMode && pelangganList.length > 0 ? (
+          <FloatingActionButton
+            label="Kasbon"
+            icon={<Plus className="w-5 h-5" />}
+            compact={isFabCompact}
+            onClick={onOpenCatatKasbon}
+            ariaLabel="Catat Kasbon"
+          />
         ) : undefined
+      }
+      bottomBar={
+        selectionMode ? (
+          <FixedBottomBar>
+            <ClayButton
+              variant="danger"
+              size="lg"
+              fullWidth
+              disabled={selectedIds.size === 0}
+              leftIcon={<Trash2 className="w-4 h-4" />}
+              onClick={() => setConfirmDeleteOpen(true)}
+            >
+              {`Hapus Terpilih (${selectedIds.size})`}
+            </ClayButton>
+          </FixedBottomBar>
+        ) : (
+          bottomNav
+        )
       }
       overlay={
         <>
@@ -444,44 +495,34 @@ export function BerandaScreen({
       {!selectionMode ? (
         <div className="flex flex-col">
           <header
-            className="px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-2 flex items-center justify-between gap-2"
+            className="px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-2 flex items-center justify-between gap-2.5"
             style={{ background: 'var(--bg-app)' }}
           >
-            <IconButton
-              variant="surface"
-              aria-label="Buka menu navigasi"
-              onClick={onOpenSidebar}
-            >
-              <Menu className="w-4 h-4" />
-            </IconButton>
-
-            <div className="flex-1 min-w-0 flex flex-col items-center gap-1">
-              <h1
-                className="m-0 text-base font-extrabold tracking-tight truncate max-w-full"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                {session.namaWarung}
-              </h1>
-              <ConnectionBadge
-                isOnline={isOnline}
-                isSyncing={isSyncing}
-                pendingCount={pendingCount}
-                failedCount={failedCount}
-                onClick={canTapSyncBadge ? handleSyncBadgeClick : undefined}
-              />
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <AppLogo size="sm" className="!w-9 !h-9 !rounded-[11px]" />
+              <div className="min-w-0">
+                <h1
+                  className="m-0 text-base font-extrabold tracking-tight truncate"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  {session.namaWarung}
+                </h1>
+                <p
+                  className="m-0 text-[11px] font-medium leading-tight truncate"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  Catatan Kasbon
+                </p>
+              </div>
             </div>
 
-            {pelangganList.length > 0 ? (
-              <IconButton
-                variant="surface"
-                aria-label="Mode pilih pelanggan"
-                onClick={() => enterSelectionWith()}
-              >
-                <CheckSquare className="w-4 h-4" />
-              </IconButton>
-            ) : (
-              <div className="w-11 h-11 shrink-0" aria-hidden="true" />
-            )}
+            <ConnectionBadge
+              isOnline={isOnline}
+              isSyncing={isSyncing}
+              pendingCount={pendingCount}
+              failedCount={failedCount}
+              onClick={canTapSyncBadge ? handleSyncBadgeClick : undefined}
+            />
           </header>
 
           <div className="px-4 pt-1">
@@ -512,6 +553,19 @@ export function BerandaScreen({
                     <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
                     <span>Total Kasbon Aktif</span>
                   </span>
+
+                  <button
+                    type="button"
+                    onClick={toggleHideNominal}
+                    aria-label={hideNominal ? 'Tampilkan nominal kasbon' : 'Sembunyikan nominal kasbon'}
+                    className="clay-press w-8 h-8 rounded-full inline-flex items-center justify-center border-0 cursor-pointer transition"
+                    style={{
+                      background: 'var(--on-dark-pill-bg)',
+                      color: 'var(--text-on-brand)',
+                    }}
+                  >
+                    {hideNominal ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
                 </div>
 
                 <div className="relative flex flex-col gap-1">
@@ -523,7 +577,7 @@ export function BerandaScreen({
                       {totalKasbonParts.prefix}
                     </span>
                     <span className="text-[28px] font-extrabold tracking-tight leading-none">
-                      {totalKasbonParts.angka}
+                      {hideNominal ? '••••••' : totalKasbonParts.angka}
                     </span>
                   </div>
                   <span
@@ -552,7 +606,7 @@ export function BerandaScreen({
                       className="font-extrabold tabular whitespace-nowrap"
                       style={{ color: 'var(--text-on-brand)' }}
                     >
-                      {formatRupiah(summary.uangMasuk)}
+                      {hideNominal ? 'Rp ••••••' : formatRupiah(summary.uangMasuk)}
                     </strong>
                   </div>
 
@@ -573,7 +627,11 @@ export function BerandaScreen({
 
       <div
         className={`px-4 flex flex-col gap-3.5 pt-1 ${
-          !isLoadingPelanggan && pelangganList.length === 0 ? 'flex-1 justify-center' : ''
+          !isLoadingPelanggan && pelangganList.length === 0
+            ? 'flex-1 justify-center'
+            : !selectionMode && pelangganList.length > 0
+              ? 'pb-20'
+              : ''
         }`.trim()}
       >
         {isLoadingPelanggan ? (
