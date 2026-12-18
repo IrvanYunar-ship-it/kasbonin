@@ -124,7 +124,6 @@ export interface StorageQuotaConfig {
   globalStorageLimitBytes: number;
   warningThresholdPercent: number;
   allowSelfRegister: boolean;
-  maxPendingAccounts: number;
   adminWhatsapp?: string;
   updatedAt?: string;
 }
@@ -224,7 +223,6 @@ export interface AdminStoragePatchRequest {
   globalStorageLimitBytes?: number;
   warningThresholdPercent?: number;
   allowSelfRegister?: boolean;
-  maxPendingAccounts?: number;
   adminWhatsapp?: string | null;
 }
 

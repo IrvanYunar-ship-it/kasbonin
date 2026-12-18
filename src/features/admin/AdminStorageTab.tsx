@@ -22,7 +22,6 @@ export function AdminStorageTab({
   onSaveConfig,
 }: AdminStorageTabProps) {
   const [allowSelfRegister, setAllowSelfRegister] = useState(true);
-  const [maxPendingAccounts, setMaxPendingAccounts] = useState('15');
   const [adminWhatsapp, setAdminWhatsapp] = useState('');
 
   const [maxWarungAccounts, setMaxWarungAccounts] = useState('25');
@@ -41,7 +40,6 @@ export function AdminStorageTab({
     if (!overview) return;
     const cfg = overview.config;
     setAllowSelfRegister(cfg.allowSelfRegister);
-    setMaxPendingAccounts(String(cfg.maxPendingAccounts));
     setAdminWhatsapp(cfg.adminWhatsapp ?? '');
     setMaxWarungAccounts(String(cfg.maxWarungAccounts));
     setMaxPelangganPerWarung(String(cfg.maxPelangganPerWarung));
@@ -96,12 +94,6 @@ export function AdminStorageTab({
     e.preventDefault();
     if (isSavingReg) return;
 
-    const pendingLimit = Number.parseInt(maxPendingAccounts, 10);
-    if (!Number.isFinite(pendingLimit) || pendingLimit < 1 || pendingLimit > 500) {
-      setRegError('Maks. antrean menunggu harus antara 1 sampai 500.');
-      return;
-    }
-
     const trimmedWa = adminWhatsapp.trim();
     if (trimmedWa && !isValidNomorWa(trimmedWa)) {
       setRegError('Format nomor WhatsApp Admin tidak valid (9–15 digit, contoh: 081234567890).');
@@ -113,7 +105,6 @@ export function AdminStorageTab({
     try {
       await onSaveConfig({
         allowSelfRegister,
-        maxPendingAccounts: pendingLimit,
         adminWhatsapp: trimmedWa ? normalisasiNomorWa(trimmedWa) : '',
       });
     } catch (err) {
@@ -319,34 +310,19 @@ export function AdminStorageTab({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <ClayInput
-              label="Maks. Antrean Menunggu"
-              type="number"
-              min={1}
-              max={500}
-              value={maxPendingAccounts}
-              onChange={(e) => {
-                setMaxPendingAccounts(e.target.value);
-                if (regError) setRegError(null);
-              }}
-              disabled={isSavingReg}
-            />
-
-            <ClayInput
-              label="Nomor WhatsApp Admin (Opsional)"
-              type="tel"
-              inputMode="tel"
-              placeholder="0812xxxxxxxx"
-              helperText="Hanya tampil di Pengaturan Akun warung aktif. Kosongkan untuk menyembunyikan."
-              value={adminWhatsapp}
-              onChange={(e) => {
-                setAdminWhatsapp(e.target.value);
-                if (regError) setRegError(null);
-              }}
-              disabled={isSavingReg}
-            />
-          </div>
+          <ClayInput
+            label="Nomor WhatsApp Admin (Opsional)"
+            type="tel"
+            inputMode="tel"
+            placeholder="0812xxxxxxxx"
+            helperText="Hanya tampil di Pengaturan Akun warung aktif. Kosongkan untuk menyembunyikan."
+            value={adminWhatsapp}
+            onChange={(e) => {
+              setAdminWhatsapp(e.target.value);
+              if (regError) setRegError(null);
+            }}
+            disabled={isSavingReg}
+          />
 
           {regError ? (
             <div

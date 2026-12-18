@@ -60,14 +60,6 @@ export function normalizeAdminUsername(username: string): string {
   return username.trim().toLowerCase();
 }
 
-export function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
-}
-
-export function toEmailKey(email: string): string {
-  return normalizeEmail(email);
-}
-
 function sha256Buffer(value: string): Buffer {
   return createHash('sha256').update(value, 'utf8').digest();
 }

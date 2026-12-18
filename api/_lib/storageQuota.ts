@@ -26,7 +26,6 @@ export interface StorageQuotaConfig {
   globalStorageLimitBytes: number;
   warningThresholdPercent: number;
   allowSelfRegister: boolean;
-  maxPendingAccounts: number;
   adminWhatsapp?: string;
   lastStorageAlertAt?: string;
   updatedAt?: string;
@@ -74,7 +73,6 @@ export const DEFAULT_STORAGE_QUOTA_CONFIG: StorageQuotaConfig = {
   globalStorageLimitBytes: 800 * 1024 * 1024, // 800 MB (margin aman di bawah 1 GiB Spark Plan)
   warningThresholdPercent: 80,
   allowSelfRegister: true,
-  maxPendingAccounts: 15,
 };
 
 function positiveIntOrDefault(value: unknown, fallback: number, min = 0): number {
@@ -154,11 +152,6 @@ export async function getStorageQuotaConfig(db: Firestore): Promise<StorageQuota
       typeof raw.allowSelfRegister === 'boolean'
         ? raw.allowSelfRegister
         : DEFAULT_STORAGE_QUOTA_CONFIG.allowSelfRegister,
-    maxPendingAccounts: positiveIntOrDefault(
-      raw.maxPendingAccounts,
-      DEFAULT_STORAGE_QUOTA_CONFIG.maxPendingAccounts,
-      1,
-    ),
     ...(typeof raw.adminWhatsapp === 'string' && raw.adminWhatsapp.trim().length > 0
       ? { adminWhatsapp: raw.adminWhatsapp.trim() }
       : {}),

@@ -5,7 +5,6 @@ import {
   hitungStatusTenggatDenda,
   hitungUlangSaldo,
   isValidNomorWa,
-  isValidRecoveryCode,
   normalisasiNomorWa,
   parseRupiah,
   splitRupiah,
@@ -63,13 +62,6 @@ describe('saldo utilities', () => {
     expect(splitRupiah(-100)).toEqual({ prefix: 'Rp', angka: '0' });
     expect(parseRupiah('Rp 50.000')).toBe(50_000);
     expect(parseRupiah('')).toBe(0);
-  });
-
-  it('validates WRG-XXXX-XXXX recovery codes', () => {
-    expect(isValidRecoveryCode('WRG-1234-ABCD')).toBe(true);
-    expect(isValidRecoveryCode('wrg-1234-abcd')).toBe(true);
-    expect(isValidRecoveryCode('WRG-123-ABCD')).toBe(false);
-    expect(isValidRecoveryCode('INVALID-CODE')).toBe(false);
   });
 
   it('normalizes and validates WhatsApp numbers', () => {

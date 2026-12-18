@@ -82,10 +82,6 @@ export function parseRupiah(input: string): number {
   return Number.parseInt(digits, 10);
 }
 
-export function isValidRecoveryCode(code: string): boolean {
-  return /^WRG-\d{4}-[A-Z0-9]{4}$/.test(code.trim().toUpperCase());
-}
-
 /**
  * Menormalisasi nomor WhatsApp ke format internasional tanpa `+` (contoh: 0812... -> 62812...).
  */

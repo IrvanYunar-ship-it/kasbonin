@@ -358,7 +358,6 @@ export const adminStoragePatchSchema = z.object({
   globalStorageLimitBytes: z.number().int().min(1_000_000).max(1_073_741_824).optional(),
   warningThresholdPercent: z.number().int().min(50).max(95).optional(),
   allowSelfRegister: z.boolean().optional(),
-  maxPendingAccounts: z.number().int().min(1).max(500).optional(),
   adminWhatsapp: nomorWaOptionalSchema.nullable().optional(),
 });
 
