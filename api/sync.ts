@@ -1,3 +1,4 @@
+import type { Firestore } from 'firebase-admin/firestore';
 import {
   WARUNG_SESSION_MAX_AGE_SECONDS,
   buildClearSessionCookie,
@@ -15,15 +16,19 @@ import {
   handleUnexpectedError,
   jsonWithCookie,
   methodNotAllowedResponse,
+  verifySameOriginMutation,
 } from './_lib/http.js';
 import {
   estimateDocumentBytes,
   getStorageQuotaConfig,
   normalizeQuotaOverride,
+  normalizeWarungUsageStats,
+  recalculateAndPersistWarungUsageStats,
   resolveEffectiveWarungQuota,
 } from './_lib/storageQuota.js';
 import { maybeNotifyAdminStorageWarning } from './_lib/telegram.js';
 import {
+  SYNC_MAX_JSON_BODY_BYTES,
   parseJsonBody,
   pelangganUpsertPayloadSchema,
   resolveAccountStatus,
@@ -37,6 +42,7 @@ import {
   type DendaSkema,
   type SyncFailedItem,
   type WarungDoc,
+  type WarungUsageStats,
 } from './_lib/validation.js';
 
 function sanitizeDendaSkema(value: unknown): DendaSkema | undefined {
@@ -75,6 +81,7 @@ function mapDocToCloudPelanggan(
     sisaUtang: typeof raw.sisaUtang === 'number' ? raw.sisaUtang : 0,
     status: raw.status === 'belum_lunas' ? 'belum_lunas' : 'lunas',
     lastDate: typeof raw.lastDate === 'string' ? raw.lastDate : updatedAt,
+    ...(typeof raw.lastNote === 'string' && raw.lastNote ? { lastNote: raw.lastNote } : {}),
     createdAt,
     updatedAt,
   };
@@ -126,14 +133,36 @@ function mapDocToCloudTransaksi(
   };
 }
 
+async function fetchDocsSelective(
+  db: Firestore,
+  refs: FirebaseFirestore.DocumentReference[],
+): Promise<FirebaseFirestore.DocumentSnapshot[]> {
+  if (refs.length === 0) {
+    return [];
+  }
+  const dbWithGetAll = db as Firestore & {
+    getAll?: (...docRefs: FirebaseFirestore.DocumentReference[]) => Promise<FirebaseFirestore.DocumentSnapshot[]>;
+  };
+  if (typeof dbWithGetAll.getAll === 'function') {
+    return dbWithGetAll.getAll(...refs);
+  }
+  return Promise.all(refs.map((ref) => ref.get()));
+}
+
 /**
  * GET /api/sync — Pull data awal pelanggan & transaksi milik warung (+ perpanjang sliding session 7 hari).
- * POST /api/sync — Sinkronisasi idempoten antrean offline ke Cloud Firestore dengan penegakan kuota penyimpanan.
+ * POST /api/sync — Sinkronisasi idempoten antrean offline ke Cloud Firestore dengan penegakan kuota
+ *   & pembaruan `usageStats` incremental (tanpa full-collection scan).
  */
 export default {
   async fetch(req: Request): Promise<Response> {
     if (req.method !== 'GET' && req.method !== 'POST') {
       return methodNotAllowedResponse(['GET', 'POST']);
+    }
+
+    const originError = verifySameOriginMutation(req);
+    if (originError) {
+      return originError;
     }
 
     const session = await requireSession(req);
@@ -225,7 +254,9 @@ export default {
         );
       }
 
-      const parsed = await parseJsonBody(req, syncPushSchema);
+      const parsed = await parseJsonBody(req, syncPushSchema, {
+        maxBytes: SYNC_MAX_JSON_BODY_BYTES,
+      });
       if (!parsed.ok) {
         return parsed.response;
       }
@@ -241,43 +272,89 @@ export default {
         failedItems.push({ id: itemId, ...failure });
       };
 
-      // Muat status kuota warung saat ada upsert pelanggan/transaksi
       const hasDataUpsert = parsed.data.items.some(
         (item) =>
           item.action === 'upsert' &&
           (item.entityType === 'pelanggan' || item.entityType === 'transaksi'),
       );
+      const hasDataMutation = parsed.data.items.some(
+        (item) => item.entityType === 'pelanggan' || item.entityType === 'transaksi',
+      );
 
       const existingPelangganBytes = new Map<string, number>();
       const existingTransaksiMeta = new Map<string, { bytes: number; hasProof: boolean }>();
-      let currentEstimatedBytes = estimateDocumentBytes(warungData as Record<string, unknown>);
-      let currentBuktiCount = 0;
 
       const quotaConfig = hasDataUpsert ? await getStorageQuotaConfig(db) : null;
       const effectiveQuota = quotaConfig
         ? resolveEffectiveWarungQuota(quotaConfig, normalizeQuotaOverride(warungData.quotaOverride))
         : null;
 
-      if (hasDataUpsert) {
-        const [pelangganSnap, transaksiSnap] = await Promise.all([
-          warungRef.collection('pelanggan').get(),
-          warungRef.collection('transaksi').get(),
-        ]);
+      let currentPelangganCount = 0;
+      let currentTransaksiCount = 0;
+      let currentBuktiCount = 0;
+      let currentEstimatedBytes = 0;
 
-        for (const doc of pelangganSnap.docs) {
-          const bytes = estimateDocumentBytes(doc.data() as Record<string, unknown>);
-          existingPelangganBytes.set(doc.id, bytes);
-          currentEstimatedBytes += bytes;
+      let initialEstimatedBytes = 0;
+      let committedPelangganCount = 0;
+      let committedTransaksiCount = 0;
+      let committedBuktiCount = 0;
+      let committedEstimatedBytes = 0;
+      let hasCommittedDataDelta = false;
+
+      if (hasDataMutation) {
+        const baseStats =
+          normalizeWarungUsageStats(warungData.usageStats) ??
+          (await recalculateAndPersistWarungUsageStats(db, session.idWarung, warungData));
+
+        initialEstimatedBytes = baseStats.estimatedBytes;
+        currentPelangganCount = baseStats.pelangganCount;
+        currentTransaksiCount = baseStats.transaksiCount;
+        currentBuktiCount = baseStats.buktiBayarCount;
+        currentEstimatedBytes = baseStats.estimatedBytes;
+
+        committedPelangganCount = baseStats.pelangganCount;
+        committedTransaksiCount = baseStats.transaksiCount;
+        committedBuktiCount = baseStats.buktiBayarCount;
+        committedEstimatedBytes = baseStats.estimatedBytes;
+
+        // Hanya baca dokumen target spesifik yang disentuh dalam batch ini (bukan full-collection scan)
+        const pelangganIds = new Set<string>();
+        const transaksiIds = new Set<string>();
+        for (const item of parsed.data.items) {
+          if (item.entityType === 'pelanggan') {
+            pelangganIds.add(item.entityId);
+          } else if (item.entityType === 'transaksi') {
+            transaksiIds.add(item.entityId);
+          }
         }
 
-        for (const doc of transaksiSnap.docs) {
-          const data = doc.data() as Record<string, unknown>;
+        const pelangganRefs = Array.from(pelangganIds).map((id) =>
+          warungRef.collection('pelanggan').doc(id),
+        );
+        const transaksiRefs = Array.from(transaksiIds).map((id) =>
+          warungRef.collection('transaksi').doc(id),
+        );
+
+        const [pelangganSnaps, transaksiSnaps] = await Promise.all([
+          fetchDocsSelective(db, pelangganRefs),
+          fetchDocsSelective(db, transaksiRefs),
+        ]);
+
+        for (const snap of pelangganSnaps) {
+          if (!snap.exists) continue;
+          const data = snap.data() as Record<string, unknown> | undefined;
+          if (!data) continue;
+          existingPelangganBytes.set(snap.id, estimateDocumentBytes(data));
+        }
+
+        for (const snap of transaksiSnaps) {
+          if (!snap.exists) continue;
+          const data = snap.data() as Record<string, unknown> | undefined;
+          if (!data) continue;
           const bytes = estimateDocumentBytes(data);
           const hasProof =
             typeof data.buktiBayarDataUrl === 'string' && data.buktiBayarDataUrl.length > 0;
-          existingTransaksiMeta.set(doc.id, { bytes, hasProof });
-          currentEstimatedBytes += bytes;
-          if (hasProof) currentBuktiCount += 1;
+          existingTransaksiMeta.set(snap.id, { bytes, hasProof });
         }
       }
 
@@ -288,11 +365,23 @@ export default {
             ref: FirebaseFirestore.DocumentReference;
             data: CloudPelanggan | CloudTransaksi;
             merge?: boolean;
+            statsDelta: {
+              pelangganDelta: number;
+              transaksiDelta: number;
+              buktiDelta: number;
+              bytesDelta: number;
+            };
           }
         | {
             kind: 'delete';
             queueId?: number;
             ref: FirebaseFirestore.DocumentReference;
+            statsDelta: {
+              pelangganDelta: number;
+              transaksiDelta: number;
+              buktiDelta: number;
+              bytesDelta: number;
+            };
           };
 
       const pendingBatchOps: BatchWriteOp[] = [];
@@ -314,6 +403,21 @@ export default {
           }
           await batch.commit();
           for (const op of opsToCommit) {
+            committedPelangganCount = Math.max(
+              0,
+              committedPelangganCount + op.statsDelta.pelangganDelta,
+            );
+            committedTransaksiCount = Math.max(
+              0,
+              committedTransaksiCount + op.statsDelta.transaksiDelta,
+            );
+            committedBuktiCount = Math.max(0, committedBuktiCount + op.statsDelta.buktiDelta);
+            committedEstimatedBytes = Math.max(
+              0,
+              committedEstimatedBytes + op.statsDelta.bytesDelta,
+            );
+            hasCommittedDataDelta = true;
+
             if (op.queueId !== undefined) {
               syncedIds.push(op.queueId);
             }
@@ -335,14 +439,25 @@ export default {
           const pelangganDocRef = warungRef.collection('pelanggan').doc(item.entityId);
           if (item.action === 'delete') {
             const prevBytes = existingPelangganBytes.get(item.entityId);
+            let pelangganDelta = 0;
+            let bytesDelta = 0;
             if (prevBytes !== undefined) {
               existingPelangganBytes.delete(item.entityId);
+              pelangganDelta = -1;
+              bytesDelta = -prevBytes;
+              currentPelangganCount = Math.max(0, currentPelangganCount - 1);
               currentEstimatedBytes = Math.max(0, currentEstimatedBytes - prevBytes);
             }
             pendingBatchOps.push({
               kind: 'delete',
               queueId: item.id,
               ref: pelangganDocRef,
+              statsDelta: {
+                pelangganDelta,
+                transaksiDelta: 0,
+                buktiDelta: 0,
+                bytesDelta,
+              },
             });
           } else {
             const payloadResult = pelangganUpsertPayloadSchema.safeParse(item.payload);
@@ -357,12 +472,14 @@ export default {
               );
               const prevBytes = existingPelangganBytes.get(item.entityId);
               const isNewPelanggan = prevBytes === undefined;
-              const projectedBytes = currentEstimatedBytes - (prevBytes ?? 0) + nextBytes;
+              const bytesDelta = nextBytes - (prevBytes ?? 0);
+              const projectedPelangganCount = currentPelangganCount + (isNewPelanggan ? 1 : 0);
+              const projectedBytes = Math.max(0, currentEstimatedBytes + bytesDelta);
 
               if (
                 effectiveQuota &&
                 isNewPelanggan &&
-                existingPelangganBytes.size + 1 > effectiveQuota.maxPelanggan
+                projectedPelangganCount > effectiveQuota.maxPelanggan
               ) {
                 recordFailure(item.id, {
                   reason: 'quota_exceeded',
@@ -377,6 +494,7 @@ export default {
                 });
               } else {
                 existingPelangganBytes.set(item.entityId, nextBytes);
+                currentPelangganCount = projectedPelangganCount;
                 currentEstimatedBytes = projectedBytes;
                 pendingBatchOps.push({
                   kind: 'set',
@@ -384,6 +502,12 @@ export default {
                   ref: pelangganDocRef,
                   data: cloudRecord,
                   merge: false,
+                  statsDelta: {
+                    pelangganDelta: isNewPelanggan ? 1 : 0,
+                    transaksiDelta: 0,
+                    buktiDelta: 0,
+                    bytesDelta,
+                  },
                 });
               }
             } else {
@@ -398,17 +522,28 @@ export default {
           const transaksiDocRef = warungRef.collection('transaksi').doc(item.entityId);
           if (item.action === 'delete') {
             const prevMeta = existingTransaksiMeta.get(item.entityId);
+            let transaksiDelta = 0;
+            let buktiDelta = 0;
+            let bytesDelta = 0;
             if (prevMeta) {
               existingTransaksiMeta.delete(item.entityId);
+              transaksiDelta = -1;
+              buktiDelta = prevMeta.hasProof ? -1 : 0;
+              bytesDelta = -prevMeta.bytes;
+              currentTransaksiCount = Math.max(0, currentTransaksiCount - 1);
+              currentBuktiCount = Math.max(0, currentBuktiCount + buktiDelta);
               currentEstimatedBytes = Math.max(0, currentEstimatedBytes - prevMeta.bytes);
-              if (prevMeta.hasProof) {
-                currentBuktiCount = Math.max(0, currentBuktiCount - 1);
-              }
             }
             pendingBatchOps.push({
               kind: 'delete',
               queueId: item.id,
               ref: transaksiDocRef,
+              statsDelta: {
+                pelangganDelta: 0,
+                transaksiDelta,
+                buktiDelta,
+                bytesDelta,
+              },
             });
           } else {
             const payloadResult = transaksiUpsertPayloadSchema.safeParse(item.payload);
@@ -430,14 +565,16 @@ export default {
               );
               const prevMeta = existingTransaksiMeta.get(item.entityId);
               const isNewTransaksi = prevMeta === undefined;
-              const projectedBytes = currentEstimatedBytes - (prevMeta?.bytes ?? 0) + nextBytes;
-              const projectedBuktiCount =
-                currentBuktiCount - (prevMeta?.hasProof ? 1 : 0) + (nextHasProof ? 1 : 0);
+              const bytesDelta = nextBytes - (prevMeta?.bytes ?? 0);
+              const buktiDelta = (nextHasProof ? 1 : 0) - (prevMeta?.hasProof ? 1 : 0);
+              const projectedTransaksiCount = currentTransaksiCount + (isNewTransaksi ? 1 : 0);
+              const projectedBytes = Math.max(0, currentEstimatedBytes + bytesDelta);
+              const projectedBuktiCount = Math.max(0, currentBuktiCount + buktiDelta);
 
               if (
                 effectiveQuota &&
                 isNewTransaksi &&
-                existingTransaksiMeta.size + 1 > effectiveQuota.maxTransaksi
+                projectedTransaksiCount > effectiveQuota.maxTransaksi
               ) {
                 recordFailure(item.id, {
                   reason: 'quota_exceeded',
@@ -465,6 +602,7 @@ export default {
                   bytes: nextBytes,
                   hasProof: nextHasProof,
                 });
+                currentTransaksiCount = projectedTransaksiCount;
                 currentEstimatedBytes = projectedBytes;
                 currentBuktiCount = projectedBuktiCount;
                 pendingBatchOps.push({
@@ -473,6 +611,12 @@ export default {
                   ref: transaksiDocRef,
                   data: cloudRecord,
                   merge: false,
+                  statsDelta: {
+                    pelangganDelta: 0,
+                    transaksiDelta: isNewTransaksi ? 1 : 0,
+                    buktiDelta,
+                    bytesDelta,
+                  },
                 });
               }
             } else {
@@ -542,14 +686,31 @@ export default {
 
       await flushBatchOps();
 
+      const syncedAt = new Date().toISOString();
+      if (hasDataMutation && hasCommittedDataDelta) {
+        const nextUsageStats: WarungUsageStats = {
+          pelangganCount: committedPelangganCount,
+          transaksiCount: committedTransaksiCount,
+          buktiBayarCount: committedBuktiCount,
+          estimatedBytes: committedEstimatedBytes,
+          updatedAt: syncedAt,
+        };
+        try {
+          await warungRef.set({ usageStats: nextUsageStats }, { merge: true });
+        } catch (statsError) {
+          console.error('[kasbonin-api] Failed to persist warung usageStats:', statsError);
+        }
+      }
+
       if (quotaConfig && hasDataUpsert && syncedIds.length > 0) {
-        await maybeNotifyAdminStorageWarning(db, quotaConfig);
+        const netAddedBytes = Math.max(0, committedEstimatedBytes - initialEstimatedBytes);
+        await maybeNotifyAdminStorageWarning(db, quotaConfig, Date.now(), netAddedBytes);
       }
 
       const responseBody = {
         syncedIds,
         ...(failedIds.length > 0 ? { failedIds, failedItems } : {}),
-        syncedAt: new Date().toISOString(),
+        syncedAt,
       };
 
       const refreshedToken = await signWarungSessionToken({

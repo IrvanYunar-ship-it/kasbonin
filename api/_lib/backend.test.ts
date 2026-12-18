@@ -13,6 +13,8 @@ import {
   verifySessionToken,
 } from './auth.js';
 import { isDummyPhoneNumber, syncPushSchema } from './validation.js';
+import { invalidateStorageQuotaCache } from './storageQuota.js';
+import type { Firestore } from 'firebase-admin/firestore';
 
 interface MemoryDoc {
   data: Record<string, unknown>;
@@ -103,6 +105,15 @@ function makeCollectionRef(collectionMap: Map<string, MemoryDoc>) {
         docs,
       };
     },
+    count() {
+      return {
+        async get() {
+          return {
+            data: () => ({ count: collectionMap.size }),
+          };
+        },
+      };
+    },
     where(field: string, _op: string, value: unknown) {
       let maxResults = Number.POSITIVE_INFINITY;
       const query = {
@@ -134,6 +145,9 @@ function makeCollectionRef(collectionMap: Map<string, MemoryDoc>) {
 const fakeDb = {
   collection(name: string) {
     return makeCollectionRef(getCollectionMap(name));
+  },
+  async getAll(...refs: Array<ReturnType<typeof makeDocRef>>) {
+    return Promise.all(refs.map((ref) => ref.get()));
   },
   async runTransaction<T>(
     updateFn: (tx: {
@@ -198,13 +212,15 @@ vi.mock('./firebase.js', () => ({
   getFirestoreDb: () => fakeDb,
 }));
 
-const { default: loginHandler } = await import('../auth-login.js');
+const { default: loginHandler, resetLoginRateLimitForTests } = await import('../auth-login.js');
 const { default: registerHandler, resetRegisterRateLimitForTests } = await import(
   '../auth-register.js'
 );
 const { default: logoutHandler } = await import('../auth-logout.js');
 const { default: meHandler } = await import('../auth-me.js');
-const { default: passwordHandler } = await import('../auth-password.js');
+const { default: passwordHandler, resetPasswordRateLimitForTests } = await import(
+  '../auth-password.js'
+);
 const { default: adminAccountsHandler } = await import('../admin-accounts.js');
 const { default: adminStorageHandler } = await import('../admin-storage.js');
 const { default: syncHandler } = await import('../sync.js');
@@ -286,7 +302,10 @@ beforeEach(() => {
   warungStore.clear();
   warungPhonesStore.clear();
   systemConfigStore.clear();
+  invalidateStorageQuotaCache(fakeDb as unknown as Firestore);
   resetRegisterRateLimitForTests();
+  resetLoginRateLimitForTests();
+  resetPasswordRateLimitForTests();
   process.env.JWT_SECRET = 'test-super-secret-jwt-key-32-chars-minimum';
   process.env.ADMIN_USERNAME = 'admin_utama';
   process.env.ADMIN_EMAIL = 'admin@kasbonin.local';
@@ -995,5 +1014,182 @@ describe('telegram notifications (fail-safe registration & 24h cooldown storage 
     );
     expect(sync3.status).toBe(200);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Fase 18: keamanan tipis-tipis, rate-limit, usageStats incremental & cache headers', () => {
+  it('enforces same-origin mutation guard, body size limit (413), and cache headers', async () => {
+    const crossSiteRes = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        headers: { Origin: 'https://evil.example' },
+        body: { identifier: '081349281760', password: 'password123' },
+      }),
+    );
+    expect(crossSiteRes.status).toBe(403);
+    expect(crossSiteRes.headers.get('cache-control')).toBe('no-store');
+
+    const secFetchRes = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        headers: { 'Sec-Fetch-Site': 'cross-site' },
+        body: { identifier: '081349281760', password: 'password123' },
+      }),
+    );
+    expect(secFetchRes.status).toBe(403);
+
+    const oversizedRes = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        body: { identifier: '081349281760', password: 'A'.repeat(40_000) },
+      }),
+    );
+    expect(oversizedRes.status).toBe(413);
+
+    const regStatusRes = await registerHandler.fetch(
+      makeRequest('/api/auth-register', { method: 'GET' }),
+    );
+    expect(regStatusRes.status).toBe(200);
+    expect(regStatusRes.headers.get('cache-control')).toContain('s-maxage=30');
+  });
+
+  it('enforces per-IP rate limit on login and prioritizes x-real-ip over x-forwarded-for', async () => {
+    for (let i = 0; i < 15; i += 1) {
+      const res = await loginHandler.fetch(
+        makeRequest('/api/auth-login', {
+          method: 'POST',
+          headers: {
+            'x-real-ip': '203.0.113.10',
+            'x-forwarded-for': `198.51.100.${i + 1}`,
+          },
+          body: { identifier: '081399990001', password: 'wrongpassword' },
+        }),
+      );
+      expect(res.status).toBe(401);
+    }
+
+    const blockedRes = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        headers: {
+          'x-real-ip': '203.0.113.10',
+          'x-forwarded-for': '198.51.100.250',
+        },
+        body: { identifier: '081399990001', password: 'wrongpassword' },
+      }),
+    );
+    expect(blockedRes.status).toBe(429);
+  });
+
+  it('maintains warung usageStats incrementally on sync upsert/delete without full subcollection scan', async () => {
+    const adminCookie = await loginAsAdmin();
+    const { body: created } = await createWarungViaAdmin(adminCookie, {
+      namaWarung: 'Warung Incremental',
+      nomorWa: '081349281799',
+      password: 'password123',
+    });
+
+    const loginRes = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        body: { identifier: '081349281799', password: 'password123' },
+      }),
+    );
+    const warungCookie = extractCookieHeader(loginRes);
+
+    const syncUpsert = await syncHandler.fetch(
+      makeRequest('/api/sync', {
+        method: 'POST',
+        cookie: warungCookie,
+        body: {
+          items: [
+            {
+              id: 1,
+              entityType: 'pelanggan',
+              entityId: 'p-inc-1',
+              action: 'upsert',
+              createdAt: '2026-12-10T10:00:00.000Z',
+              payload: {
+                idPelanggan: 'p-inc-1',
+                nama: 'Pelanggan Incremental',
+                catatan: '',
+                lastNote: 'Beras 5kg',
+                totalUtang: 65_000,
+                totalBayar: 0,
+                sisaUtang: 65_000,
+                status: 'belum_lunas',
+                lastDate: '2026-12-10T10:00:00.000Z',
+                createdAt: '2026-12-10T10:00:00.000Z',
+                updatedAt: '2026-12-10T10:00:00.000Z',
+              },
+            },
+            {
+              id: 2,
+              entityType: 'transaksi',
+              entityId: 't-inc-1',
+              action: 'upsert',
+              createdAt: '2026-12-10T10:00:00.000Z',
+              payload: {
+                idTransaksi: 't-inc-1',
+                idPelanggan: 'p-inc-1',
+                tipe: 'utang',
+                nominal: 65_000,
+                catatanBarang: 'Beras 5kg',
+                tanggal: '2026-12-10T10:00:00.000Z',
+                createdAt: '2026-12-10T10:00:00.000Z',
+                updatedAt: '2026-12-10T10:00:00.000Z',
+              },
+            },
+          ],
+        },
+      }),
+    );
+    expect(syncUpsert.status).toBe(200);
+
+    const storedAfterUpsert = warungStore.get(created.account.idWarung)?.data.usageStats as {
+      pelangganCount: number;
+      transaksiCount: number;
+      buktiBayarCount: number;
+      estimatedBytes: number;
+    };
+    expect(storedAfterUpsert.pelangganCount).toBe(1);
+    expect(storedAfterUpsert.transaksiCount).toBe(1);
+    expect(storedAfterUpsert.buktiBayarCount).toBe(0);
+    expect(storedAfterUpsert.estimatedBytes).toBeGreaterThan(200);
+
+    // Pull harus menyertakan field lastNote
+    const pullRes = await syncHandler.fetch(
+      makeRequest('/api/sync', { method: 'GET', cookie: warungCookie }),
+    );
+    const pullBody = (await pullRes.json()) as { pelanggan: Array<{ lastNote?: string }> };
+    expect(pullBody.pelanggan[0]?.lastNote).toBe('Beras 5kg');
+
+    // Hapus transaksi -> transaksiCount turun kembali ke 0
+    const syncDelete = await syncHandler.fetch(
+      makeRequest('/api/sync', {
+        method: 'POST',
+        cookie: warungCookie,
+        body: {
+          items: [
+            {
+              id: 3,
+              entityType: 'transaksi',
+              entityId: 't-inc-1',
+              action: 'delete',
+              createdAt: '2026-12-10T10:05:00.000Z',
+              payload: { idTransaksi: 't-inc-1' },
+            },
+          ],
+        },
+      }),
+    );
+    expect(syncDelete.status).toBe(200);
+
+    const storedAfterDelete = warungStore.get(created.account.idWarung)?.data.usageStats as {
+      pelangganCount: number;
+      transaksiCount: number;
+    };
+    expect(storedAfterDelete.pelangganCount).toBe(1);
+    expect(storedAfterDelete.transaksiCount).toBe(0);
   });
 });

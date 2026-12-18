@@ -4,11 +4,28 @@ import {
   type WarungAccountStatus,
   type WarungDoc,
   type WarungQuotaOverride,
+  type WarungUsageStats,
 } from './validation.js';
 
 export const SPARK_PLAN_LIMIT_BYTES = 1024 * 1024 * 1024; // 1 GiB
 const SYSTEM_CONFIG_COLLECTION = 'system_config';
 const STORAGE_QUOTA_DOC_ID = 'storage_quota';
+const STORAGE_QUOTA_CACHE_TTL_MS = 60 * 1000; // 60 detik
+
+interface CachedQuotaEntry {
+  config: StorageQuotaConfig;
+  expiresAt: number;
+}
+
+// WeakMap per instance Firestore: aman terhadap isolasi antar unit test mock,
+// sekaligus efektif di production Vercel karena `getFirestoreDb()` singleton.
+const quotaConfigCache = new WeakMap<Firestore, CachedQuotaEntry>();
+
+export function invalidateStorageQuotaCache(db?: Firestore): void {
+  if (db) {
+    quotaConfigCache.delete(db);
+  }
+}
 
 export interface EffectiveWarungQuota {
   maxPelanggan: number;
@@ -26,8 +43,10 @@ export interface StorageQuotaConfig {
   globalStorageLimitBytes: number;
   warningThresholdPercent: number;
   allowSelfRegister: boolean;
+  maxPendingAccounts: number;
   adminWhatsapp?: string;
   lastStorageAlertAt?: string;
+  lastStorageCheckAt?: string;
   updatedAt?: string;
 }
 
@@ -73,6 +92,7 @@ export const DEFAULT_STORAGE_QUOTA_CONFIG: StorageQuotaConfig = {
   globalStorageLimitBytes: 800 * 1024 * 1024, // 800 MB (margin aman di bawah 1 GiB Spark Plan)
   warningThresholdPercent: 80,
   allowSelfRegister: true,
+  maxPendingAccounts: 15,
 };
 
 function positiveIntOrDefault(value: unknown, fallback: number, min = 0): number {
@@ -89,30 +109,135 @@ export function normalizeQuotaOverride(raw: unknown): WarungQuotaOverride | null
   const candidate = raw as Record<string, unknown>;
   const result: WarungQuotaOverride = {};
 
-  if (typeof candidate.maxPelanggan === 'number' && Number.isInteger(candidate.maxPelanggan) && candidate.maxPelanggan >= 1) {
+  if (
+    typeof candidate.maxPelanggan === 'number' &&
+    Number.isInteger(candidate.maxPelanggan) &&
+    candidate.maxPelanggan >= 1
+  ) {
     result.maxPelanggan = candidate.maxPelanggan;
   }
-  if (typeof candidate.maxTransaksi === 'number' && Number.isInteger(candidate.maxTransaksi) && candidate.maxTransaksi >= 1) {
+  if (
+    typeof candidate.maxTransaksi === 'number' &&
+    Number.isInteger(candidate.maxTransaksi) &&
+    candidate.maxTransaksi >= 1
+  ) {
     result.maxTransaksi = candidate.maxTransaksi;
   }
-  if (typeof candidate.maxBuktiBayar === 'number' && Number.isInteger(candidate.maxBuktiBayar) && candidate.maxBuktiBayar >= 0) {
+  if (
+    typeof candidate.maxBuktiBayar === 'number' &&
+    Number.isInteger(candidate.maxBuktiBayar) &&
+    candidate.maxBuktiBayar >= 0
+  ) {
     result.maxBuktiBayar = candidate.maxBuktiBayar;
   }
-  if (typeof candidate.maxStorageBytes === 'number' && Number.isInteger(candidate.maxStorageBytes) && candidate.maxStorageBytes >= 100_000) {
+  if (
+    typeof candidate.maxStorageBytes === 'number' &&
+    Number.isInteger(candidate.maxStorageBytes) &&
+    candidate.maxStorageBytes >= 100_000
+  ) {
     result.maxStorageBytes = candidate.maxStorageBytes;
   }
 
   return Object.keys(result).length > 0 ? result : null;
 }
 
-export async function getStorageQuotaConfig(db: Firestore): Promise<StorageQuotaConfig> {
+export function normalizeWarungUsageStats(raw: unknown): WarungUsageStats | null {
+  if (!raw || typeof raw !== 'object') {
+    return null;
+  }
+  const candidate = raw as Record<string, unknown>;
+  const pelangganCount = candidate.pelangganCount;
+  const transaksiCount = candidate.transaksiCount;
+  const buktiBayarCount = candidate.buktiBayarCount;
+  const estimatedBytes = candidate.estimatedBytes;
+
+  if (
+    typeof pelangganCount !== 'number' ||
+    !Number.isInteger(pelangganCount) ||
+    pelangganCount < 0 ||
+    typeof transaksiCount !== 'number' ||
+    !Number.isInteger(transaksiCount) ||
+    transaksiCount < 0 ||
+    typeof buktiBayarCount !== 'number' ||
+    !Number.isInteger(buktiBayarCount) ||
+    buktiBayarCount < 0 ||
+    typeof estimatedBytes !== 'number' ||
+    !Number.isFinite(estimatedBytes) ||
+    estimatedBytes < 0
+  ) {
+    return null;
+  }
+
+  return {
+    pelangganCount,
+    transaksiCount,
+    buktiBayarCount,
+    estimatedBytes: Math.round(estimatedBytes),
+    ...(typeof candidate.updatedAt === 'string' && candidate.updatedAt
+      ? { updatedAt: candidate.updatedAt }
+      : {}),
+  };
+}
+
+export function createEmptyWarungUsageStats(
+  warungData: Record<string, unknown>,
+  updatedAt = new Date().toISOString(),
+): WarungUsageStats {
+  const { usageStats: _ignored, ...baseDoc } = warungData;
+  return {
+    pelangganCount: 0,
+    transaksiCount: 0,
+    buktiBayarCount: 0,
+    estimatedBytes: estimateDocumentBytes(baseDoc),
+    updatedAt,
+  };
+}
+
+/**
+ * Menghitung jumlah dokumen dalam koleksi memakai Firestore Aggregation Query `.count().get()`
+ * (hanya 1 read per 1.000 dokumen), dengan fallback `.get().docs.length` untuk mock test.
+ */
+export async function countCollectionDocs(
+  collectionRef: FirebaseFirestore.CollectionReference,
+): Promise<number> {
+  const withCount = collectionRef as FirebaseFirestore.CollectionReference & {
+    count?: () => { get: () => Promise<{ data: () => { count: number } }> };
+  };
+  if (typeof withCount.count === 'function') {
+    const aggSnap = await withCount.count().get();
+    const count = aggSnap.data()?.count;
+    if (typeof count === 'number' && Number.isFinite(count) && count >= 0) {
+      return count;
+    }
+  }
+  const snap = await collectionRef.get();
+  return snap.docs.length;
+}
+
+export async function getStorageQuotaConfig(
+  db: Firestore,
+  options?: { bypassCache?: boolean },
+): Promise<StorageQuotaConfig> {
+  const now = Date.now();
+  if (!options?.bypassCache) {
+    const cached = quotaConfigCache.get(db);
+    if (cached && now < cached.expiresAt) {
+      return { ...cached.config };
+    }
+  }
+
   const snap = await db.collection(SYSTEM_CONFIG_COLLECTION).doc(STORAGE_QUOTA_DOC_ID).get();
   if (!snap.exists) {
-    return { ...DEFAULT_STORAGE_QUOTA_CONFIG };
+    const fallback = { ...DEFAULT_STORAGE_QUOTA_CONFIG };
+    quotaConfigCache.set(db, {
+      config: fallback,
+      expiresAt: now + STORAGE_QUOTA_CACHE_TTL_MS,
+    });
+    return { ...fallback };
   }
 
   const raw = (snap.data() ?? {}) as Record<string, unknown>;
-  return {
+  const resolved: StorageQuotaConfig = {
     maxWarungAccounts: positiveIntOrDefault(
       raw.maxWarungAccounts,
       DEFAULT_STORAGE_QUOTA_CONFIG.maxWarungAccounts,
@@ -152,21 +277,53 @@ export async function getStorageQuotaConfig(db: Firestore): Promise<StorageQuota
       typeof raw.allowSelfRegister === 'boolean'
         ? raw.allowSelfRegister
         : DEFAULT_STORAGE_QUOTA_CONFIG.allowSelfRegister,
+    maxPendingAccounts: positiveIntOrDefault(
+      raw.maxPendingAccounts,
+      DEFAULT_STORAGE_QUOTA_CONFIG.maxPendingAccounts,
+      1,
+    ),
     ...(typeof raw.adminWhatsapp === 'string' && raw.adminWhatsapp.trim().length > 0
       ? { adminWhatsapp: raw.adminWhatsapp.trim() }
       : {}),
     ...(typeof raw.lastStorageAlertAt === 'string' && raw.lastStorageAlertAt.trim().length > 0
       ? { lastStorageAlertAt: raw.lastStorageAlertAt.trim() }
       : {}),
+    ...(typeof raw.lastStorageCheckAt === 'string' && raw.lastStorageCheckAt.trim().length > 0
+      ? { lastStorageCheckAt: raw.lastStorageCheckAt.trim() }
+      : {}),
     ...(typeof raw.updatedAt === 'string' ? { updatedAt: raw.updatedAt } : {}),
   };
+
+  quotaConfigCache.set(db, {
+    config: resolved,
+    expiresAt: now + STORAGE_QUOTA_CACHE_TTL_MS,
+  });
+  return { ...resolved };
 }
 
 export async function markStorageAlertSent(db: Firestore, isoTimestamp: string): Promise<void> {
   await db
     .collection(SYSTEM_CONFIG_COLLECTION)
     .doc(STORAGE_QUOTA_DOC_ID)
-    .set({ lastStorageAlertAt: isoTimestamp }, { merge: true });
+    .set(
+      {
+        lastStorageAlertAt: isoTimestamp,
+        lastStorageCheckAt: isoTimestamp,
+      },
+      { merge: true },
+    );
+  invalidateStorageQuotaCache(db);
+}
+
+export async function markStorageCheckCompleted(
+  db: Firestore,
+  isoTimestamp: string,
+): Promise<void> {
+  await db
+    .collection(SYSTEM_CONFIG_COLLECTION)
+    .doc(STORAGE_QUOTA_DOC_ID)
+    .set({ lastStorageCheckAt: isoTimestamp }, { merge: true });
+  invalidateStorageQuotaCache(db);
 }
 
 export async function saveStorageQuotaConfig(
@@ -175,7 +332,7 @@ export async function saveStorageQuotaConfig(
     adminWhatsapp?: string | null;
   },
 ): Promise<StorageQuotaConfig> {
-  const current = await getStorageQuotaConfig(db);
+  const current = await getStorageQuotaConfig(db, { bypassCache: true });
   const updatedAt = new Date().toISOString();
   const { adminWhatsapp: rawAdminWa, ...restPatch } = patch;
   const nextConfig: StorageQuotaConfig = {
@@ -198,7 +355,11 @@ export async function saveStorageQuotaConfig(
     .doc(STORAGE_QUOTA_DOC_ID)
     .set(nextConfig);
 
-  return nextConfig;
+  quotaConfigCache.set(db, {
+    config: nextConfig,
+    expiresAt: Date.now() + STORAGE_QUOTA_CACHE_TTL_MS,
+  });
+  return { ...nextConfig };
 }
 
 export function estimateDocumentBytes(docData: Record<string, unknown>): number {
@@ -221,19 +382,23 @@ export function resolveEffectiveWarungQuota(
   };
 }
 
-export async function computeWarungSummary(
+/**
+ * Menghitung ulang statistik pemakaian 1 warung secara penuh (1× lazy backfill untuk warung lama
+ * atau pasca purge foto lama) lalu menyimpannya ke `warung/{idWarung}.usageStats`.
+ */
+export async function recalculateAndPersistWarungUsageStats(
   db: Firestore,
   idWarung: string,
   warungData: Partial<WarungDoc>,
-  config: StorageQuotaConfig,
-): Promise<AdminWarungSummary> {
+): Promise<WarungUsageStats> {
   const warungRef = db.collection('warung').doc(idWarung);
   const [pelangganSnap, transaksiSnap] = await Promise.all([
     warungRef.collection('pelanggan').get(),
     warungRef.collection('transaksi').get(),
   ]);
 
-  let estimatedBytes = estimateDocumentBytes(warungData as Record<string, unknown>);
+  const { usageStats: _ignored, ...baseWarung } = warungData as Record<string, unknown>;
+  let estimatedBytes = estimateDocumentBytes(baseWarung);
   for (const doc of pelangganSnap.docs) {
     estimatedBytes += estimateDocumentBytes(doc.data() as Record<string, unknown>);
   }
@@ -246,6 +411,33 @@ export async function computeWarungSummary(
       buktiBayarCount += 1;
     }
   }
+
+  const stats: WarungUsageStats = {
+    pelangganCount: pelangganSnap.docs.length,
+    transaksiCount: transaksiSnap.docs.length,
+    buktiBayarCount,
+    estimatedBytes,
+    updatedAt: new Date().toISOString(),
+  };
+
+  try {
+    await warungRef.set({ usageStats: stats }, { merge: true });
+  } catch {
+    // Abaikan jika gagal backfill (mis. dokumen sedang dihapus); statistik tetap dikembalikan.
+  }
+
+  return stats;
+}
+
+export async function computeWarungSummary(
+  db: Firestore,
+  idWarung: string,
+  warungData: Partial<WarungDoc>,
+  config: StorageQuotaConfig,
+): Promise<AdminWarungSummary> {
+  const existingStats = normalizeWarungUsageStats(warungData.usageStats);
+  const stats =
+    existingStats ?? (await recalculateAndPersistWarungUsageStats(db, idWarung, warungData));
 
   const quotaOverride = normalizeQuotaOverride(warungData.quotaOverride);
   const effectiveQuota = resolveEffectiveWarungQuota(config, quotaOverride);
@@ -263,10 +455,10 @@ export async function computeWarungSummary(
     isActive: accountStatus === 'active',
     accountStatus,
     ...(typeof warungData.approvedAt === 'string' ? { approvedAt: warungData.approvedAt } : {}),
-    pelangganCount: pelangganSnap.docs.length,
-    transaksiCount: transaksiSnap.docs.length,
-    buktiBayarCount,
-    estimatedBytes,
+    pelangganCount: stats.pelangganCount,
+    transaksiCount: stats.transaksiCount,
+    buktiBayarCount: stats.buktiBayarCount,
+    estimatedBytes: stats.estimatedBytes,
     quotaOverride,
     effectiveQuota,
     ...(typeof warungData.createdAt === 'string' ? { createdAt: warungData.createdAt } : {}),
@@ -303,7 +495,9 @@ export async function computeAdminStorageOverview(db: Firestore): Promise<AdminS
   }
 
   const usagePercent = Number(
-    Math.min(100, (totalEstimatedBytes / Math.max(1, config.globalStorageLimitBytes)) * 100).toFixed(2),
+    Math.min(100, (totalEstimatedBytes / Math.max(1, config.globalStorageLimitBytes)) * 100).toFixed(
+      2,
+    ),
   );
   const status: 'normal' | 'warning' | 'critical' =
     totalEstimatedBytes >= config.globalStorageLimitBytes || usagePercent >= 95

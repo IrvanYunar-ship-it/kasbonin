@@ -1,3 +1,4 @@
+import { DEFAULT_API_TIMEOUT_MS, fetchWithTimeout } from '../../services/httpClient';
 import type {
   ApiErrorCode,
   ApiErrorResponse,
@@ -34,12 +35,16 @@ async function requestAuthJson<TRes>(
 
   let response: Response;
   try {
-    response = await fetch(url, {
-      method,
-      credentials: 'include',
-      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
+    response = await fetchWithTimeout(
+      url,
+      {
+        method,
+        credentials: 'include',
+        headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      },
+      DEFAULT_API_TIMEOUT_MS,
+    );
   } catch {
     throw new AuthApiError(
       'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.',

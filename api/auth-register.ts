@@ -14,8 +14,14 @@ import {
   jsonResponse,
   jsonWithCookie,
   methodNotAllowedResponse,
+  verifySameOriginMutation,
 } from './_lib/http.js';
-import { getStorageQuotaConfig } from './_lib/storageQuota.js';
+import { createIpRateLimiter, getClientIp } from './_lib/rateLimit.js';
+import {
+  countCollectionDocs,
+  createEmptyWarungUsageStats,
+  getStorageQuotaConfig,
+} from './_lib/storageQuota.js';
 import { notifyAdminWarungRegistered } from './_lib/telegram.js';
 import {
   authRegisterSchema,
@@ -28,65 +34,16 @@ import {
   createWarungAccountAtomic,
 } from './_lib/warungPhones.js';
 
-const REGISTER_WINDOW_MS = 10 * 60 * 1000; // 10 menit
-const MAX_REGISTER_ATTEMPTS_PER_IP = 5;
-const MAX_TRACKED_IPS = 500;
-
-interface RegisterAttemptEntry {
-  count: number;
-  resetAt: number;
-}
-
-const registerAttemptsByIp = new Map<string, RegisterAttemptEntry>();
+const registerRateLimiter = createIpRateLimiter({
+  windowMs: 10 * 60 * 1000, // 10 menit
+  maxAttempts: 5,
+});
 
 export function resetRegisterRateLimitForTests(): void {
-  registerAttemptsByIp.clear();
+  registerRateLimiter.reset();
 }
 
-function getClientIp(req: Request): string {
-  const forwarded = req.headers.get('x-forwarded-for');
-  if (forwarded) {
-    const first = forwarded.split(',')[0]?.trim();
-    if (first) return first;
-  }
-  const realIp = req.headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp;
-  return 'unknown';
-}
-
-function pruneExpiredRateLimits(nowMs: number): void {
-  if (registerAttemptsByIp.size <= MAX_TRACKED_IPS) {
-    return;
-  }
-  for (const [ip, entry] of registerAttemptsByIp.entries()) {
-    if (nowMs >= entry.resetAt) {
-      registerAttemptsByIp.delete(ip);
-    }
-  }
-}
-
-function isIpRateLimited(ip: string, nowMs: number): boolean {
-  pruneExpiredRateLimits(nowMs);
-  const entry = registerAttemptsByIp.get(ip);
-  if (!entry) return false;
-  if (nowMs >= entry.resetAt) {
-    registerAttemptsByIp.delete(ip);
-    return false;
-  }
-  return entry.count >= MAX_REGISTER_ATTEMPTS_PER_IP;
-}
-
-function recordRegisterAttempt(ip: string, nowMs: number): void {
-  const current = registerAttemptsByIp.get(ip);
-  if (!current || nowMs >= current.resetAt) {
-    registerAttemptsByIp.set(ip, {
-      count: 1,
-      resetAt: nowMs + REGISTER_WINDOW_MS,
-    });
-    return;
-  }
-  current.count += 1;
-}
+const PUBLIC_REGISTER_STATUS_CACHE = 'public, s-maxage=30, stale-while-revalidate=60';
 
 /**
  * GET /api/auth-register — Status publik ringan pendaftaran mandiri (tanpa membocorkan info sensitif).
@@ -99,24 +56,32 @@ export default {
       return methodNotAllowedResponse(['GET', 'POST']);
     }
 
+    const originError = verifySameOriginMutation(req);
+    if (originError) {
+      return originError;
+    }
+
     try {
       const db = getFirestoreDb();
       const config = await getStorageQuotaConfig(db);
 
       if (req.method === 'GET') {
         if (!config.allowSelfRegister) {
-          return jsonResponse({ allowSelfRegister: false, quotaFull: false }, { status: 200 });
+          return jsonResponse(
+            { allowSelfRegister: false, quotaFull: false },
+            { status: 200, headers: { 'Cache-Control': PUBLIC_REGISTER_STATUS_CACHE } },
+          );
         }
 
-        const warungSnap = await db.collection('warung').get();
-        const quotaFull = warungSnap.docs.length >= config.maxWarungAccounts;
+        const totalWarungs = await countCollectionDocs(db.collection('warung'));
+        const quotaFull = totalWarungs >= config.maxWarungAccounts;
 
         return jsonResponse(
           {
             allowSelfRegister: true,
             quotaFull,
           },
-          { status: 200 },
+          { status: 200, headers: { 'Cache-Control': PUBLIC_REGISTER_STATUS_CACHE } },
         );
       }
 
@@ -131,7 +96,7 @@ export default {
 
       const clientIp = getClientIp(req);
       const nowMs = Date.now();
-      if (isIpRateLimited(clientIp, nowMs)) {
+      if (registerRateLimiter.isLimited(clientIp, nowMs)) {
         return errorResponse(
           'Terlalu banyak percobaan pendaftaran. Coba lagi dalam beberapa menit.',
           429,
@@ -150,10 +115,10 @@ export default {
         return errorResponse('Permintaan pendaftaran tidak valid.', 400);
       }
 
-      recordRegisterAttempt(clientIp, nowMs);
+      registerRateLimiter.recordAttempt(clientIp, nowMs);
 
-      const warungSnap = await db.collection('warung').get();
-      if (warungSnap.docs.length >= config.maxWarungAccounts) {
+      const totalWarungs = await countCollectionDocs(db.collection('warung'));
+      if (totalWarungs >= config.maxWarungAccounts) {
         return errorResponse(
           'Kapasitas akun warung sedang penuh. Silakan hubungi Admin Kasbonin.',
           409,
@@ -168,7 +133,7 @@ export default {
       const nowIso = new Date(nowMs).toISOString();
       const passwordHash = await hashSecret(parsed.data.password);
 
-      const docData: WarungDoc = {
+      const baseDocData: WarungDoc = {
         namaWarung,
         namaWarungKey: toNamaWarungKey(namaWarung),
         nomorWa,
@@ -180,6 +145,13 @@ export default {
         sessionVersion: 1,
         createdAt: nowIso,
         updatedAt: nowIso,
+      };
+      const docData: WarungDoc = {
+        ...baseDocData,
+        usageStats: createEmptyWarungUsageStats(
+          baseDocData as unknown as Record<string, unknown>,
+          nowIso,
+        ),
       };
 
       try {

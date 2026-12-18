@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ArrowUpRight, CalendarClock, Check } from 'lucide-react';
 import { AvatarSquircle, Badge, pickAvatarTone } from '../../components/ui';
 import { formatRupiah, hitungStatusTenggatDenda } from '../../services/saldo';
@@ -16,7 +17,7 @@ export interface PelangganRowProps {
   onLongPress?: (pelanggan: Pelanggan) => void;
 }
 
-export function PelangganRow({
+export const PelangganRow = memo(function PelangganRow({
   pelanggan,
   latestNote,
   selectionMode = false,
@@ -175,4 +176,4 @@ export function PelangganRow({
       {content}
     </div>
   );
-}
+});

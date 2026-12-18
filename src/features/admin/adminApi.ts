@@ -1,3 +1,4 @@
+import { fetchWithTimeout, SYNC_API_TIMEOUT_MS } from '../../services/httpClient';
 import type {
   AdminAccountsListResponse,
   AdminCreateWarungRequest,
@@ -38,12 +39,16 @@ async function requestAdminJson<TRes>(
 
   let response: Response;
   try {
-    response = await fetch(url, {
-      method,
-      credentials: 'include',
-      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
+    response = await fetchWithTimeout(
+      url,
+      {
+        method,
+        credentials: 'include',
+        headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      },
+      SYNC_API_TIMEOUT_MS,
+    );
   } catch {
     throw new AdminApiError('Tidak dapat terhubung ke server. Periksa koneksi internet Anda.', 0);
   }
@@ -105,17 +110,27 @@ export async function purgeOldProofs(
   return requestAdminJson<AdminPurgeProofsResponse>('/api/admin-storage', 'POST', payload);
 }
 
+const INT_FORMATTER = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
+const DEC2_FORMATTER = new Intl.NumberFormat('id-ID', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+const DEC1_FORMATTER = new Intl.NumberFormat('id-ID', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
 export function formatStorageBytes(bytes: number): string {
   const safe = Math.max(0, Number.isFinite(bytes) ? bytes : 0);
   const mb = safe / (1024 * 1024);
   if (mb >= 100) {
-    return `${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(mb)} MB`;
+    return `${INT_FORMATTER.format(mb)} MB`;
   }
   if (mb >= 1) {
-    return `${new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(mb)} MB`;
+    return `${DEC2_FORMATTER.format(mb)} MB`;
   }
   const kb = Math.round(safe / 1024);
-  return `${new Intl.NumberFormat('id-ID').format(kb)} KB`;
+  return `${INT_FORMATTER.format(kb)} KB`;
 }
 
 export function formatUsagePercent(percent: number): string {
@@ -123,8 +138,5 @@ export function formatUsagePercent(percent: number): string {
   if (safe > 0 && safe < 0.01) {
     return '<0,01%';
   }
-  return `${new Intl.NumberFormat('id-ID', {
-    minimumFractionDigits: safe < 10 ? 2 : 1,
-    maximumFractionDigits: safe < 10 ? 2 : 1,
-  }).format(safe)}%`;
+  return `${(safe < 10 ? DEC2_FORMATTER : DEC1_FORMATTER).format(safe)}%`;
 }

@@ -2,10 +2,13 @@ import type { Firestore } from 'firebase-admin/firestore';
 import {
   computeAdminStorageOverview,
   markStorageAlertSent,
+  markStorageCheckCompleted,
   type StorageQuotaConfig,
 } from './storageQuota.js';
 
 export const STORAGE_ALERT_COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24 jam
+export const STORAGE_CHECK_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6 jam
+export const STORAGE_CHECK_BYPASS_DELTA_BYTES = 50 * 1024; // 50 KB lonjakan per sync -> tetap cek
 const TELEGRAM_REQUEST_TIMEOUT_MS = 4_000;
 
 function getTelegramCredentials(): { token: string; chatId: string } | null {
@@ -91,6 +94,7 @@ export async function maybeNotifyAdminStorageWarning(
   db: Firestore,
   config: StorageQuotaConfig,
   nowMs = Date.now(),
+  addedBytes = 0,
 ): Promise<boolean> {
   if (!isTelegramConfigured()) {
     return false;
@@ -103,9 +107,18 @@ export async function maybeNotifyAdminStorageWarning(
     }
   }
 
+  if (config.lastStorageCheckAt && addedBytes < STORAGE_CHECK_BYPASS_DELTA_BYTES) {
+    const lastCheckMs = Date.parse(config.lastStorageCheckAt);
+    if (Number.isFinite(lastCheckMs) && nowMs - lastCheckMs < STORAGE_CHECK_COOLDOWN_MS) {
+      return false;
+    }
+  }
+
   try {
+    const nowIso = new Date(nowMs).toISOString();
     const overview = await computeAdminStorageOverview(db);
     if (overview.usagePercent < overview.config.warningThresholdPercent) {
+      await markStorageCheckCompleted(db, nowIso);
       return false;
     }
 
@@ -120,7 +133,9 @@ export async function maybeNotifyAdminStorageWarning(
 
     const sent = await sendTelegramMessage(lines.join('\n'));
     if (sent) {
-      await markStorageAlertSent(db, new Date(nowMs).toISOString());
+      await markStorageAlertSent(db, nowIso);
+    } else {
+      await markStorageCheckCompleted(db, nowIso);
     }
     return sent;
   } catch {

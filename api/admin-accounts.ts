@@ -13,9 +13,12 @@ import {
   handleUnexpectedError,
   jsonResponse,
   methodNotAllowedResponse,
+  verifySameOriginMutation,
 } from './_lib/http.js';
 import {
   computeWarungSummary,
+  countCollectionDocs,
+  createEmptyWarungUsageStats,
   getStorageQuotaConfig,
   normalizeQuotaOverride,
 } from './_lib/storageQuota.js';
@@ -77,6 +80,11 @@ export default {
       return methodNotAllowedResponse(['GET', 'POST', 'PATCH', 'DELETE']);
     }
 
+    const originError = verifySameOriginMutation(req);
+    if (originError) {
+      return originError;
+    }
+
     const session = await requireSession(req);
     if (!session) {
       return errorResponse('Sesi tidak aktif. Silakan masuk kembali.', 401);
@@ -131,8 +139,8 @@ export default {
           return parsed.response;
         }
 
-        const existingWarungs = await db.collection('warung').get();
-        if (existingWarungs.docs.length >= config.maxWarungAccounts) {
+        const existingWarungCount = await countCollectionDocs(db.collection('warung'));
+        if (existingWarungCount >= config.maxWarungAccounts) {
           return errorResponse(
             `Batas maksimal akun warung (${config.maxWarungAccounts}) telah tercapai.`,
             409,
@@ -146,7 +154,7 @@ export default {
         const passwordHash = await hashSecret(parsed.data.password);
         const quotaOverride = normalizeQuotaOverride(parsed.data.quotaOverride);
 
-        const docData: WarungDoc = {
+        const baseDocData: WarungDoc = {
           namaWarung,
           namaWarungKey: toNamaWarungKey(namaWarung),
           nomorWa,
@@ -159,6 +167,13 @@ export default {
           sessionVersion: 1,
           createdAt: now,
           updatedAt: now,
+        };
+        const docData: WarungDoc = {
+          ...baseDocData,
+          usageStats: createEmptyWarungUsageStats(
+            baseDocData as unknown as Record<string, unknown>,
+            now,
+          ),
         };
 
         try {
@@ -265,7 +280,10 @@ export default {
       }
 
       if ('action' in parsed.data) {
-        const warungSnap = await db.collection('warung').get();
+        const warungSnap = await db
+          .collection('warung')
+          .where('accountStatus', '==', 'pending')
+          .get();
         let deletedCount = 0;
 
         for (const doc of warungSnap.docs) {

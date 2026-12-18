@@ -1,8 +1,34 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { version as appVersion } from './package.json';
+
+const UNUSED_JSPDF_OPTIONAL_DEPS = new Set(['html2canvas', 'canvg', 'dompurify']);
+
+/**
+ * jsPDF memiliki dynamic import internal untuk fitur `.html()` & `.svg()` (`html2canvas`, `canvg`, `dompurify`)
+ * yang tidak digunakan di Kasbonin (kita hanya memakai primitive vector/text PDF).
+ * Stub ringan ini memangkas ~394 KB chunk tidak terpakai dari bundle produksi & PWA precache.
+ */
+function stubUnusedJspdfOptionalDeps(): Plugin {
+  return {
+    name: 'stub-unused-jspdf-optional-deps',
+    enforce: 'pre',
+    resolveId(source) {
+      if (UNUSED_JSPDF_OPTIONAL_DEPS.has(source)) {
+        return `\0kasbonin-stub:${source}`;
+      }
+      return null;
+    },
+    load(id) {
+      if (id.startsWith('\0kasbonin-stub:')) {
+        return 'export default {}; export const Canvg = {};';
+      }
+      return null;
+    },
+  };
+}
 
 export default defineConfig({
   define: {
@@ -40,6 +66,7 @@ export default defineConfig({
     },
   },
   plugins: [
+    stubUnusedJspdfOptionalDeps(),
     react(),
     tailwindcss(),
     VitePWA({
@@ -119,8 +146,20 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        globIgnores: ['**/assets/admin-*.js', '**/assets/vendor-pdf-*.js'],
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
+          {
+            urlPattern: /\/assets\/(admin|vendor-pdf)-.*\.js$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'kasbonin-optional-chunks',
+              expiration: {
+                maxEntries: 10,
+                maxAgeSeconds: 60 * 60 * 24 * 90,
+              },
+            },
+          },
           {
             urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
             handler: 'CacheFirst',

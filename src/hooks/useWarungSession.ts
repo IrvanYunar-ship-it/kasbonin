@@ -6,6 +6,7 @@ import {
   localDb,
   SESSION_META_KEYS,
 } from '../db/localDb';
+import { DEFAULT_API_TIMEOUT_MS, fetchWithTimeout } from '../services/httpClient';
 import { ubahNamaWarungLokal } from '../services/kasbonService';
 import { syncManager } from '../services/syncManager';
 import type { AuthMeGetResponse } from '../types/api';
@@ -37,6 +38,25 @@ function parseWarungSessionValue(rawValue?: string): WarungSession | null {
     return null;
   } catch {
     return null;
+  }
+}
+
+let persistentStorageRequested = false;
+
+function requestPersistentStorageSilently(): void {
+  if (persistentStorageRequested || typeof navigator === 'undefined') {
+    return;
+  }
+  persistentStorageRequested = true;
+  try {
+    const storageManager = navigator.storage;
+    if (storageManager && typeof storageManager.persist === 'function') {
+      void storageManager.persist().catch(() => {
+        // Abaikan bila browser menolak atau tidak mendukung persistent storage
+      });
+    }
+  } catch {
+    // Abaikan error lingkungan non-standar
   }
 }
 
@@ -130,6 +150,7 @@ export function useWarungSession() {
       },
     );
     setSessionState(normalized);
+    requestPersistentStorageSilently();
   }, []);
 
   const setAdminSession = useCallback((nextAdmin: AdminSession) => {
@@ -163,10 +184,14 @@ export function useWarungSession() {
     if (pendingLogout?.value === '1') {
       if (syncManager.cekKoneksi()) {
         try {
-          await fetch('/api/auth-logout', {
-            method: 'POST',
-            credentials: 'include',
-          });
+          await fetchWithTimeout(
+            '/api/auth-logout',
+            {
+              method: 'POST',
+              credentials: 'include',
+            },
+            DEFAULT_API_TIMEOUT_MS,
+          );
           await localDb.sessionMeta.delete(SESSION_META_KEYS.PENDING_LOGOUT);
         } catch {
           // Pertahankan penanda agar tetap coba logout saat jaringan tersedia
@@ -184,10 +209,14 @@ export function useWarungSession() {
     }
 
     try {
-      const response = await fetch('/api/auth-me', {
-        method: 'GET',
-        credentials: 'include',
-      });
+      const response = await fetchWithTimeout(
+        '/api/auth-me',
+        {
+          method: 'GET',
+          credentials: 'include',
+        },
+        DEFAULT_API_TIMEOUT_MS,
+      );
 
       if (response.status === 401 || response.status === 403) {
         if (localSession) {
@@ -257,13 +286,28 @@ export function useWarungSession() {
     let active = true;
 
     async function init() {
+      let showedLocalImmediately = false;
       try {
+        // Stale-While-Revalidate offline-first: tampilkan sesi lokal instan (<50ms)
+        // lalu verifikasi /api/auth-me secara paralel di background.
+        const [pendingLogout, localSession] = await Promise.all([
+          localDb.sessionMeta.get(SESSION_META_KEYS.PENDING_LOGOUT),
+          readLocalWarungSession(),
+        ]);
+
+        if (active && pendingLogout?.value !== '1' && localSession) {
+          setSessionState(localSession);
+          setIsLoading(false);
+          showedLocalImmediately = true;
+          requestPersistentStorageSilently();
+        }
+
         const loaded = await refreshSession();
         if (active) {
           setSessionState(loaded);
         }
       } finally {
-        if (active) {
+        if (active && !showedLocalImmediately) {
           setIsLoading(false);
         }
       }

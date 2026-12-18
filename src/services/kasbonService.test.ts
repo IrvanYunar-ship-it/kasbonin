@@ -532,5 +532,32 @@ describe('kasbonService', () => {
     });
     expect(edited.transaksi.buktiBayarDataUrl).toBeUndefined();
   });
+
+  it('maintains Pelanggan.lastNote automatically across create, bayar, edit, and delete', async () => {
+    const created = await catatKasbonPelangganBaru({
+      idWarung: 'warung-1',
+      namaPelanggan: 'Pelanggan Note',
+      nominal: 25_000,
+      catatanBarang: 'Kopi & Gula',
+      tanggal: '2026-12-10T10:00:00.000Z',
+    });
+    expect(created.pelanggan.lastNote).toBe('Kopi & Gula');
+
+    const paid = await catatTransaksi({
+      idWarung: 'warung-1',
+      idPelanggan: created.pelanggan.idPelanggan,
+      tipe: 'bayar',
+      nominal: 10_000,
+      catatanBarang: 'Cicil transfer',
+      tanggal: '2026-12-11T10:00:00.000Z',
+    });
+    expect(paid.pelanggan.lastNote).toBe('Bayar · Cicil transfer');
+
+    const deletedLatest = await hapusTransaksi(paid.transaksi.idTransaksi);
+    expect(deletedLatest.pelanggan.lastNote).toBe('Kopi & Gula');
+
+    const deletedAll = await hapusTransaksi(created.transaksi.idTransaksi);
+    expect(deletedAll.pelanggan.lastNote).toBeUndefined();
+  });
 });
 

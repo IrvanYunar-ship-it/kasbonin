@@ -1,23 +1,14 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AppShell } from './components/layout';
-import { AppLogo, ToastViewport } from './components/ui';
-import { AuthFlow, logoutWarung } from './features/auth';
-import {
-  BerandaScreen,
-  DetailPelangganScreen,
-  PilihPelangganSheet,
-} from './features/pelanggan';
+import { AppLogo, ErrorBoundary, ToastViewport } from './components/ui';
+import { logoutWarung } from './features/auth/authApi';
+import { BerandaScreen } from './features/pelanggan/BerandaScreen';
 import {
   AboutAppModal,
   LogoutConfirmDialog,
   SidebarDrawer,
 } from './features/settings';
-import {
-  BayarCicilScreen,
-  CatatKasbonScreen,
-  EditTransaksiModal,
-  type DraftPelangganBaru,
-} from './features/transaksi';
+import type { DraftPelangganBaru } from './features/transaksi';
 import {
   ToastProvider,
   initPwaInstallListeners,
@@ -32,8 +23,36 @@ import {
 } from './hooks';
 import { syncManager } from './services/syncManager';
 import type { AuthLoginResponse } from './types/api';
-import type { AppSession, Pelanggan, Transaksi, WarungSession } from './types/domain';
+import type { Pelanggan, Transaksi, WarungSession } from './types/domain';
 
+const AuthFlow = lazy(() =>
+  import('./features/auth/AuthFlow').then((m) => ({ default: m.AuthFlow })),
+);
+const DetailPelangganScreen = lazy(() =>
+  import('./features/pelanggan/DetailPelangganScreen').then((m) => ({
+    default: m.DetailPelangganScreen,
+  })),
+);
+const PilihPelangganSheet = lazy(() =>
+  import('./features/pelanggan/PilihPelangganSheet').then((m) => ({
+    default: m.PilihPelangganSheet,
+  })),
+);
+const CatatKasbonScreen = lazy(() =>
+  import('./features/transaksi/CatatKasbonScreen').then((m) => ({
+    default: m.CatatKasbonScreen,
+  })),
+);
+const BayarCicilScreen = lazy(() =>
+  import('./features/transaksi/BayarCicilScreen').then((m) => ({
+    default: m.BayarCicilScreen,
+  })),
+);
+const EditTransaksiModal = lazy(() =>
+  import('./features/transaksi/EditTransaksiModal').then((m) => ({
+    default: m.EditTransaksiModal,
+  })),
+);
 const RekapMingguanScreen = lazy(() =>
   import('./features/rekap').then((m) => ({ default: m.RekapMingguanScreen })),
 );
@@ -116,7 +135,6 @@ interface AuthenticatedWorkspaceProps {
   adminWhatsapp: string | null;
   onSetSession: (nextSession: WarungSession) => Promise<void>;
   onUpdateNamaWarung: (namaWarung: string) => Promise<WarungSession | null>;
-  onRefreshSession: () => Promise<AppSession | null>;
   onClearSession: (options?: { markPendingLogout?: boolean }) => Promise<void>;
   onExpireSession: () => Promise<{ preservedOfflineData: boolean; pendingCount: number }>;
 }
@@ -126,7 +144,6 @@ function AuthenticatedWorkspace({
   adminWhatsapp,
   onSetSession,
   onUpdateNamaWarung,
-  onRefreshSession,
   onClearSession,
   onExpireSession,
 }: AuthenticatedWorkspaceProps) {
@@ -436,15 +453,6 @@ function AuthenticatedWorkspace({
         );
         return;
       }
-
-      const refreshed = await onRefreshSession();
-      if (!refreshed && syncManager.cekKoneksi()) {
-        clearToasts();
-        showToast({
-          message: 'Sesi berakhir. Silakan masuk kembali.',
-          tone: 'info',
-        });
-      }
     }
 
     void handleReconnect();
@@ -452,10 +460,8 @@ function AuthenticatedWorkspace({
       active = false;
     };
   }, [
-    clearToasts,
     handleSessionExpired,
     isOnline,
-    onRefreshSession,
     pullCloud,
     runPushSync,
     showToast,
@@ -698,24 +704,32 @@ function AuthenticatedWorkspace({
         )}
       </Suspense>
 
-      <PilihPelangganSheet
-        open={pilihPelangganOpen}
-        idWarung={session.idWarung}
-        onClose={() => setPilihPelangganOpen(false)}
-        onSelectExisting={(pelanggan) =>
-          navigateTo({ name: 'catat-kasbon', idPelanggan: pelanggan.idPelanggan })
-        }
-        onCreateNewDraft={(draftPelanggan) =>
-          navigateTo({ name: 'catat-kasbon-baru', draftPelanggan })
-        }
-      />
+      {pilihPelangganOpen ? (
+        <Suspense fallback={null}>
+          <PilihPelangganSheet
+            open={pilihPelangganOpen}
+            idWarung={session.idWarung}
+            onClose={() => setPilihPelangganOpen(false)}
+            onSelectExisting={(pelanggan) =>
+              navigateTo({ name: 'catat-kasbon', idPelanggan: pelanggan.idPelanggan })
+            }
+            onCreateNewDraft={(draftPelanggan) =>
+              navigateTo({ name: 'catat-kasbon-baru', draftPelanggan })
+            }
+          />
+        </Suspense>
+      ) : null}
 
-      <EditTransaksiModal
-        open={editingTxState !== null}
-        transaksi={editingTxState?.transaksi ?? null}
-        pelanggan={editingTxState?.pelanggan ?? null}
-        onClose={() => setEditingTxState(null)}
-      />
+      {editingTxState !== null ? (
+        <Suspense fallback={null}>
+          <EditTransaksiModal
+            open
+            transaksi={editingTxState.transaksi}
+            pelanggan={editingTxState.pelanggan}
+            onClose={() => setEditingTxState(null)}
+          />
+        </Suspense>
+      ) : null}
 
       <SidebarDrawer
         open={sidebarOpen}
@@ -826,7 +840,9 @@ function KasboninRoot() {
           </div>
         </AppShell>
       ) : !isAuthenticated || !session ? (
-        <AuthFlow onAuthenticated={handleAuthenticated} />
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <AuthFlow onAuthenticated={handleAuthenticated} />
+        </Suspense>
       ) : isAdminSession(session) ? (
         <Suspense fallback={<AdminLoadingFallback />}>
           <AdminWorkspace
@@ -841,7 +857,6 @@ function KasboninRoot() {
           adminWhatsapp={adminWhatsapp}
           onSetSession={setSession}
           onUpdateNamaWarung={updateNamaWarung}
-          onRefreshSession={refreshSession}
           onClearSession={clearSession}
           onExpireSession={expireSession}
         />
@@ -854,9 +869,11 @@ function KasboninRoot() {
 
 export function App() {
   return (
-    <ToastProvider>
-      <KasboninRoot />
-    </ToastProvider>
+    <ErrorBoundary>
+      <ToastProvider>
+        <KasboninRoot />
+      </ToastProvider>
+    </ErrorBoundary>
   );
 }
 

@@ -62,9 +62,11 @@ export function hitungUlangSaldo(
   };
 }
 
+const ID_NUMBER_FORMATTER = new Intl.NumberFormat('id-ID');
+
 export function formatRupiah(amount: number): string {
   const safeAmount = Math.max(0, Math.round(amount));
-  const formatted = new Intl.NumberFormat('id-ID').format(safeAmount);
+  const formatted = ID_NUMBER_FORMATTER.format(safeAmount);
   return `Rp ${formatted}`;
 }
 

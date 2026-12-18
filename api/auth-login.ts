@@ -14,7 +14,9 @@ import {
   handleUnexpectedError,
   jsonWithCookie,
   methodNotAllowedResponse,
+  verifySameOriginMutation,
 } from './_lib/http.js';
+import { createIpRateLimiter, getClientIp } from './_lib/rateLimit.js';
 import {
   authLoginSchema,
   normalizeNomorWa,
@@ -26,6 +28,15 @@ import {
 
 const GENERIC_LOGIN_ERROR = 'Nomor HP / username atau password salah.';
 
+const loginRateLimiter = createIpRateLimiter({
+  windowMs: 10 * 60 * 1000, // 10 menit
+  maxAttempts: 15,
+});
+
+export function resetLoginRateLimitForTests(): void {
+  loginRateLimiter.reset();
+}
+
 /**
  * POST /api/auth-login — Verifikasi kredensial Admin (Username + Password via env)
  * atau Warung (Nomor HP + Password via Firestore) & set cookie JWT HttpOnly.
@@ -36,10 +47,28 @@ export default {
       return methodNotAllowedResponse(['POST']);
     }
 
+    const originError = verifySameOriginMutation(req);
+    if (originError) {
+      return originError;
+    }
+
+    const clientIp = getClientIp(req);
+    const nowMs = Date.now();
+    if (loginRateLimiter.isLimited(clientIp, nowMs)) {
+      return errorResponse(
+        'Terlalu banyak percobaan masuk. Coba lagi dalam beberapa menit.',
+        429,
+        undefined,
+        'rate_limited',
+      );
+    }
+
     const parsed = await parseJsonBody(req, authLoginSchema);
     if (!parsed.ok) {
       return parsed.response;
     }
+
+    loginRateLimiter.recordAttempt(clientIp, nowMs);
 
     try {
       const adminMatch = verifyAdminCredentials(parsed.data.identifier, parsed.data.password);

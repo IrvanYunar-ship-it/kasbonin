@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowDownLeft,
@@ -82,45 +82,6 @@ export function BerandaScreen({
   const isLoadingPelanggan = rawPelangganList === undefined;
   const pelangganList = useMemo(() => rawPelangganList ?? [], [rawPelangganList]);
 
-  const transaksiList = useLiveQuery(
-    () => localDb.transaksi.where('idWarung').equals(session.idWarung).toArray(),
-    [session.idWarung],
-    [],
-  );
-
-  const latestNoteByPelanggan = useMemo(() => {
-    const map = new Map<
-      string,
-      { note: string; tipe: 'utang' | 'bayar'; nominal: number; tanggal: string; createdAt: string }
-    >();
-    for (const tx of transaksiList) {
-      const existing = map.get(tx.idPelanggan);
-      if (
-        !existing ||
-        tx.tanggal > existing.tanggal ||
-        (tx.tanggal === existing.tanggal && tx.createdAt > existing.createdAt)
-      ) {
-        map.set(tx.idPelanggan, {
-          note: tx.catatanBarang,
-          tipe: tx.tipe,
-          nominal: tx.nominal,
-          tanggal: tx.tanggal,
-          createdAt: tx.createdAt,
-        });
-      }
-    }
-    const result = new Map<string, string>();
-    for (const [id, entry] of map.entries()) {
-      const trimmed = entry.note.trim();
-      if (entry.tipe === 'bayar') {
-        result.set(id, trimmed ? `Bayar · ${trimmed}` : `Bayar ${formatRupiah(entry.nominal)}`);
-      } else {
-        result.set(id, trimmed || 'Kasbon');
-      }
-    }
-    return result;
-  }, [transaksiList]);
-
   const summary = useMemo(() => computeWarungSummary(pelangganList), [pelangganList]);
 
   const pelangganPerluPengingat = useMemo(() => {
@@ -162,16 +123,19 @@ export function BerandaScreen({
     setConfirmDeleteOpen(false);
   };
 
-  const enterSelectionWith = (initialId?: string) => {
-    if (pelangganList.length === 0) return;
-    if (initialId) {
-      triggerHaptic(15);
-    }
-    setSelectionMode(true);
-    setSelectedIds(initialId ? new Set([initialId]) : new Set());
-  };
+  const enterSelectionWith = useCallback(
+    (initialId?: string) => {
+      if (pelangganList.length === 0) return;
+      if (initialId) {
+        triggerHaptic(15);
+      }
+      setSelectionMode(true);
+      setSelectedIds(initialId ? new Set([initialId]) : new Set());
+    },
+    [pelangganList.length],
+  );
 
-  const toggleSelectId = (idPelanggan: string) => {
+  const toggleSelectId = useCallback((idPelanggan: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
       if (next.has(idPelanggan)) {
@@ -181,7 +145,25 @@ export function BerandaScreen({
       }
       return next;
     });
-  };
+  }, []);
+
+  const handleRowSelect = useCallback(
+    (selectedItem: Pelanggan) => {
+      if (selectionMode) {
+        toggleSelectId(selectedItem.idPelanggan);
+      } else {
+        onSelectPelanggan(selectedItem);
+      }
+    },
+    [onSelectPelanggan, selectionMode, toggleSelectId],
+  );
+
+  const handleRowLongPress = useCallback(
+    (selectedItem: Pelanggan) => {
+      enterSelectionWith(selectedItem.idPelanggan);
+    },
+    [enterSelectionWith],
+  );
 
   const showBelumLunasSection =
     (filter === 'semua' || filter === 'belum_lunas') && filtered.belumLunas.length > 0;
@@ -754,21 +736,13 @@ export function BerandaScreen({
                         <PelangganRow
                           key={item.idPelanggan}
                           pelanggan={item}
-                          latestNote={latestNoteByPelanggan.get(item.idPelanggan)}
+                          latestNote={item.lastNote}
                           selectionMode={selectionMode}
                           selected={selectedIds.has(item.idPelanggan)}
                           hasDivider={idx > 0}
                           hideStatusLabel
-                          onSelect={(selectedItem) => {
-                            if (selectionMode) {
-                              toggleSelectId(selectedItem.idPelanggan);
-                            } else {
-                              onSelectPelanggan(selectedItem);
-                            }
-                          }}
-                          onLongPress={(selectedItem) =>
-                            enterSelectionWith(selectedItem.idPelanggan)
-                          }
+                          onSelect={handleRowSelect}
+                          onLongPress={handleRowLongPress}
                         />
                       ))}
                     </ClayCard>
@@ -789,20 +763,12 @@ export function BerandaScreen({
                         <PelangganRow
                           key={item.idPelanggan}
                           pelanggan={item}
-                          latestNote={latestNoteByPelanggan.get(item.idPelanggan)}
+                          latestNote={item.lastNote}
                           selectionMode={selectionMode}
                           selected={selectedIds.has(item.idPelanggan)}
                           hasDivider={idx > 0}
-                          onSelect={(selectedItem) => {
-                            if (selectionMode) {
-                              toggleSelectId(selectedItem.idPelanggan);
-                            } else {
-                              onSelectPelanggan(selectedItem);
-                            }
-                          }}
-                          onLongPress={(selectedItem) =>
-                            enterSelectionWith(selectedItem.idPelanggan)
-                          }
+                          onSelect={handleRowSelect}
+                          onLongPress={handleRowLongPress}
                         />
                       ))}
                     </ClayCard>
@@ -843,20 +809,12 @@ export function BerandaScreen({
                             <PelangganRow
                               key={item.idPelanggan}
                               pelanggan={item}
-                              latestNote={latestNoteByPelanggan.get(item.idPelanggan)}
+                              latestNote={item.lastNote}
                               selectionMode={selectionMode}
                               selected={selectedIds.has(item.idPelanggan)}
                               hasDivider={idx > 0}
-                              onSelect={(selectedItem) => {
-                                if (selectionMode) {
-                                  toggleSelectId(selectedItem.idPelanggan);
-                                } else {
-                                  onSelectPelanggan(selectedItem);
-                                }
-                              }}
-                              onLongPress={(selectedItem) =>
-                                enterSelectionWith(selectedItem.idPelanggan)
-                              }
+                              onSelect={handleRowSelect}
+                              onLongPress={handleRowLongPress}
                             />
                           ))}
                         </ClayCard>

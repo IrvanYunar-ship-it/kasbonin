@@ -8,7 +8,7 @@ import type {
   TransaksiTipe,
   WarungSession,
 } from '../types/domain';
-import { hitungUlangSaldo, isValidNomorWa, normalisasiNomorWa } from './saldo';
+import { formatRupiah, hitungUlangSaldo, isValidNomorWa, normalisasiNomorWa } from './saldo';
 import { syncManager } from './syncManager';
 
 export interface EditPelangganInput {
@@ -123,6 +123,33 @@ function resolveLastDate(transaksiList: ReadonlyArray<Transaksi>, fallbackDate: 
   );
 }
 
+export function formatLastNoteFromTransaksi(
+  tx: Pick<Transaksi, 'tipe' | 'catatanBarang' | 'nominal'>,
+): string {
+  const trimmed = tx.catatanBarang.trim();
+  if (tx.tipe === 'bayar') {
+    return trimmed ? `Bayar · ${trimmed}` : `Bayar ${formatRupiah(tx.nominal)}`;
+  }
+  return trimmed || 'Kasbon';
+}
+
+function resolveLastNote(transaksiList: ReadonlyArray<Transaksi>): string | undefined {
+  if (transaksiList.length === 0) {
+    return undefined;
+  }
+  let latest = transaksiList[0];
+  for (let i = 1; i < transaksiList.length; i += 1) {
+    const tx = transaksiList[i];
+    if (
+      tx.tanggal > latest.tanggal ||
+      (tx.tanggal === latest.tanggal && tx.createdAt > latest.createdAt)
+    ) {
+      latest = tx;
+    }
+  }
+  return formatLastNoteFromTransaksi(latest).slice(0, 500);
+}
+
 function sanitizeOptionalNomorWa(raw?: string | null): string | undefined {
   if (raw === undefined || raw === null) return undefined;
   const trimmed = raw.trim();
@@ -229,13 +256,16 @@ async function recalculatePelanggan(idPelanggan: string, now: string): Promise<P
     .toArray();
 
   const summary = hitungUlangSaldo(transaksiList);
+  const lastNote = resolveLastNote(transaksiList);
+  const { lastNote: _prevLastNote, ...baseExisting } = existing;
   const updated: Pelanggan = {
-    ...existing,
+    ...baseExisting,
     totalUtang: summary.totalUtang,
     totalBayar: summary.totalBayar,
     sisaUtang: summary.sisaUtang,
     status: summary.status,
     lastDate: resolveLastDate(transaksiList, todayNoonUtcIso(new Date(existing.createdAt))),
+    ...(lastNote ? { lastNote } : {}),
     updatedAt: now,
     syncStatus: 'pending',
   };
@@ -519,6 +549,7 @@ export async function catatKasbonPelangganBaru(
     sisaUtang: summary.sisaUtang,
     status: summary.status,
     lastDate: tanggal,
+    lastNote: formatLastNoteFromTransaksi(transaksi).slice(0, 500),
     createdAt: now,
     updatedAt: now,
     syncStatus: 'pending',

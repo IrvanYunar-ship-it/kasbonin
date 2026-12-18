@@ -15,13 +15,24 @@ import {
   handleUnexpectedError,
   jsonWithCookie,
   methodNotAllowedResponse,
+  verifySameOriginMutation,
 } from './_lib/http.js';
+import { createIpRateLimiter, getClientIp } from './_lib/rateLimit.js';
 import {
   authPasswordSchema,
   parseJsonBody,
   resolveAccountStatus,
   type WarungDoc,
 } from './_lib/validation.js';
+
+const passwordRateLimiter = createIpRateLimiter({
+  windowMs: 10 * 60 * 1000, // 10 menit
+  maxAttempts: 10,
+});
+
+export function resetPasswordRateLimitForTests(): void {
+  passwordRateLimiter.reset();
+}
 
 /**
  * POST /api/auth-password — Verifikasi password lama & simpan hash password baru (khusus Warung, wajib online).
@@ -30,6 +41,11 @@ export default {
   async fetch(req: Request): Promise<Response> {
     if (req.method !== 'POST') {
       return methodNotAllowedResponse(['POST']);
+    }
+
+    const originError = verifySameOriginMutation(req);
+    if (originError) {
+      return originError;
     }
 
     const session = await requireSession(req);
@@ -44,10 +60,24 @@ export default {
       );
     }
 
+    const clientIp = getClientIp(req);
+    const nowMs = Date.now();
+    const rateKey = `${clientIp}:${session.idWarung}`;
+    if (passwordRateLimiter.isLimited(rateKey, nowMs)) {
+      return errorResponse(
+        'Terlalu banyak percobaan ubah password. Coba lagi dalam beberapa menit.',
+        429,
+        undefined,
+        'rate_limited',
+      );
+    }
+
     const parsed = await parseJsonBody(req, authPasswordSchema);
     if (!parsed.ok) {
       return parsed.response;
     }
+
+    passwordRateLimiter.recordAttempt(rateKey, nowMs);
 
     try {
       const db = getFirestoreDb();

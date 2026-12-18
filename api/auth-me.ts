@@ -17,6 +17,7 @@ import {
   jsonResponse,
   jsonWithCookie,
   methodNotAllowedResponse,
+  verifySameOriginMutation,
 } from './_lib/http.js';
 import { getStorageQuotaConfig } from './_lib/storageQuota.js';
 import {
@@ -41,6 +42,11 @@ export default {
   async fetch(req: Request): Promise<Response> {
     if (req.method !== 'GET' && req.method !== 'PATCH') {
       return methodNotAllowedResponse(['GET', 'PATCH']);
+    }
+
+    const originError = verifySameOriginMutation(req);
+    if (originError) {
+      return originError;
     }
 
     const session = await requireSession(req);

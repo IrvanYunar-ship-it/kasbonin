@@ -175,7 +175,7 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
   }
 
   try {
-    const { payload } = await jwtVerify(token, secret);
+    const { payload } = await jwtVerify(token, secret, { algorithms: ['HS256'] });
 
     if (payload.role === 'admin') {
       const adminUsername =

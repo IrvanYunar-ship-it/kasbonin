@@ -7,6 +7,8 @@ import type {
   Transaksi,
   WarungSession,
 } from '../types/domain';
+import { fetchWithTimeout, SYNC_API_TIMEOUT_MS } from './httpClient';
+import { formatRupiah } from './saldo';
 
 export const MAX_SYNC_ATTEMPTS = 5;
 
@@ -42,7 +44,89 @@ export interface SyncStatusSnapshot {
   isSyncing: boolean;
 }
 
-const SYNC_CHUNK_SIZE = 200;
+export const SYNC_CHUNK_SIZE = 200;
+// Margin aman di bawah batas body 4,5 MB Vercel Functions (terutama saat ada foto bukti bayar base64).
+export const SYNC_MAX_CHUNK_BYTES = 2 * 1024 * 1024;
+
+function estimateUtf8Bytes(text: string): number {
+  if (typeof TextEncoder !== 'undefined') {
+    return new TextEncoder().encode(text).length;
+  }
+  return text.length * 2;
+}
+
+function splitRetryableIntoChunks(items: ReadonlyArray<SyncQueueItem>): SyncQueueItem[][] {
+  const chunks: SyncQueueItem[][] = [];
+  let currentChunk: SyncQueueItem[] = [];
+  let currentBytes = 32; // overhead wrapper `{"items":[]}`
+
+  for (const item of items) {
+    const wireItem = {
+      ...(item.id !== undefined ? { id: item.id } : {}),
+      entityType: item.entityType,
+      entityId: item.entityId,
+      action: item.action,
+      payload: item.payload,
+      createdAt: item.createdAt,
+      attempts: item.attempts,
+    };
+    const itemBytes = estimateUtf8Bytes(JSON.stringify(wireItem)) + 2;
+
+    if (
+      currentChunk.length > 0 &&
+      (currentChunk.length >= SYNC_CHUNK_SIZE || currentBytes + itemBytes > SYNC_MAX_CHUNK_BYTES)
+    ) {
+      chunks.push(currentChunk);
+      currentChunk = [];
+      currentBytes = 32;
+    }
+
+    currentChunk.push(item);
+    currentBytes += itemBytes;
+  }
+
+  if (currentChunk.length > 0) {
+    chunks.push(currentChunk);
+  }
+
+  return chunks;
+}
+
+function buildLatestNoteByPelangganFromCloud(
+  transaksiList: ReadonlyArray<Omit<Transaksi, 'syncStatus'>>,
+): Map<string, string> {
+  const latestMap = new Map<
+    string,
+    { note: string; tipe: 'utang' | 'bayar'; nominal: number; tanggal: string; createdAt: string }
+  >();
+  for (const tx of transaksiList) {
+    const existing = latestMap.get(tx.idPelanggan);
+    if (
+      !existing ||
+      tx.tanggal > existing.tanggal ||
+      (tx.tanggal === existing.tanggal && tx.createdAt > existing.createdAt)
+    ) {
+      latestMap.set(tx.idPelanggan, {
+        note: tx.catatanBarang,
+        tipe: tx.tipe,
+        nominal: tx.nominal,
+        tanggal: tx.tanggal,
+        createdAt: tx.createdAt,
+      });
+    }
+  }
+
+  const result = new Map<string, string>();
+  for (const [id, entry] of latestMap.entries()) {
+    const trimmed = entry.note.trim();
+    if (entry.tipe === 'bayar') {
+      result.set(id, (trimmed ? `Bayar · ${trimmed}` : `Bayar ${formatRupiah(entry.nominal)}`).slice(0, 500));
+    } else {
+      result.set(id, (trimmed || 'Kasbon').slice(0, 500));
+    }
+  }
+  return result;
+}
 
 /**
  * Mengelola penyimpanan lokal (IndexedDB) dan sinkronisasi antrean ke Vercel Functions.
@@ -131,6 +215,24 @@ export class SyncManager {
   async simpanLokal(
     item: Omit<SyncQueueItem, 'id' | 'createdAt' | 'attempts'>,
   ): Promise<number | undefined> {
+    // Coalescing antrean: hapus entry retryable lama untuk entitas yang sama agar tidak
+    // menumpuk duplikat write Firestore saat offline (tetap dapat ID baru agar auto-sync terpicu).
+    const existingQueue = await this.getAntreanLokal();
+    const supersededIds = existingQueue
+      .filter(
+        (queued) =>
+          queued.id !== undefined &&
+          queued.entityType === item.entityType &&
+          queued.entityId === item.entityId &&
+          isQueueItemRetryable(queued) &&
+          (item.action === 'delete' || queued.action === item.action),
+      )
+      .map((queued) => queued.id as number);
+
+    if (supersededIds.length > 0) {
+      await localDb.syncQueue.bulkDelete(supersededIds);
+    }
+
     const entry: SyncQueueItem = {
       ...item,
       createdAt: new Date().toISOString(),
@@ -181,8 +283,8 @@ export class SyncManager {
       let quotaErrorMessage: string | undefined;
 
       try {
-        for (let i = 0; i < retryableQueue.length; i += SYNC_CHUNK_SIZE) {
-          const chunk = retryableQueue.slice(i, i + SYNC_CHUNK_SIZE);
+        const chunks = splitRetryableIntoChunks(retryableQueue);
+        for (const chunk of chunks) {
           const wireItems = chunk.map((item) => ({
             ...(item.id !== undefined ? { id: item.id } : {}),
             entityType: item.entityType,
@@ -193,12 +295,16 @@ export class SyncManager {
             attempts: item.attempts,
           }));
 
-          const response = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({ items: wireItems }),
-          });
+          const response = await fetchWithTimeout(
+            endpoint,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ items: wireItems }),
+            },
+            SYNC_API_TIMEOUT_MS,
+          );
 
           if (response.status === 401) {
             const totalPermanent = existingPermanentCount + permanentFailedInRun;
@@ -488,10 +594,14 @@ export class SyncManager {
       }
 
       try {
-        const response = await fetch(endpoint, {
-          method: 'GET',
-          credentials: 'include',
-        });
+        const response = await fetchWithTimeout(
+          endpoint,
+          {
+            method: 'GET',
+            credentials: 'include',
+          },
+          SYNC_API_TIMEOUT_MS,
+        );
 
         if (!response.ok) {
           let errorMessage = `HTTP ${response.status}`;
@@ -539,9 +649,21 @@ export class SyncManager {
               (q) => q.entityType === 'warung' && q.entityId === data.warung?.idWarung,
             );
 
+            const fallbackLastNoteByPelanggan = buildLatestNoteByPelangganFromCloud(
+              data.transaksi ?? [],
+            );
+
             const pelangganToPut: Pelanggan[] = (data.pelanggan ?? [])
               .filter((p) => !pendingPelangganIds.has(p.idPelanggan))
-              .map((p) => ({ ...p, syncStatus: 'synced' }));
+              .map((p) => {
+                const derivedLastNote =
+                  p.lastNote || fallbackLastNoteByPelanggan.get(p.idPelanggan);
+                return {
+                  ...p,
+                  ...(derivedLastNote ? { lastNote: derivedLastNote } : {}),
+                  syncStatus: 'synced',
+                };
+              });
 
             const transaksiToPut: Transaksi[] = (data.transaksi ?? [])
               .filter((t) => !pendingTransaksiIds.has(t.idTransaksi))

@@ -7,9 +7,11 @@ import {
   normalisasiNomorWa,
 } from './saldo';
 
+const ID_NUMBER_FORMATTER = new Intl.NumberFormat('id-ID');
+
 export function formatAngkaRibuan(nominal: number): string {
   const safe = Number.isFinite(nominal) ? Math.round(nominal) : 0;
-  return new Intl.NumberFormat('id-ID').format(safe);
+  return ID_NUMBER_FORMATTER.format(safe);
 }
 
 const BULAN_SINGKAT = [

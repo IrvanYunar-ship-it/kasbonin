@@ -5,15 +5,18 @@ import {
   handleUnexpectedError,
   jsonResponse,
   methodNotAllowedResponse,
+  verifySameOriginMutation,
 } from './_lib/http.js';
 import {
   computeAdminStorageOverview,
+  recalculateAndPersistWarungUsageStats,
   saveStorageQuotaConfig,
 } from './_lib/storageQuota.js';
 import {
   adminPurgeProofsSchema,
   adminStoragePatchSchema,
   parseJsonBody,
+  type WarungDoc,
 } from './_lib/validation.js';
 
 /**
@@ -25,6 +28,11 @@ export default {
   async fetch(req: Request): Promise<Response> {
     if (req.method !== 'GET' && req.method !== 'PATCH' && req.method !== 'POST') {
       return methodNotAllowedResponse(['GET', 'PATCH', 'POST']);
+    }
+
+    const originError = verifySameOriginMutation(req);
+    if (originError) {
+      return originError;
     }
 
     const session = await requireSession(req);
@@ -63,22 +71,26 @@ export default {
       const cutoffMs = Date.now() - olderThanDays * 24 * 60 * 60 * 1000;
       const nowIso = new Date().toISOString();
 
-      let targetWarungIds: string[];
+      let targetWarungs: Array<{ id: string; data: Partial<WarungDoc> }>;
       if (idWarung) {
         const snap = await db.collection('warung').doc(idWarung).get();
         if (!snap.exists) {
           return errorResponse('Akun warung tidak ditemukan.', 404);
         }
-        targetWarungIds = [idWarung];
+        targetWarungs = [{ id: idWarung, data: (snap.data() ?? {}) as Partial<WarungDoc> }];
       } else {
         const allWarungs = await db.collection('warung').get();
-        targetWarungIds = allWarungs.docs.map((doc) => doc.id);
+        targetWarungs = allWarungs.docs.map((doc) => ({
+          id: doc.id,
+          data: (doc.data() ?? {}) as Partial<WarungDoc>,
+        }));
       }
 
       let purgedCount = 0;
       let freedBytes = 0;
 
-      for (const warungId of targetWarungIds) {
+      for (const target of targetWarungs) {
+        const warungId = target.id;
         const transaksiRef = db.collection('warung').doc(warungId).collection('transaksi');
         const transaksiSnap = await transaksiRef.get();
 
@@ -128,6 +140,10 @@ export default {
             purgedCount += 1;
             freedBytes += entry.bytesFreed;
           }
+        }
+
+        if (docsToUpdate.length > 0) {
+          await recalculateAndPersistWarungUsageStats(db, warungId, target.data);
         }
       }
 

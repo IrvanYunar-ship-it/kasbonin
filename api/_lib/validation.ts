@@ -10,6 +10,14 @@ export interface WarungQuotaOverride {
   maxStorageBytes?: number;
 }
 
+export interface WarungUsageStats {
+  pelangganCount: number;
+  transaksiCount: number;
+  buktiBayarCount: number;
+  estimatedBytes: number;
+  updatedAt?: string;
+}
+
 export interface WarungDoc {
   namaWarung: string;
   namaWarungKey: string;
@@ -22,6 +30,7 @@ export interface WarungDoc {
   accountStatus?: WarungAccountStatus;
   approvedAt?: string;
   quotaOverride?: WarungQuotaOverride | null;
+  usageStats?: WarungUsageStats | null;
   sessionVersion?: number;
   createdAt?: string;
   updatedAt?: string;
@@ -86,6 +95,7 @@ export interface CloudPelanggan {
   sisaUtang: number;
   status: 'belum_lunas' | 'lunas';
   lastDate: string;
+  lastNote?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -381,6 +391,10 @@ export const syncPushSchema = z.object({
   items: z.array(syncQueueItemSchema).max(500, 'Maksimal 500 item per permintaan sinkronisasi.'),
 });
 
+const MAX_MONETARY_AMOUNT = 100_000_000_000;
+export const DEFAULT_MAX_JSON_BODY_BYTES = 32 * 1024; // 32 KB untuk endpoint auth & admin
+export const SYNC_MAX_JSON_BODY_BYTES = 3_500_000; // 3,5 MB (margin aman di bawah limit 4,5 MB Vercel)
+
 export const pelangganUpsertPayloadSchema = z.object({
   idPelanggan: firestoreDocIdSchema.optional(),
   nama: z.string().trim().min(1, 'Nama pelanggan wajib diisi.').max(120),
@@ -391,11 +405,12 @@ export const pelangganUpsertPayloadSchema = z.object({
   dendaSkema: z.enum(['sekali', 'harian', 'bulanan']).optional(),
   dendaKeterangan: z.string().trim().max(160).optional(),
   dendaDibebaskan: z.boolean().optional(),
-  totalUtang: z.number().finite().min(0),
-  totalBayar: z.number().finite().min(0),
-  sisaUtang: z.number().finite().min(0),
+  totalUtang: z.number().finite().min(0).max(MAX_MONETARY_AMOUNT),
+  totalBayar: z.number().finite().min(0).max(MAX_MONETARY_AMOUNT),
+  sisaUtang: z.number().finite().min(0).max(MAX_MONETARY_AMOUNT),
   status: z.enum(['belum_lunas', 'lunas']),
   lastDate: z.string().min(1).max(64),
+  lastNote: z.string().max(500).optional(),
   createdAt: z.string().min(1).max(64),
   updatedAt: z.string().min(1).max(64),
 });
@@ -418,7 +433,7 @@ export const transaksiUpsertPayloadSchema = z.object({
   idTransaksi: firestoreDocIdSchema.optional(),
   idPelanggan: firestoreDocIdSchema,
   tipe: z.enum(['utang', 'bayar']),
-  nominal: z.number().finite().positive(),
+  nominal: z.number().finite().positive().max(MAX_MONETARY_AMOUNT),
   catatanBarang: z.string().max(500).optional().default(''),
   items: z.array(transaksiItemSchema).max(100).optional(),
   buktiBayarDataUrl: buktiBayarDataUrlSchema.optional(),
@@ -437,10 +452,40 @@ export const warungUpsertPayloadSchema = z.object({
 export async function parseJsonBody<T>(
   req: Request,
   schema: z.ZodType<T>,
+  options?: { maxBytes?: number },
 ): Promise<{ ok: true; data: T } | { ok: false; response: Response }> {
+  const maxBytes = options?.maxBytes ?? DEFAULT_MAX_JSON_BODY_BYTES;
+  const contentLengthHeader = req.headers.get('content-length');
+  if (contentLengthHeader) {
+    const declaredBytes = Number.parseInt(contentLengthHeader, 10);
+    if (Number.isFinite(declaredBytes) && declaredBytes > maxBytes) {
+      return {
+        ok: false,
+        response: errorResponse('Ukuran permintaan melebihi batas yang diizinkan.', 413),
+      };
+    }
+  }
+
+  let rawText: string;
+  try {
+    rawText = await req.text();
+  } catch {
+    return {
+      ok: false,
+      response: errorResponse('Format JSON permintaan tidak valid.', 400),
+    };
+  }
+
+  if (Buffer.byteLength(rawText, 'utf8') > maxBytes) {
+    return {
+      ok: false,
+      response: errorResponse('Ukuran permintaan melebihi batas yang diizinkan.', 413),
+    };
+  }
+
   let raw: unknown;
   try {
-    raw = await req.json();
+    raw = JSON.parse(rawText);
   } catch {
     return {
       ok: false,

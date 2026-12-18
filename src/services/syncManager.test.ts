@@ -566,4 +566,136 @@ describe('SyncManager', () => {
     expect(pull403.errorCode).toBe('account_pending');
     expect(pull403.error).toContain('menunggu konfirmasi');
   });
+
+  it('coalesces duplicate retryable queue entries for the same entity and splits chunks by byte limit (<= 2 MB)', async () => {
+    const manager = new SyncManager();
+
+    // 3x upsert pada pelanggan sama -> ter-coalesce jadi 1 entry terbaru
+    await manager.simpanLokal({
+      entityType: 'pelanggan',
+      entityId: 'p-same',
+      action: 'upsert',
+      payload: { idPelanggan: 'p-same', nama: 'Versi 1' },
+    });
+    await manager.simpanLokal({
+      entityType: 'pelanggan',
+      entityId: 'p-same',
+      action: 'upsert',
+      payload: { idPelanggan: 'p-same', nama: 'Versi 2' },
+    });
+    const latestId = await manager.simpanLokal({
+      entityType: 'pelanggan',
+      entityId: 'p-same',
+      action: 'upsert',
+      payload: { idPelanggan: 'p-same', nama: 'Versi 3' },
+    });
+
+    const queueAfterUpserts = await manager.getAntreanLokal();
+    expect(queueAfterUpserts).toHaveLength(1);
+    expect(queueAfterUpserts[0].id).toBe(latestId);
+    expect(queueAfterUpserts[0].payload.nama).toBe('Versi 3');
+
+    // Delete menyusul upsert pada entitas sama -> menggantikan upsert, tersisa 1 delete
+    await manager.simpanLokal({
+      entityType: 'pelanggan',
+      entityId: 'p-same',
+      action: 'delete',
+      payload: { idPelanggan: 'p-same' },
+    });
+    const queueAfterDelete = await manager.getAntreanLokal();
+    expect(queueAfterDelete).toHaveLength(1);
+    expect(queueAfterDelete[0].action).toBe('delete');
+
+    // Uji byte-aware chunking: 4 item masing-masing ~700 KB (> 2 MB total) harus terpecah > 1 batch
+    mockState.syncQueue.clear();
+    const largeBlob = 'X'.repeat(700 * 1024);
+    for (let i = 0; i < 4; i += 1) {
+      await manager.simpanLokal({
+        entityType: 'transaksi',
+        entityId: `t-big-${i}`,
+        action: 'upsert',
+        payload: { idTransaksi: `t-big-${i}`, buktiBayarDataUrl: largeBlob },
+      });
+    }
+
+    const batchCounts: number[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        const parsed = JSON.parse(String(init?.body ?? '{}')) as { items: SyncQueueItem[] };
+        batchCounts.push(parsed.items.length);
+        return new Response(
+          JSON.stringify({
+            syncedIds: parsed.items.map((item) => item.id),
+            syncedAt: '2026-12-10T11:00:00.000Z',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }),
+    );
+
+    const bigSyncRes = await manager.sinkronKeCloud();
+    expect(bigSyncRes.syncedCount).toBe(4);
+    expect(batchCounts.length).toBeGreaterThanOrEqual(2);
+    expect(batchCounts.reduce((sum, n) => sum + n, 0)).toBe(4);
+  });
+
+  it('backfills lastNote on pelanggan during pullDariCloud when cloud doc has no lastNote yet', async () => {
+    const manager = new SyncManager();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            warung: { idWarung: 'w-1', namaWarung: 'Warung Uji' },
+            pelanggan: [
+              {
+                idPelanggan: 'p-legacy',
+                idWarung: 'w-1',
+                nama: 'Pelanggan Lama',
+                catatan: '',
+                totalUtang: 20_000,
+                totalBayar: 5_000,
+                sisaUtang: 15_000,
+                status: 'belum_lunas',
+                lastDate: '2026-12-10T12:00:00.000Z',
+                createdAt: '2026-12-09T10:00:00.000Z',
+                updatedAt: '2026-12-10T12:00:00.000Z',
+              },
+            ],
+            transaksi: [
+              {
+                idTransaksi: 't-1',
+                idPelanggan: 'p-legacy',
+                idWarung: 'w-1',
+                tipe: 'utang',
+                nominal: 20_000,
+                catatanBarang: 'Gula 1kg',
+                tanggal: '2026-12-09T10:00:00.000Z',
+                createdAt: '2026-12-09T10:00:00.000Z',
+                updatedAt: '2026-12-09T10:00:00.000Z',
+              },
+              {
+                idTransaksi: 't-2',
+                idPelanggan: 'p-legacy',
+                idWarung: 'w-1',
+                tipe: 'bayar',
+                nominal: 5_000,
+                catatanBarang: 'Cicil tunai',
+                tanggal: '2026-12-10T12:00:00.000Z',
+                createdAt: '2026-12-10T12:00:00.000Z',
+                updatedAt: '2026-12-10T12:00:00.000Z',
+              },
+            ],
+            syncedAt: '2026-12-10T12:05:00.000Z',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    );
+
+    const pullRes = await manager.pullDariCloud();
+    expect(pullRes.success).toBe(true);
+    expect(mockState.pelanggan.get('p-legacy')?.lastNote).toBe('Bayar · Cicil tunai');
+  });
 });

@@ -1,3 +1,4 @@
+import { DEFAULT_API_TIMEOUT_MS, fetchWithTimeout } from '../../services/httpClient';
 import type { ApiErrorCode, ApiErrorResponse, AuthMePatchRequest, AuthMePatchResponse } from '../../types/api';
 
 export class SettingsApiError extends Error {
@@ -21,12 +22,16 @@ export async function updateProfilWarungServer(
 
   let response: Response;
   try {
-    response = await fetch('/api/auth-me', {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
+    response = await fetchWithTimeout(
+      '/api/auth-me',
+      {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      },
+      DEFAULT_API_TIMEOUT_MS,
+    );
   } catch {
     throw new SettingsApiError('Tidak dapat terhubung ke server.', 0);
   }

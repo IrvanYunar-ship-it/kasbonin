@@ -23,7 +23,6 @@ import {
   AdminApiError,
   createAdminAccount,
   deleteAdminAccount,
-  fetchAdminAccounts,
   fetchAdminStorage,
   formatStorageBytes,
   purgeOldProofs,
@@ -89,13 +88,27 @@ export function AdminWorkspace({
       setLoadError(null);
 
       try {
-        const [accountsRes, storageRes] = await Promise.all([
-          fetchAdminAccounts(),
-          fetchAdminStorage(),
-        ]);
-        setAccounts(accountsRes.accounts);
-        setCounts(accountsRes.counts);
-        setMaxWarungAccounts(accountsRes.maxWarungAccounts);
+        // Cukup 1 request ke /api/admin-storage karena sudah mencakup perWarung, config, & overview
+        const storageRes = await fetchAdminStorage();
+        const sortedAccounts = [...storageRes.perWarung].sort((a, b) =>
+          (b.createdAt ?? '').localeCompare(a.createdAt ?? ''),
+        );
+        let pending = 0;
+        let active = 0;
+        let disabled = 0;
+        for (const acc of sortedAccounts) {
+          if (acc.accountStatus === 'pending') pending += 1;
+          else if (acc.accountStatus === 'disabled') disabled += 1;
+          else active += 1;
+        }
+        setAccounts(sortedAccounts);
+        setCounts({
+          total: sortedAccounts.length,
+          pending,
+          active,
+          disabled,
+        });
+        setMaxWarungAccounts(storageRes.config.maxWarungAccounts);
         setStorageOverview(storageRes);
       } catch (err) {
         if (await handleApiError(err)) return;

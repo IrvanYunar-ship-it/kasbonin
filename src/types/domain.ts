@@ -52,6 +52,7 @@ export interface Pelanggan {
   sisaUtang: number;
   status: StatusPelanggan;
   lastDate: string;
+  lastNote?: string;
   createdAt: string;
   updatedAt: string;
   syncStatus: SyncStatus;

@@ -85,7 +85,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         durationMs,
       };
 
-      setToasts((prev) => [...prev.slice(-2), entry]);
+      setToasts((prev) => {
+        if (prev.length >= 3) {
+          const evicted = prev.slice(0, prev.length - 2);
+          for (const oldItem of evicted) {
+            clearTimer(oldItem.id);
+          }
+          return [...prev.slice(-2), entry];
+        }
+        return [...prev, entry];
+      });
 
       if (durationMs > 0) {
         const timer = setTimeout(() => {

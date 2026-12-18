@@ -40,6 +40,7 @@ export {
   type GuardedDeleteConfig,
 } from './ConfirmDialog';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
+export { ErrorBoundary, type ErrorBoundaryProps } from './ErrorBoundary';
 export {
   IconButton,
   type IconButtonProps,
