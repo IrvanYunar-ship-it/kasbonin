@@ -1,5 +1,5 @@
 /**
- * Fitur autentikasi Nomor HP / Username + Password & pendaftaran Kode Undangan 4 angka.
+ * Fitur autentikasi Nomor HP / Username + Password & pendaftaran mandiri langsung aktif.
  */
 export { AuthFlow, type AuthFlowProps } from './AuthFlow';
 export { AuthScreen, type AuthScreenProps } from './AuthScreen';
@@ -12,7 +12,6 @@ export {
   updatePasswordWarung,
 } from './authApi';
 export {
-  isValidInviteCodeFormat,
   validateAuthForm,
   type AuthFormErrors,
   type AuthFormValues,

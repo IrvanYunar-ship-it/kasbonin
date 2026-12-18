@@ -4,7 +4,6 @@ export type AuthTab = 'login' | 'register';
 
 export interface AuthFormValues {
   identifier: string;
-  kodeUndangan: string;
   namaWarung: string;
   nomorWa: string;
   password: string;
@@ -12,10 +11,6 @@ export interface AuthFormValues {
 }
 
 export type AuthFormErrors = Partial<Record<keyof AuthFormValues, string>>;
-
-export function isValidInviteCodeFormat(code: string): boolean {
-  return /^\d{4}$/.test(code.trim());
-}
 
 export function validateAuthForm(tab: AuthTab, values: AuthFormValues): AuthFormErrors {
   const errors: AuthFormErrors = {};
@@ -31,13 +26,6 @@ export function validateAuthForm(tab: AuthTab, values: AuthFormValues): AuthForm
       errors.password = 'Password wajib diisi.';
     }
     return errors;
-  }
-
-  const trimmedCode = values.kodeUndangan.trim();
-  if (!trimmedCode) {
-    errors.kodeUndangan = 'Kode undangan wajib diisi.';
-  } else if (!isValidInviteCodeFormat(trimmedCode)) {
-    errors.kodeUndangan = 'Kode undangan harus tepat 4 angka.';
   }
 
   const trimmedNama = values.namaWarung.trim();

@@ -5,22 +5,13 @@ import {
   loginAccount,
   registerWarung,
 } from './authApi';
-import { isValidInviteCodeFormat, validateAuthForm } from './validation';
+import { validateAuthForm } from './validation';
 
 describe('Auth Validation Helpers', () => {
-  it('validates 4-digit invite code format cleanly', () => {
-    expect(isValidInviteCodeFormat('4829')).toBe(true);
-    expect(isValidInviteCodeFormat(' 9012 ')).toBe(true);
-    expect(isValidInviteCodeFormat('123')).toBe(false);
-    expect(isValidInviteCodeFormat('abcd')).toBe(false);
-    expect(isValidInviteCodeFormat('')).toBe(false);
-  });
-
   it('validates login form fields with identifier (Nomor HP / Username) and password', () => {
     expect(
       validateAuthForm('login', {
         identifier: '   ',
-        kodeUndangan: '',
         namaWarung: '',
         nomorWa: '',
         password: '',
@@ -34,7 +25,6 @@ describe('Auth Validation Helpers', () => {
     expect(
       validateAuthForm('login', {
         identifier: '081298765432',
-        kodeUndangan: '',
         namaWarung: '',
         nomorWa: '',
         password: 'rahasia',
@@ -45,7 +35,6 @@ describe('Auth Validation Helpers', () => {
     expect(
       validateAuthForm('login', {
         identifier: 'admin',
-        kodeUndangan: '',
         namaWarung: '',
         nomorWa: '',
         password: 'password-admin',
@@ -54,18 +43,16 @@ describe('Auth Validation Helpers', () => {
     ).toEqual({});
   });
 
-  it('validates register form including invite code, nama warung, non-dummy nomor WA, and min 6 char password', () => {
+  it('validates register form including nama warung, non-dummy nomor WA, and min 6 char password', () => {
     expect(
       validateAuthForm('register', {
         identifier: '',
-        kodeUndangan: '12',
         namaWarung: 'A',
         nomorWa: '081111111111',
         password: '12345',
         confirmPassword: '',
       }),
     ).toEqual({
-      kodeUndangan: 'Kode undangan harus tepat 4 angka.',
       namaWarung: 'Nama warung minimal 2 karakter.',
       nomorWa: 'Nomor HP tidak valid atau terdeteksi sebagai nomor contoh/palsu.',
       password: 'Password minimal 6 karakter.',
@@ -75,7 +62,6 @@ describe('Auth Validation Helpers', () => {
     expect(
       validateAuthForm('register', {
         identifier: '',
-        kodeUndangan: '4829',
         namaWarung: 'Warung Maju',
         nomorWa: '081234567890',
         password: 'password123',
@@ -89,7 +75,6 @@ describe('Auth Validation Helpers', () => {
     expect(
       validateAuthForm('register', {
         identifier: '',
-        kodeUndangan: '4829',
         namaWarung: 'Warung Maju',
         nomorWa: '0813-4928-1740',
         password: 'password123',
@@ -147,10 +132,10 @@ describe('Auth API Client', () => {
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
-            error: 'Kode undangan tidak ditemukan atau tidak valid.',
-            code: 'invalid_invite_code',
+            error: 'Terlalu banyak percobaan pendaftaran. Coba lagi dalam beberapa menit.',
+            code: 'rate_limited',
           }),
-          { status: 400, headers: { 'Content-Type': 'application/json' } },
+          { status: 429, headers: { 'Content-Type': 'application/json' } },
         ),
       );
 
@@ -160,7 +145,6 @@ describe('Auth API Client', () => {
     expect(status).toEqual({ allowSelfRegister: true, quotaFull: false });
 
     const reg = await registerWarung({
-      kodeUndangan: '4829',
       namaWarung: 'Warung 1',
       nomorWa: '6281287654391',
       password: 'password123',
@@ -175,7 +159,6 @@ describe('Auth API Client', () => {
 
     try {
       await registerWarung({
-        kodeUndangan: '9998',
         namaWarung: 'Warung 2',
         nomorWa: '6281287654392',
         password: 'password123',
@@ -184,8 +167,8 @@ describe('Auth API Client', () => {
     } catch (err) {
       expect(err).toBeInstanceOf(AuthApiError);
       const apiErr = err as AuthApiError;
-      expect(apiErr.status).toBe(400);
-      expect(apiErr.code).toBe('invalid_invite_code');
+      expect(apiErr.status).toBe(429);
+      expect(apiErr.code).toBe('rate_limited');
     }
   });
 });

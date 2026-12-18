@@ -5,8 +5,6 @@ import { useToast } from '../../hooks';
 import type {
   AdminAccountsCounts,
   AdminCreateWarungRequest,
-  AdminInviteCode,
-  AdminInvitesCounts,
   AdminPurgeProofsRequest,
   AdminStorageOverview,
   AdminStoragePatchRequest,
@@ -19,17 +17,13 @@ import {
   AdminCreateAccountModal,
 } from './AdminAccountModal';
 import { AdminAccountsTab } from './AdminAccountsTab';
-import { AdminInvitesTab } from './AdminInvitesTab';
 import { AdminShell, type AdminTabKey } from './AdminShell';
 import { AdminPurgeProofsModal, AdminStorageTab } from './AdminStorageTab';
 import {
   AdminApiError,
   createAdminAccount,
-  createAdminInvite,
   deleteAdminAccount,
-  deleteAdminInvite,
   fetchAdminAccounts,
-  fetchAdminInvites,
   fetchAdminStorage,
   formatStorageBytes,
   purgeOldProofs,
@@ -50,13 +44,6 @@ const EMPTY_COUNTS: AdminAccountsCounts = {
   disabled: 0,
 };
 
-const EMPTY_INVITE_COUNTS: AdminInvitesCounts = {
-  total: 0,
-  active: 0,
-  used: 0,
-  revoked: 0,
-};
-
 export function AdminWorkspace({
   session,
   onLogout,
@@ -68,8 +55,6 @@ export function AdminWorkspace({
   const [accounts, setAccounts] = useState<AdminWarungSummary[]>([]);
   const [counts, setCounts] = useState<AdminAccountsCounts>(EMPTY_COUNTS);
   const [maxWarungAccounts, setMaxWarungAccounts] = useState(50);
-  const [invites, setInvites] = useState<AdminInviteCode[]>([]);
-  const [inviteCounts, setInviteCounts] = useState<AdminInvitesCounts>(EMPTY_INVITE_COUNTS);
   const [storageOverview, setStorageOverview] = useState<AdminStorageOverview | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
@@ -104,16 +89,13 @@ export function AdminWorkspace({
       setLoadError(null);
 
       try {
-        const [accountsRes, invitesRes, storageRes] = await Promise.all([
+        const [accountsRes, storageRes] = await Promise.all([
           fetchAdminAccounts(),
-          fetchAdminInvites(),
           fetchAdminStorage(),
         ]);
         setAccounts(accountsRes.accounts);
         setCounts(accountsRes.counts);
         setMaxWarungAccounts(accountsRes.maxWarungAccounts);
-        setInvites(invitesRes.invites);
-        setInviteCounts(invitesRes.counts);
         setStorageOverview(storageRes);
       } catch (err) {
         if (await handleApiError(err)) return;
@@ -250,51 +232,6 @@ export function AdminWorkspace({
     }
   };
 
-  const handleCreateInvite = async (label?: string): Promise<AdminInviteCode> => {
-    try {
-      const res = await createAdminInvite(label ? { label } : {});
-      showToast({
-        message: `Kode undangan ${res.invite.code} berhasil dibuat`,
-        tone: 'success',
-      });
-      await loadAllData({ silent: true });
-      return res.invite;
-    } catch (err) {
-      if (await handleApiError(err)) {
-        throw err;
-      }
-      throw err;
-    }
-  };
-
-  const handleRevokeInvite = async (code: string) => {
-    try {
-      await deleteAdminInvite({ code });
-      showToast({
-        message: `Kode ${code} dicabut`,
-        tone: 'info',
-      });
-      await loadAllData({ silent: true });
-    } catch (err) {
-      if (await handleApiError(err)) return;
-      throw err;
-    }
-  };
-
-  const handlePurgeInviteHistory = async () => {
-    try {
-      const res = await deleteAdminInvite({ action: 'purge_history' });
-      showToast({
-        message: `${res.deletedCount ?? 0} riwayat kode undangan dibersihkan`,
-        tone: 'success',
-      });
-      await loadAllData({ silent: true });
-    } catch (err) {
-      if (await handleApiError(err)) return;
-      throw err;
-    }
-  };
-
   const handleSaveStorageConfig = async (payload: AdminStoragePatchRequest) => {
     try {
       await updateAdminStorageConfig(payload);
@@ -366,7 +303,6 @@ export function AdminWorkspace({
         adminUsername={session.username}
         activeTab={activeTab}
         pendingCount={counts.pending}
-        activeInvitesCount={inviteCounts.active}
         storageUsage={
           storageOverview
             ? {
@@ -419,15 +355,6 @@ export function AdminWorkspace({
             onQuickApprove={handleQuickApprove}
             onQuickReject={handleQuickReject}
             onPurgeAllPending={handlePurgeAllPending}
-          />
-        ) : activeTab === 'invites' ? (
-          <AdminInvitesTab
-            invites={invites}
-            counts={inviteCounts}
-            isLoading={isLoading}
-            onCreateInvite={handleCreateInvite}
-            onRevokeInvite={handleRevokeInvite}
-            onPurgeHistory={handlePurgeInviteHistory}
           />
         ) : (
           <AdminStorageTab

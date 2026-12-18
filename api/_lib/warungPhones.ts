@@ -3,7 +3,6 @@ import type { Firestore } from 'firebase-admin/firestore';
 import type { WarungDoc } from './validation.js';
 
 const WARUNG_PHONES_COLLECTION = 'warung_phones';
-const INVITE_CODES_COLLECTION = 'invite_codes';
 
 export function toWarungPhoneDocId(phoneKey: string): string {
   return createHash('sha256').update(phoneKey).digest('hex');
@@ -23,37 +22,15 @@ export class WarungNotFoundError extends Error {
   }
 }
 
-export class InviteCodeInvalidError extends Error {
-  constructor(message = 'Kode undangan tidak ditemukan atau tidak valid.') {
-    super(message);
-    this.name = 'InviteCodeInvalidError';
-  }
-}
-
-export class InviteCodeUsedError extends Error {
-  constructor(message = 'Kode undangan ini sudah pernah digunakan.') {
-    super(message);
-    this.name = 'InviteCodeUsedError';
-  }
-}
-
-export class InviteCodeExpiredError extends Error {
-  constructor(message = 'Kode undangan sudah kedaluwarsa (berlaku 24 jam). Minta kode baru ke Admin.') {
-    super(message);
-    this.name = 'InviteCodeExpiredError';
-  }
-}
-
 export async function createWarungAccountAtomic(
   db: Firestore,
   params: {
     idWarung: string;
     docData: WarungDoc;
-    inviteCode?: string;
     nowMs?: number;
   },
-): Promise<{ inviteLabel?: string }> {
-  const { idWarung, docData, inviteCode, nowMs = Date.now() } = params;
+): Promise<void> {
+  const { idWarung, docData, nowMs = Date.now() } = params;
   const phoneKey = docData.phoneKey ?? docData.nomorWa;
   if (!phoneKey) {
     throw new Error('phoneKey / nomorWa wajib diisi saat membuat akun warung.');
@@ -62,53 +39,19 @@ export async function createWarungAccountAtomic(
   const warungCollection = db.collection('warung');
   const warungRef = warungCollection.doc(idWarung);
   const phoneRef = db.collection(WARUNG_PHONES_COLLECTION).doc(toWarungPhoneDocId(phoneKey));
-  const inviteRef = inviteCode ? db.collection(INVITE_CODES_COLLECTION).doc(inviteCode) : null;
 
-  return db.runTransaction(async (tx) => {
-    const [phoneSnap, byPhoneKeySnap, byNomorWaSnap, inviteSnap] = await Promise.all([
+  await db.runTransaction(async (tx) => {
+    const [phoneSnap, byPhoneKeySnap, byNomorWaSnap] = await Promise.all([
       tx.get(phoneRef),
       tx.get(warungCollection.where('phoneKey', '==', phoneKey).limit(1)),
       tx.get(warungCollection.where('nomorWa', '==', phoneKey).limit(1)),
-      inviteRef ? tx.get(inviteRef) : Promise.resolve(null),
     ]);
-
-    let inviteLabel: string | undefined;
-    if (inviteRef) {
-      if (!inviteSnap || !inviteSnap.exists) {
-        throw new InviteCodeInvalidError();
-      }
-      const inviteData = (inviteSnap.data() ?? {}) as Record<string, unknown>;
-      const status = inviteData.status;
-      if (status === 'used') {
-        throw new InviteCodeUsedError();
-      }
-      if (status === 'revoked') {
-        throw new InviteCodeInvalidError('Kode undangan sudah dicabut oleh Admin.');
-      }
-      const expiresAtMs =
-        typeof inviteData.expiresAt === 'string' ? Date.parse(inviteData.expiresAt) : Number.NaN;
-      if (!Number.isFinite(expiresAtMs) || expiresAtMs <= nowMs) {
-        throw new InviteCodeExpiredError();
-      }
-      if (typeof inviteData.label === 'string' && inviteData.label.trim().length > 0) {
-        inviteLabel = inviteData.label.trim();
-      }
-    }
 
     if (phoneSnap.exists || !byPhoneKeySnap.empty || !byNomorWaSnap.empty) {
       throw new WarungPhoneConflictError();
     }
 
     const nowIso = docData.updatedAt ?? docData.createdAt ?? new Date(nowMs).toISOString();
-    if (inviteRef) {
-      tx.update(inviteRef, {
-        status: 'used',
-        usedAt: nowIso,
-        usedByWarungId: idWarung,
-        usedByNamaWarung: docData.namaWarung,
-        usedByNomorWa: phoneKey,
-      });
-    }
 
     tx.set(phoneRef, {
       idWarung,
@@ -119,10 +62,7 @@ export async function createWarungAccountAtomic(
       ...docData,
       phoneKey,
       nomorWa: phoneKey,
-      ...(inviteCode ? { inviteCodeUsed: inviteCode } : {}),
     });
-
-    return { inviteLabel };
   });
 }
 

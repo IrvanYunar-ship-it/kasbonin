@@ -12,15 +12,6 @@ import {
   verifySecret,
   verifySessionToken,
 } from './auth.js';
-import {
-  INVITE_CODES_COLLECTION,
-  INVITE_CODE_TTL_MS,
-  cleanupExpiredInviteCodes,
-  generateUniqueInviteCode,
-  listInviteCodes,
-  purgeInviteHistory,
-  revokeInviteCode,
-} from './inviteCodes.js';
 import { isDummyPhoneNumber, syncPushSchema } from './validation.js';
 
 interface MemoryDoc {
@@ -30,13 +21,11 @@ interface MemoryDoc {
 
 const warungStore = new Map<string, MemoryDoc>();
 const warungPhonesStore = new Map<string, MemoryDoc>();
-const inviteCodesStore = new Map<string, MemoryDoc>();
 const systemConfigStore = new Map<string, MemoryDoc>();
 
 function getCollectionMap(name: string): Map<string, MemoryDoc> {
   if (name === 'warung') return warungStore;
   if (name === 'warung_phones') return warungPhonesStore;
-  if (name === INVITE_CODES_COLLECTION) return inviteCodesStore;
   if (name === 'system_config') return systemConfigStore;
   throw new Error(`Unexpected root collection: ${name}`);
 }
@@ -217,7 +206,6 @@ const { default: logoutHandler } = await import('../auth-logout.js');
 const { default: meHandler } = await import('../auth-me.js');
 const { default: passwordHandler } = await import('../auth-password.js');
 const { default: adminAccountsHandler } = await import('../admin-accounts.js');
-const { default: adminInvitesHandler } = await import('../admin-invites.js');
 const { default: adminStorageHandler } = await import('../admin-storage.js');
 const { default: syncHandler } = await import('../sync.js');
 const { default: healthHandler } = await import('../health.js');
@@ -297,7 +285,6 @@ async function createWarungViaAdmin(
 beforeEach(() => {
   warungStore.clear();
   warungPhonesStore.clear();
-  inviteCodesStore.clear();
   systemConfigStore.clear();
   resetRegisterRateLimitForTests();
   process.env.JWT_SECRET = 'test-super-secret-jwt-key-32-chars-minimum';
@@ -497,63 +484,9 @@ describe('auth endpoints (phone login, admin username 24h strict, warung 7d slid
   });
 });
 
-describe('invite codes 4-digit & self-registration workflow', () => {
-  it('generates 4-digit invite codes, lazy-deletes expired codes, revokes, and purges history', async () => {
-    const baseNow = Date.UTC(2026, 11, 18, 10, 0, 0);
-    const created = await generateUniqueInviteCode(fakeDb as never, {
-      label: 'Warung Pak Budi',
-      nowMs: baseNow,
-    });
-    expect(created.code).toMatch(/^\d{4}$/);
-    expect(created.status).toBe('active');
-    expect(created.label).toBe('Warung Pak Budi');
-
-    const activeList = await listInviteCodes(fakeDb as never, baseNow + 1000);
-    expect(activeList.counts).toEqual({ total: 1, active: 1, used: 0, revoked: 0 });
-
-    // Setelah > 24 jam, lazy auto-delete menghapus kode kedaluwarsa
-    const afterExpiry = await cleanupExpiredInviteCodes(
-      fakeDb as never,
-      baseNow + INVITE_CODE_TTL_MS + 1000,
-    );
-    expect(afterExpiry).toHaveLength(0);
-
-    // Uji API /api/admin-invites
+describe('direct self-registration & silent anti-spam safeguards', () => {
+  it('registers warung immediately as active without invite code and enforces phone uniqueness, honeypot, quota, toggle, and per-IP rate limit', async () => {
     const adminCookie = await loginAsAdmin();
-    const postRes = await adminInvitesHandler.fetch(
-      makeRequest('/api/admin-invites', {
-        method: 'POST',
-        cookie: adminCookie,
-        body: { label: 'Warung Mbak Sari' },
-      }),
-    );
-    expect(postRes.status).toBe(201);
-    const { invite } = (await postRes.json()) as { invite: { code: string } };
-
-    const revokeRes = await adminInvitesHandler.fetch(
-      makeRequest('/api/admin-invites', {
-        method: 'DELETE',
-        cookie: adminCookie,
-        body: { code: invite.code },
-      }),
-    );
-    expect(revokeRes.status).toBe(200);
-    expect(await revokeInviteCode(fakeDb as never, '0000')).toBe('not_found');
-
-    const purgedCount = await purgeInviteHistory(fakeDb as never);
-    expect(purgedCount).toBe(1);
-  });
-
-  it('registers warung immediately as active using 4-digit invite code, records usage, and rate-limits failed attempts', async () => {
-    const adminCookie = await loginAsAdmin();
-    const inviteRes = await adminInvitesHandler.fetch(
-      makeRequest('/api/admin-invites', {
-        method: 'POST',
-        cookie: adminCookie,
-        body: { label: 'Warung Baru' },
-      }),
-    );
-    const { invite } = (await inviteRes.json()) as { invite: { code: string } };
 
     // Tolak nomor dummy
     const dummyRes = await registerHandler.fetch(
@@ -561,7 +494,6 @@ describe('invite codes 4-digit & self-registration workflow', () => {
         method: 'POST',
         headers: { 'x-forwarded-for': '10.0.0.1' },
         body: {
-          kodeUndangan: invite.code,
           namaWarung: 'Warung Dummy',
           nomorWa: '081111111111',
           password: 'password123',
@@ -570,45 +502,27 @@ describe('invite codes 4-digit & self-registration workflow', () => {
     );
     expect(dummyRes.status).toBe(400);
 
-    // Rate limit setelah 5 percobaan kode undangan salah
-    for (let i = 0; i < 5; i += 1) {
-      const failRes = await registerHandler.fetch(
-        makeRequest('/api/auth-register', {
-          method: 'POST',
-          headers: { 'x-forwarded-for': '10.0.0.2' },
-          body: {
-            kodeUndangan: '9999',
-            namaWarung: 'Warung Coba',
-            nomorWa: '081349281745',
-            password: 'password123',
-          },
-        }),
-      );
-      expect(failRes.status).toBe(400);
-    }
-
-    const limitedRes = await registerHandler.fetch(
+    // Tolak honeypot terisi
+    const honeypotRes = await registerHandler.fetch(
       makeRequest('/api/auth-register', {
         method: 'POST',
-        headers: { 'x-forwarded-for': '10.0.0.2' },
+        headers: { 'x-forwarded-for': '10.0.0.1' },
         body: {
-          kodeUndangan: invite.code,
-          namaWarung: 'Warung Coba',
-          nomorWa: '081349281745',
+          namaWarung: 'Warung Bot',
+          nomorWa: '081349281744',
           password: 'password123',
+          website: 'https://spam.example.com',
         },
       }),
     );
-    expect(limitedRes.status).toBe(429);
-    expect(await limitedRes.json()).toMatchObject({ code: 'rate_limited' });
+    expect(honeypotRes.status).toBe(400);
 
-    // Registrasi berhasil dari IP normal
+    // Registrasi berhasil dari IP normal tanpa kode undangan
     const regRes = await registerHandler.fetch(
       makeRequest('/api/auth-register', {
         method: 'POST',
         headers: { 'x-forwarded-for': '10.0.0.3' },
         body: {
-          kodeUndangan: invite.code,
           namaWarung: 'Warung Maju Jaya',
           nomorWa: '081349281746',
           password: 'password123',
@@ -625,38 +539,73 @@ describe('invite codes 4-digit & self-registration workflow', () => {
     expect(regBody.warung.accountStatus).toBe('active');
     expect(regBody.warung.nomorWa).toBe('6281349281746');
 
-    // Kode undangan tercatat terpakai oleh nama warung & nomor WA
-    const listRes = await adminInvitesHandler.fetch(
-      makeRequest('/api/admin-invites', { cookie: adminCookie }),
-    );
-    const listBody = (await listRes.json()) as {
-      invites: Array<{
-        code: string;
-        status: string;
-        usedByNamaWarung?: string;
-        usedByNomorWa?: string;
-      }>;
-    };
-    const usedInvite = listBody.invites.find((item) => item.code === invite.code);
-    expect(usedInvite?.status).toBe('used');
-    expect(usedInvite?.usedByNamaWarung).toBe('Warung Maju Jaya');
-    expect(usedInvite?.usedByNomorWa).toBe('6281349281746');
-
-    // Kode yang sama tidak bisa dipakai ulang
-    const reuseRes = await registerHandler.fetch(
+    // Nomor HP yang sama tidak bisa dipakai ulang (409)
+    const dupPhoneRes = await registerHandler.fetch(
       makeRequest('/api/auth-register', {
         method: 'POST',
         headers: { 'x-forwarded-for': '10.0.0.4' },
         body: {
-          kodeUndangan: invite.code,
           namaWarung: 'Warung Lain',
-          nomorWa: '081349281747',
+          nomorWa: '081349281746',
           password: 'password123',
         },
       }),
     );
-    expect(reuseRes.status).toBe(400);
-    expect(await reuseRes.json()).toMatchObject({ code: 'invite_code_used' });
+    expect(dupPhoneRes.status).toBe(409);
+
+    // Rate limit setelah 5 percobaan pendaftaran dari IP yang sama
+    for (let i = 0; i < 5; i += 1) {
+      const attemptRes = await registerHandler.fetch(
+        makeRequest('/api/auth-register', {
+          method: 'POST',
+          headers: { 'x-forwarded-for': '10.0.0.2' },
+          body: {
+            namaWarung: `Warung Spam ${i + 1}`,
+            nomorWa: `08134928178${i}`,
+            password: 'password123',
+          },
+        }),
+      );
+      expect(attemptRes.status).toBe(201);
+    }
+
+    const limitedRes = await registerHandler.fetch(
+      makeRequest('/api/auth-register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '10.0.0.2' },
+        body: {
+          namaWarung: 'Warung Spam 6',
+          nomorWa: '081349281789',
+          password: 'password123',
+        },
+      }),
+    );
+    expect(limitedRes.status).toBe(429);
+    expect(await limitedRes.json()).toMatchObject({ code: 'rate_limited' });
+
+    // Saklar tutup pendaftaran dari Admin -> 403 registration_closed
+    const closeRes = await adminStorageHandler.fetch(
+      makeRequest('/api/admin-storage', {
+        method: 'PATCH',
+        cookie: adminCookie,
+        body: { allowSelfRegister: false },
+      }),
+    );
+    expect(closeRes.status).toBe(200);
+
+    const closedRegRes = await registerHandler.fetch(
+      makeRequest('/api/auth-register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '10.0.0.5' },
+        body: {
+          namaWarung: 'Warung Tutup',
+          nomorWa: '081349281791',
+          password: 'password123',
+        },
+      }),
+    );
+    expect(closedRegRes.status).toBe(403);
+    expect(await closedRegRes.json()).toMatchObject({ code: 'registration_closed' });
   });
 });
 
@@ -839,23 +788,12 @@ describe('telegram notifications (fail-safe registration & 24h cooldown storage 
     );
     vi.stubGlobal('fetch', fetchMock);
 
-    const adminCookie = await loginAsAdmin();
-    const inv1 = await adminInvitesHandler.fetch(
-      makeRequest('/api/admin-invites', {
-        method: 'POST',
-        cookie: adminCookie,
-        body: { label: 'Warung Tanpa Env' },
-      }),
-    );
-    const { invite: i1 } = (await inv1.json()) as { invite: { code: string } };
-
     // Env Telegram kosong -> tidak memanggil fetch
     const regNoEnv = await registerHandler.fetch(
       makeRequest('/api/auth-register', {
         method: 'POST',
         headers: { 'x-forwarded-for': '10.1.0.1' },
         body: {
-          kodeUndangan: i1.code,
           namaWarung: 'Warung Polos',
           nomorWa: '081349281750',
           password: 'password123',
@@ -869,21 +807,11 @@ describe('telegram notifications (fail-safe registration & 24h cooldown storage 
     process.env.TELEGRAM_BOT_TOKEN = '123456:TEST_TOKEN';
     process.env.TELEGRAM_ADMIN_CHAT_ID = '99887766';
 
-    const inv2 = await adminInvitesHandler.fetch(
-      makeRequest('/api/admin-invites', {
-        method: 'POST',
-        cookie: adminCookie,
-        body: { label: 'Titipan Pak RT' },
-      }),
-    );
-    const { invite: i2 } = (await inv2.json()) as { invite: { code: string } };
-
     const regWithEnv = await registerHandler.fetch(
       makeRequest('/api/auth-register', {
         method: 'POST',
         headers: { 'x-forwarded-for': '10.1.0.2' },
         body: {
-          kodeUndangan: i2.code,
           namaWarung: 'Warung Maju & Jaya',
           nomorWa: '081349281751',
           password: 'password123',
@@ -898,26 +826,16 @@ describe('telegram notifications (fail-safe registration & 24h cooldown storage 
     expect(payload.chat_id).toBe('99887766');
     expect(payload.text).toContain('Warung Maju &amp; Jaya');
     expect(payload.text).toContain('https://wa.me/6281349281751');
-    expect(payload.text).toContain(i2.code);
-    expect(payload.text).toContain('Titipan Pak RT');
+    expect(payload.text).not.toContain('Kode Undangan');
 
     // Fail-safe: registrasi tetap 201 walaupun Telegram API error/reject
     fetchMock.mockRejectedValueOnce(new Error('Telegram timeout'));
-    const inv3 = await adminInvitesHandler.fetch(
-      makeRequest('/api/admin-invites', {
-        method: 'POST',
-        cookie: adminCookie,
-        body: {},
-      }),
-    );
-    const { invite: i3 } = (await inv3.json()) as { invite: { code: string } };
 
     const regFailSafe = await registerHandler.fetch(
       makeRequest('/api/auth-register', {
         method: 'POST',
         headers: { 'x-forwarded-for': '10.1.0.3' },
         body: {
-          kodeUndangan: i3.code,
           namaWarung: 'Warung Aman',
           nomorWa: '081349281752',
           password: 'password123',

@@ -3,7 +3,6 @@ import {
   NotaPrinter,
   buatTautanWa,
   buatTeksWaBantuanAdmin,
-  buatTeksWaKodeUndangan,
   buatTeksWaPersetujuanAkun,
   buatTeksWaResetPassword,
   defaultNotaPrinter,
@@ -548,15 +547,6 @@ describe('NotaPrinter canvas & PNG export', () => {
   });
 
   it('builds Admin <-> Warung WhatsApp templates and normalized wa.me links', () => {
-    const inviteMsg = buatTeksWaKodeUndangan({
-      code: '4829',
-      label: 'Warung Pak Budi',
-      appUrl: 'https://kasbonin.vercel.app',
-    });
-    expect(inviteMsg).toContain('*4829*');
-    expect(inviteMsg).toContain('Warung Pak Budi');
-    expect(inviteMsg).toContain('24 jam');
-
     const approvalMsg = buatTeksWaPersetujuanAkun({
       namaWarung: 'Warung Sumber Rejeki',
       nomorWa: '6281287654391',

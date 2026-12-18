@@ -17,7 +17,6 @@ export interface WarungDoc {
   emailKey?: string;
   nomorWa?: string;
   phoneKey?: string;
-  inviteCodeUsed?: string;
   passwordHash: string;
   isActive?: boolean;
   accountStatus?: WarungAccountStatus;
@@ -272,11 +271,6 @@ export const warungPhoneRequiredSchema = z
     'Nomor HP tidak valid atau terdeteksi sebagai nomor contoh/palsu.',
   );
 
-export const inviteCodeSchema = z
-  .string()
-  .trim()
-  .regex(/^\d{4}$/, 'Kode undangan harus tepat 4 angka.');
-
 export const authLoginSchema = z.object({
   identifier: z
     .string()
@@ -287,7 +281,6 @@ export const authLoginSchema = z.object({
 });
 
 export const authRegisterSchema = z.object({
-  kodeUndangan: inviteCodeSchema,
   namaWarung: namaWarungSchema,
   nomorWa: warungPhoneRequiredSchema,
   password: passwordSchema,
@@ -346,19 +339,6 @@ export const adminUpdateWarungSchema = z.object({
   passwordBaru: passwordSchema.optional(),
   quotaOverride: warungQuotaOverrideSchema.nullable().optional(),
 });
-
-export const adminCreateInviteSchema = z.object({
-  label: z.string().trim().max(60, 'Catatan label maksimal 60 karakter.').optional(),
-});
-
-export const adminDeleteInviteSchema = z.union([
-  z.object({
-    action: z.literal('purge_history'),
-  }),
-  z.object({
-    code: inviteCodeSchema,
-  }),
-]);
 
 export const adminDeleteWarungSchema = z.union([
   z.object({

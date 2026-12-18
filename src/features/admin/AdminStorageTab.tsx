@@ -285,7 +285,7 @@ export function AdminStorageTab({
               Kontrol Pendaftaran &amp; Bantuan
             </h3>
             <p className="m-0 mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
-              Atur pendaftaran warung via Kode Undangan 4 angka serta kontak WhatsApp bantuan.
+              Atur pendaftaran mandiri warung serta kontak WhatsApp bantuan.
             </p>
           </div>
 
@@ -296,7 +296,7 @@ export function AdminStorageTab({
             <div className="min-w-0">
               <div className="text-xs font-bold">Izinkan Pendaftaran Mandiri</div>
               <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                Pemilik warung mendaftar dengan Kode Undangan 4 angka &amp; langsung aktif
+                Pemilik warung mendaftar mandiri dengan Nomor HP &amp; langsung aktif
               </div>
             </div>
             <button

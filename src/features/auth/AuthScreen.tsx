@@ -34,7 +34,6 @@ export function AuthScreen({
 
   const [tab, setTab] = useState<AuthTab>(initialTab);
   const [identifier, setIdentifier] = useState(initialIdentifier);
-  const [kodeUndangan, setKodeUndangan] = useState('');
   const [namaWarung, setNamaWarung] = useState('');
   const [nomorWa, setNomorWa] = useState('');
   const [password, setPassword] = useState('');
@@ -100,7 +99,6 @@ export function AuthScreen({
 
     const validationErrors = validateAuthForm(tab, {
       identifier,
-      kodeUndangan,
       namaWarung,
       nomorWa,
       password,
@@ -138,7 +136,6 @@ export function AuthScreen({
         await onLoginSuccess(result);
       } else {
         const result = await registerWarung({
-          kodeUndangan: kodeUndangan.trim(),
           namaWarung: namaWarung.trim(),
           nomorWa: normalisasiNomorWa(nomorWa.trim()),
           password,
@@ -324,7 +321,7 @@ export function AuthScreen({
                 className="m-0 text-[11px] leading-relaxed"
                 style={{ color: 'var(--text-muted)' }}
               >
-                Lupa password? Hubungi Admin lewat chat WhatsApp yang memberi kode undangan Anda.
+                Lupa password? Hubungi Admin Kasbonin lewat WhatsApp untuk reset password.
               </p>
             </ClayCard>
 
@@ -332,7 +329,7 @@ export function AuthScreen({
               className="text-center text-xs"
               style={{ color: 'var(--text-secondary)' }}
             >
-              Punya kode undangan?{' '}
+              Belum punya akun warung?{' '}
               <button
                 type="button"
                 onClick={() => handleSwitchMode('register')}
@@ -344,7 +341,7 @@ export function AuthScreen({
             </div>
           </div>
         ) : (
-          /* ================= LAYAR DAFTAR AKUN WARUNG (KODE UNDANGAN 4 ANGKA) ================= */
+          /* ================= LAYAR DAFTAR AKUN WARUNG ================= */
           <div className="flex flex-col gap-4">
             <header className="flex items-start gap-3">
               <IconButton
@@ -365,7 +362,7 @@ export function AuthScreen({
                   className="m-0 mt-0.5 text-xs leading-relaxed"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  Masukkan kode undangan 4 angka dari Admin agar akun langsung aktif.
+                  Daftar dengan Nama Warung dan Nomor HP aktif agar akun langsung bisa dipakai.
                 </p>
               </div>
             </header>
@@ -416,24 +413,6 @@ export function AuthScreen({
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3">
-                  <ClayInput
-                    label="Kode Undangan (4 Angka)"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={4}
-                    placeholder="4 angka dari Admin"
-                    helperText="Berlaku 24 jam dan hanya bisa dipakai 1 kali."
-                    value={kodeUndangan}
-                    onChange={(event) => {
-                      const digits = event.target.value.replace(/[^\d]/g, '').slice(0, 4);
-                      setKodeUndangan(digits);
-                      clearFieldError('kodeUndangan');
-                    }}
-                    error={errors.kodeUndangan}
-                    disabled={isSubmitting}
-                    className="tabular tracking-[0.2em] font-extrabold"
-                  />
-
                   <ClayInput
                     label="Nama Warung"
                     placeholder="Masukkan nama warung"

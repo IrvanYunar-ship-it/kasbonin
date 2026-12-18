@@ -68,8 +68,6 @@ export async function sendTelegramMessage(htmlText: string): Promise<boolean> {
 export async function notifyAdminWarungRegistered(params: {
   namaWarung: string;
   nomorWa: string;
-  inviteCode: string;
-  inviteLabel?: string;
 }): Promise<boolean> {
   if (!isTelegramConfigured()) {
     return false;
@@ -77,10 +75,6 @@ export async function notifyAdminWarungRegistered(params: {
 
   const safeNama = escapeTelegramHtml(params.namaWarung.trim() || 'Warung');
   const safeWa = escapeTelegramHtml(params.nomorWa.trim());
-  const safeCode = escapeTelegramHtml(params.inviteCode.trim());
-  const safeLabel = params.inviteLabel?.trim()
-    ? ` (${escapeTelegramHtml(params.inviteLabel.trim())})`
-    : '';
 
   const lines = [
     '<b>Warung Baru Terdaftar — Kasbonin</b>',
@@ -88,7 +82,6 @@ export async function notifyAdminWarungRegistered(params: {
     `<b>Nama Warung:</b> ${safeNama}`,
     `<b>Nomor HP/WA:</b> <code>${safeWa}</code>`,
     `<b>WhatsApp:</b> https://wa.me/${safeWa}`,
-    `<b>Kode Undangan:</b> <code>${safeCode}</code>${safeLabel}`,
   ];
 
   return sendTelegramMessage(lines.join('\n'));

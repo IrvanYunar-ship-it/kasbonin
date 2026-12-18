@@ -15,7 +15,6 @@ import {
   jsonWithCookie,
   methodNotAllowedResponse,
 } from './_lib/http.js';
-import { INVITE_CODES_COLLECTION } from './_lib/inviteCodes.js';
 import { getStorageQuotaConfig } from './_lib/storageQuota.js';
 import { notifyAdminWarungRegistered } from './_lib/telegram.js';
 import {
@@ -25,26 +24,23 @@ import {
   type WarungDoc,
 } from './_lib/validation.js';
 import {
-  InviteCodeExpiredError,
-  InviteCodeInvalidError,
-  InviteCodeUsedError,
   WarungPhoneConflictError,
   createWarungAccountAtomic,
 } from './_lib/warungPhones.js';
 
-const FAILED_WINDOW_MS = 10 * 60 * 1000; // 10 menit
-const MAX_FAILED_ATTEMPTS_PER_IP = 5;
+const REGISTER_WINDOW_MS = 10 * 60 * 1000; // 10 menit
+const MAX_REGISTER_ATTEMPTS_PER_IP = 5;
 const MAX_TRACKED_IPS = 500;
 
-interface FailedAttemptEntry {
+interface RegisterAttemptEntry {
   count: number;
   resetAt: number;
 }
 
-const failedRegisterAttemptsByIp = new Map<string, FailedAttemptEntry>();
+const registerAttemptsByIp = new Map<string, RegisterAttemptEntry>();
 
 export function resetRegisterRateLimitForTests(): void {
-  failedRegisterAttemptsByIp.clear();
+  registerAttemptsByIp.clear();
 }
 
 function getClientIp(req: Request): string {
@@ -59,33 +55,33 @@ function getClientIp(req: Request): string {
 }
 
 function pruneExpiredRateLimits(nowMs: number): void {
-  if (failedRegisterAttemptsByIp.size <= MAX_TRACKED_IPS) {
+  if (registerAttemptsByIp.size <= MAX_TRACKED_IPS) {
     return;
   }
-  for (const [ip, entry] of failedRegisterAttemptsByIp.entries()) {
+  for (const [ip, entry] of registerAttemptsByIp.entries()) {
     if (nowMs >= entry.resetAt) {
-      failedRegisterAttemptsByIp.delete(ip);
+      registerAttemptsByIp.delete(ip);
     }
   }
 }
 
 function isIpRateLimited(ip: string, nowMs: number): boolean {
   pruneExpiredRateLimits(nowMs);
-  const entry = failedRegisterAttemptsByIp.get(ip);
+  const entry = registerAttemptsByIp.get(ip);
   if (!entry) return false;
   if (nowMs >= entry.resetAt) {
-    failedRegisterAttemptsByIp.delete(ip);
+    registerAttemptsByIp.delete(ip);
     return false;
   }
-  return entry.count >= MAX_FAILED_ATTEMPTS_PER_IP;
+  return entry.count >= MAX_REGISTER_ATTEMPTS_PER_IP;
 }
 
-function recordFailedAttempt(ip: string, nowMs: number): void {
-  const current = failedRegisterAttemptsByIp.get(ip);
+function recordRegisterAttempt(ip: string, nowMs: number): void {
+  const current = registerAttemptsByIp.get(ip);
   if (!current || nowMs >= current.resetAt) {
-    failedRegisterAttemptsByIp.set(ip, {
+    registerAttemptsByIp.set(ip, {
       count: 1,
-      resetAt: nowMs + FAILED_WINDOW_MS,
+      resetAt: nowMs + REGISTER_WINDOW_MS,
     });
     return;
   }
@@ -94,8 +90,8 @@ function recordFailedAttempt(ip: string, nowMs: number): void {
 
 /**
  * GET /api/auth-register — Status publik ringan pendaftaran mandiri (tanpa membocorkan info sensitif).
- * POST /api/auth-register — Daftar akun warung baru menggunakan Kode Undangan 4 angka sekali pakai
- *   + Nomor HP non-dummy; akun langsung aktif dan mendapat cookie sesi 7 hari.
+ * POST /api/auth-register — Daftar akun warung baru langsung aktif dengan pengaman anti-spam senyap
+ *   (Nomor HP unik & non-dummy, honeypot, rate-limit per IP, batas kuota akun, & saklar tutup pendaftaran).
  */
 export default {
   async fetch(req: Request): Promise<Response> {
@@ -137,7 +133,7 @@ export default {
       const nowMs = Date.now();
       if (isIpRateLimited(clientIp, nowMs)) {
         return errorResponse(
-          'Terlalu banyak percobaan kode undangan gagal. Coba lagi dalam beberapa menit.',
+          'Terlalu banyak percobaan pendaftaran. Coba lagi dalam beberapa menit.',
           429,
           undefined,
           'rate_limited',
@@ -153,6 +149,8 @@ export default {
       if (parsed.data.website && parsed.data.website.trim().length > 0) {
         return errorResponse('Permintaan pendaftaran tidak valid.', 400);
       }
+
+      recordRegisterAttempt(clientIp, nowMs);
 
       const warungSnap = await db.collection('warung').get();
       if (warungSnap.docs.length >= config.maxWarungAccounts) {
@@ -175,7 +173,6 @@ export default {
         namaWarungKey: toNamaWarungKey(namaWarung),
         nomorWa,
         phoneKey: nomorWa,
-        inviteCodeUsed: parsed.data.kodeUndangan,
         passwordHash,
         isActive: true,
         accountStatus: 'active',
@@ -185,42 +182,22 @@ export default {
         updatedAt: nowIso,
       };
 
-      let inviteLabel: string | undefined;
       try {
-        const created = await createWarungAccountAtomic(db, {
+        await createWarungAccountAtomic(db, {
           idWarung,
           docData,
-          inviteCode: parsed.data.kodeUndangan,
           nowMs,
         });
-        inviteLabel = created.inviteLabel;
       } catch (err) {
-        if (err instanceof InviteCodeExpiredError) {
-          recordFailedAttempt(clientIp, nowMs);
-          await db.collection(INVITE_CODES_COLLECTION).doc(parsed.data.kodeUndangan).delete();
-          return errorResponse(err.message, 400, undefined, 'invite_code_expired');
-        }
-        if (err instanceof InviteCodeUsedError) {
-          recordFailedAttempt(clientIp, nowMs);
-          return errorResponse(err.message, 400, undefined, 'invite_code_used');
-        }
-        if (err instanceof InviteCodeInvalidError) {
-          recordFailedAttempt(clientIp, nowMs);
-          return errorResponse(err.message, 400, undefined, 'invalid_invite_code');
-        }
         if (err instanceof WarungPhoneConflictError) {
           return errorResponse(err.message, 409);
         }
         throw err;
       }
 
-      failedRegisterAttemptsByIp.delete(clientIp);
-
       await notifyAdminWarungRegistered({
         namaWarung,
         nomorWa,
-        inviteCode: parsed.data.kodeUndangan,
-        inviteLabel,
       });
 
       const warung = toWarungProfile(idWarung, docData);

@@ -11,10 +11,7 @@ export type ApiErrorCode =
   | 'account_pending'
   | 'account_disabled'
   | 'registration_closed'
-  | 'rate_limited'
-  | 'invalid_invite_code'
-  | 'invite_code_expired'
-  | 'invite_code_used';
+  | 'rate_limited';
 
 export interface ApiErrorResponse {
   error: string;
@@ -51,7 +48,6 @@ export interface AuthRegisterStatusResponse {
 }
 
 export interface AuthRegisterRequest {
-  kodeUndangan: string;
   namaWarung: string;
   nomorWa: string;
   password: string;
@@ -246,51 +242,6 @@ export interface AdminPurgeProofsResponse {
   purgedCount: number;
   freedBytes: number;
   executedAt: string;
-}
-
-export type InviteCodeStatus = 'active' | 'used' | 'revoked';
-
-export interface AdminInviteCode {
-  code: string;
-  label?: string;
-  status: InviteCodeStatus;
-  createdAt: string;
-  expiresAt: string;
-  usedAt?: string;
-  usedByWarungId?: string;
-  usedByNamaWarung?: string;
-  usedByNomorWa?: string;
-  revokedAt?: string;
-}
-
-export interface AdminInvitesCounts {
-  total: number;
-  active: number;
-  used: number;
-  revoked: number;
-}
-
-export interface AdminInvitesListResponse {
-  invites: AdminInviteCode[];
-  counts: AdminInvitesCounts;
-}
-
-export interface AdminCreateInviteRequest {
-  label?: string;
-}
-
-export interface AdminCreateInviteResponse {
-  invite: AdminInviteCode;
-}
-
-export type AdminDeleteInviteRequest =
-  | { code: string }
-  | { action: 'purge_history' };
-
-export interface AdminDeleteInviteResponse {
-  ok: boolean;
-  code?: string;
-  deletedCount?: number;
 }
 
 export type CloudPelanggan = Omit<Pelanggan, 'syncStatus'>;

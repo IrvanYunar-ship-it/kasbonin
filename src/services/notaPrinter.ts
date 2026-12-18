@@ -930,32 +930,6 @@ export function buatTautanWa(nomorWa: string | undefined, pesan: string): string
 }
 
 /**
- * Template pesan WhatsApp dari Admin ke Pemilik Warung berisi Kode Undangan 4 angka sekali pakai.
- */
-export function buatTeksWaKodeUndangan(params: {
-  code: string;
-  label?: string;
-  appUrl?: string;
-}): string {
-  const code = params.code.trim();
-  const labelLine = params.label?.trim() ? [`Catatan: ${params.label.trim()}`] : [];
-  const urlLine = params.appUrl?.trim() ? [`Link aplikasi: ${params.appUrl.trim()}`] : [];
-
-  return [
-    'Halo pemilik warung,',
-    '',
-    'Berikut *Kode Undangan Kasbonin* untuk mendaftar akun warung Anda:',
-    `Kode Undangan: *${code}*`,
-    ...labelLine,
-    ...urlLine,
-    '',
-    'Kode ini hanya berlaku *24 jam* dan untuk *1 kali pendaftaran* menggunakan Nomor HP/WA aktif Anda.',
-    '',
-    '— Admin Kasbonin',
-  ].join('\n');
-}
-
-/**
  * Template pesan WhatsApp dari Admin ke Pemilik Warung saat akun disetujui aktif.
  */
 export function buatTeksWaPersetujuanAkun(params: {

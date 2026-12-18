@@ -1,15 +1,14 @@
 import type { ReactNode } from 'react';
-import { Database, KeyRound, LogOut, Moon, RefreshCw, Sun, Users } from 'lucide-react';
+import { Database, LogOut, Moon, RefreshCw, Sun, Users } from 'lucide-react';
 import { useTheme } from '../../hooks';
 import { formatStorageBytes, formatUsagePercent } from './adminApi';
 
-export type AdminTabKey = 'accounts' | 'invites' | 'storage';
+export type AdminTabKey = 'accounts' | 'storage';
 
 export interface AdminShellProps {
   adminUsername: string;
   activeTab: AdminTabKey;
   pendingCount: number;
-  activeInvitesCount: number;
   storageUsage?: {
     usedBytes: number;
     limitBytes: number;
@@ -26,7 +25,6 @@ export interface AdminShellProps {
 
 const TAB_TITLES: Record<AdminTabKey, string> = {
   accounts: 'Akun Warung',
-  invites: 'Kode Undangan',
   storage: 'Penyimpanan DB',
 };
 
@@ -34,7 +32,6 @@ export function AdminShell({
   adminUsername,
   activeTab,
   pendingCount,
-  activeInvitesCount,
   storageUsage,
   isRefreshing = false,
   onSelectTab,
@@ -129,43 +126,6 @@ export function AdminShell({
                     }}
                   >
                     {pendingCount}
-                  </span>
-                ) : null}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onSelectTab('invites')}
-                aria-current={activeTab === 'invites' ? 'page' : undefined}
-                className="clay-press flex items-center justify-between gap-2 px-2.5 py-2 rounded-[9px] text-xs font-bold cursor-pointer transition"
-                style={
-                  activeTab === 'invites'
-                    ? {
-                        background: 'var(--primary-tint)',
-                        color: 'var(--primary)',
-                        border: '1px solid var(--border)',
-                      }
-                    : {
-                        background: 'transparent',
-                        color: 'var(--text-secondary)',
-                        border: '1px solid transparent',
-                      }
-                }
-              >
-                <span className="inline-flex items-center gap-2 min-w-0">
-                  <KeyRound className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">Kode Undangan</span>
-                </span>
-                {activeInvitesCount > 0 ? (
-                  <span
-                    className="tabular px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0"
-                    style={{
-                      background: 'var(--bg-subtle)',
-                      color: 'var(--text-secondary)',
-                      border: '1px solid var(--border)',
-                    }}
-                  >
-                    {activeInvitesCount}
                   </span>
                 ) : null}
               </button>
@@ -338,10 +298,10 @@ export function AdminShell({
         </main>
       </div>
 
-      {/* MOBILE BOTTOM NAV (3 Tab: Akun · Kode · Storage) */}
+      {/* MOBILE BOTTOM NAV (2 Tab: Akun · Storage) */}
       <nav
         aria-label="Navigasi Panel Admin Mobile"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t grid grid-cols-3 h-16 px-2 backdrop-blur-md"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t grid grid-cols-2 h-16 px-2 backdrop-blur-md"
         style={{
           background: 'var(--clay-bottom-bar-bg)',
           borderColor: 'var(--border)',
@@ -350,7 +310,6 @@ export function AdminShell({
         {(
           [
             { key: 'accounts', label: 'Akun', Icon: Users, badge: pendingCount },
-            { key: 'invites', label: 'Kode', Icon: KeyRound, badge: activeInvitesCount },
             { key: 'storage', label: 'Storage', Icon: Database, badge: 0 },
           ] as const
         ).map(({ key, label, Icon, badge }) => {

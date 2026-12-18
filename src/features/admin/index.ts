@@ -6,11 +6,8 @@ export { AdminShell, type AdminShellProps, type AdminTabKey } from './AdminShell
 export {
   AdminApiError,
   createAdminAccount,
-  createAdminInvite,
   deleteAdminAccount,
-  deleteAdminInvite,
   fetchAdminAccounts,
-  fetchAdminInvites,
   fetchAdminStorage,
   formatStorageBytes,
   formatUsagePercent,
