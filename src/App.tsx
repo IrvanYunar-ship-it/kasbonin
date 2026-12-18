@@ -767,7 +767,7 @@ function KasboninRoot() {
     if (result.role === 'admin' && result.admin) {
       setAdminSession({
         role: 'admin',
-        email: result.admin.email,
+        username: result.admin.username,
         loggedInAt: new Date().toISOString(),
       });
       return;
@@ -778,7 +778,6 @@ function KasboninRoot() {
         role: 'warung',
         idWarung: result.warung.idWarung,
         namaWarung: result.warung.namaWarung,
-        email: result.warung.email,
         nomorWa: result.warung.nomorWa,
         isActive: result.warung.isActive,
         accountStatus: result.warung.accountStatus,

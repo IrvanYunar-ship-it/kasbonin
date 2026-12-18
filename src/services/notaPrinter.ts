@@ -930,25 +930,51 @@ export function buatTautanWa(nomorWa: string | undefined, pesan: string): string
 }
 
 /**
+ * Template pesan WhatsApp dari Admin ke Pemilik Warung berisi Kode Undangan 4 angka sekali pakai.
+ */
+export function buatTeksWaKodeUndangan(params: {
+  code: string;
+  label?: string;
+  appUrl?: string;
+}): string {
+  const code = params.code.trim();
+  const labelLine = params.label?.trim() ? [`Catatan: ${params.label.trim()}`] : [];
+  const urlLine = params.appUrl?.trim() ? [`Link aplikasi: ${params.appUrl.trim()}`] : [];
+
+  return [
+    'Halo pemilik warung,',
+    '',
+    'Berikut *Kode Undangan Kasbonin* untuk mendaftar akun warung Anda:',
+    `Kode Undangan: *${code}*`,
+    ...labelLine,
+    ...urlLine,
+    '',
+    'Kode ini hanya berlaku *24 jam* dan untuk *1 kali pendaftaran* menggunakan Nomor HP/WA aktif Anda.',
+    '',
+    '— Admin Kasbonin',
+  ].join('\n');
+}
+
+/**
  * Template pesan WhatsApp dari Admin ke Pemilik Warung saat akun disetujui aktif.
  */
 export function buatTeksWaPersetujuanAkun(params: {
   namaWarung: string;
-  email: string;
+  nomorWa?: string;
   appUrl?: string;
 }): string {
   const nama = params.namaWarung.trim() || 'Warung';
-  const email = params.email.trim();
+  const waLine = params.nomorWa?.trim() ? [`Nomor HP masuk: ${params.nomorWa.trim()}`] : [];
   const urlLine = params.appUrl?.trim() ? [`Link aplikasi: ${params.appUrl.trim()}`] : [];
 
   return [
     `Halo pemilik *${nama}*,`,
     '',
     'Akun Kasbonin Anda sudah *disetujui dan aktif*.',
-    `Email masuk: ${email}`,
+    ...waLine,
     ...urlLine,
     '',
-    'Silakan masuk menggunakan email dan password yang didaftarkan. Simpan kontak ini jika suatu saat butuh bantuan atau lupa password.',
+    'Silakan masuk menggunakan Nomor HP dan password yang didaftarkan. Simpan kontak ini jika suatu saat butuh bantuan atau lupa password.',
     '',
     '— Admin Kasbonin',
   ].join('\n');
@@ -959,17 +985,17 @@ export function buatTeksWaPersetujuanAkun(params: {
  */
 export function buatTeksWaResetPassword(params: {
   namaWarung: string;
-  email: string;
+  nomorWa?: string;
   passwordBaru: string;
 }): string {
   const nama = params.namaWarung.trim() || 'Warung';
-  const email = params.email.trim();
+  const waLine = params.nomorWa?.trim() ? [`Nomor HP masuk: ${params.nomorWa.trim()}`] : [];
 
   return [
     `Halo pemilik *${nama}*,`,
     '',
     'Password akun Kasbonin Anda sudah direset oleh Admin.',
-    `Email masuk: ${email}`,
+    ...waLine,
     `Password sementara: ${params.passwordBaru}`,
     '',
     'Silakan masuk lalu segera ganti password melalui menu *Pengaturan Akun → Ganti Password* demi keamanan.',
@@ -983,16 +1009,16 @@ export function buatTeksWaResetPassword(params: {
  */
 export function buatTeksWaBantuanAdmin(params: {
   namaWarung: string;
-  email?: string;
+  nomorWa?: string;
 }): string {
   const nama = params.namaWarung.trim() || 'Warung';
-  const emailLine = params.email?.trim() ? [`Email akun: ${params.email.trim()}`] : [];
+  const waLine = params.nomorWa?.trim() ? [`Nomor HP akun: ${params.nomorWa.trim()}`] : [];
 
   return [
     'Halo Admin Kasbonin,',
     '',
     `Saya dari *${nama}* ingin meminta bantuan terkait akun/aplikasi Kasbonin.`,
-    ...emailLine,
+    ...waLine,
     '',
     'Kendala saya: ',
   ].join('\n');

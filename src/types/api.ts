@@ -11,7 +11,10 @@ export type ApiErrorCode =
   | 'account_pending'
   | 'account_disabled'
   | 'registration_closed'
-  | 'rate_limited';
+  | 'rate_limited'
+  | 'invalid_invite_code'
+  | 'invite_code_expired'
+  | 'invite_code_used';
 
 export interface ApiErrorResponse {
   error: string;
@@ -39,30 +42,30 @@ export interface WarungProfile {
 
 export interface AdminProfile {
   role: 'admin';
-  email: string;
+  username: string;
 }
 
 export interface AuthRegisterStatusResponse {
   allowSelfRegister: boolean;
-  queueFull: boolean;
+  quotaFull: boolean;
 }
 
 export interface AuthRegisterRequest {
+  kodeUndangan: string;
   namaWarung: string;
-  email: string;
   nomorWa: string;
   password: string;
   website?: string;
 }
 
 export interface AuthRegisterResponse {
-  status: 'pending';
-  email: string;
+  role: 'warung';
+  warung: WarungProfile;
   message: string;
 }
 
 export interface AuthLoginRequest {
-  email: string;
+  identifier: string;
   password: string;
 }
 
@@ -85,7 +88,6 @@ export interface AuthMeGetResponse {
 
 export interface AuthMePatchRequest {
   namaWarung?: string;
-  email?: string;
   nomorWa?: string;
   passwordSaatIni?: string;
 }
@@ -134,7 +136,7 @@ export interface StorageQuotaConfig {
 export interface AdminWarungSummary {
   idWarung: string;
   namaWarung: string;
-  email: string;
+  email?: string;
   nomorWa?: string;
   isActive: boolean;
   accountStatus: WarungAccountStatus;
@@ -181,8 +183,7 @@ export interface AdminAccountsListResponse {
 
 export interface AdminCreateWarungRequest {
   namaWarung: string;
-  email: string;
-  nomorWa?: string;
+  nomorWa: string;
   password: string;
   isActive?: boolean;
   quotaOverride?: WarungQuotaOverride | null;
@@ -196,8 +197,7 @@ export interface AdminUpdateWarungRequest {
   idWarung: string;
   action?: 'approve';
   namaWarung?: string;
-  email?: string;
-  nomorWa?: string | null;
+  nomorWa?: string;
   isActive?: boolean;
   passwordBaru?: string;
   quotaOverride?: WarungQuotaOverride | null;
@@ -246,6 +246,51 @@ export interface AdminPurgeProofsResponse {
   purgedCount: number;
   freedBytes: number;
   executedAt: string;
+}
+
+export type InviteCodeStatus = 'active' | 'used' | 'revoked';
+
+export interface AdminInviteCode {
+  code: string;
+  label?: string;
+  status: InviteCodeStatus;
+  createdAt: string;
+  expiresAt: string;
+  usedAt?: string;
+  usedByWarungId?: string;
+  usedByNamaWarung?: string;
+  usedByNomorWa?: string;
+  revokedAt?: string;
+}
+
+export interface AdminInvitesCounts {
+  total: number;
+  active: number;
+  used: number;
+  revoked: number;
+}
+
+export interface AdminInvitesListResponse {
+  invites: AdminInviteCode[];
+  counts: AdminInvitesCounts;
+}
+
+export interface AdminCreateInviteRequest {
+  label?: string;
+}
+
+export interface AdminCreateInviteResponse {
+  invite: AdminInviteCode;
+}
+
+export type AdminDeleteInviteRequest =
+  | { code: string }
+  | { action: 'purge_history' };
+
+export interface AdminDeleteInviteResponse {
+  ok: boolean;
+  code?: string;
+  deletedCount?: number;
 }
 
 export type CloudPelanggan = Omit<Pelanggan, 'syncStatus'>;

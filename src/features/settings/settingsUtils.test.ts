@@ -47,17 +47,15 @@ describe('settingsUtils', () => {
   describe('validateProfilWarungForm', () => {
     const current = {
       namaWarung: 'Warung Nusantara',
-      email: 'warung@email.com',
-      nomorWa: '6281234567890',
+      nomorWa: '6281287654391',
     };
 
     it('allows changing nama warung alone without requiring current password', () => {
       const changes = detectProfilChanges(
-        { namaWarung: 'Warung Maju', email: 'warung@email.com', nomorWa: '081234567890' },
+        { namaWarung: 'Warung Maju', nomorWa: '081287654391' },
         current,
       );
       expect(changes.namaChanged).toBe(true);
-      expect(changes.emailChanged).toBe(false);
       expect(changes.waChanged).toBe(false);
       expect(changes.requiresPassword).toBe(false);
 
@@ -65,9 +63,7 @@ describe('settingsUtils', () => {
         validateProfilWarungForm(
           {
             namaWarung: 'Warung Maju',
-            email: 'warung@email.com',
-            ulangiEmail: '',
-            nomorWa: '081234567890',
+            nomorWa: '081287654391',
             passwordSaatIni: '',
           },
           current,
@@ -75,41 +71,33 @@ describe('settingsUtils', () => {
       ).toEqual({});
     });
 
-    it('requires email confirmation and current password when email changes', () => {
+    it('validates WA format, rejects dummy numbers, and requires current password when WA changes', () => {
       expect(
         validateProfilWarungForm(
           {
             namaWarung: 'Warung Nusantara',
-            email: 'baru@email.com',
-            ulangiEmail: 'beda@email.com',
-            nomorWa: '081234567890',
-            passwordSaatIni: '',
-          },
-          current,
-        ),
-      ).toEqual({
-        ulangiEmail: 'Konfirmasi email baru tidak cocok.',
-        passwordSaatIni:
-          'Password saat ini wajib diisi untuk mengubah email atau nomor WhatsApp.',
-      });
-    });
-
-    it('validates WA format and requires current password when WA changes', () => {
-      expect(
-        validateProfilWarungForm(
-          {
-            namaWarung: 'Warung Nusantara',
-            email: 'warung@email.com',
-            ulangiEmail: '',
             nomorWa: '123',
             passwordSaatIni: '',
           },
           current,
         ),
       ).toEqual({
-        nomorWa: 'Format nomor WhatsApp tidak valid (9–15 digit, diawali 08 atau 62).',
+        nomorWa: 'Format nomor HP tidak valid (10–15 digit, diawali 08 atau 628).',
         passwordSaatIni:
-          'Password saat ini wajib diisi untuk mengubah email atau nomor WhatsApp.',
+          'Password saat ini wajib diisi untuk mengubah nomor HP / WhatsApp.',
+      });
+
+      expect(
+        validateProfilWarungForm(
+          {
+            namaWarung: 'Warung Nusantara',
+            nomorWa: '081111111111',
+            passwordSaatIni: 'rahasia',
+          },
+          current,
+        ),
+      ).toEqual({
+        nomorWa: 'Nomor HP tidak valid atau terdeteksi sebagai nomor contoh/palsu.',
       });
     });
   });

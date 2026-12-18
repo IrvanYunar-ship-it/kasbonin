@@ -28,13 +28,14 @@ export interface StorageQuotaConfig {
   allowSelfRegister: boolean;
   maxPendingAccounts: number;
   adminWhatsapp?: string;
+  lastStorageAlertAt?: string;
   updatedAt?: string;
 }
 
 export interface AdminWarungSummary {
   idWarung: string;
   namaWarung: string;
-  email: string;
+  email?: string;
   nomorWa?: string;
   isActive: boolean;
   accountStatus: WarungAccountStatus;
@@ -161,8 +162,18 @@ export async function getStorageQuotaConfig(db: Firestore): Promise<StorageQuota
     ...(typeof raw.adminWhatsapp === 'string' && raw.adminWhatsapp.trim().length > 0
       ? { adminWhatsapp: raw.adminWhatsapp.trim() }
       : {}),
+    ...(typeof raw.lastStorageAlertAt === 'string' && raw.lastStorageAlertAt.trim().length > 0
+      ? { lastStorageAlertAt: raw.lastStorageAlertAt.trim() }
+      : {}),
     ...(typeof raw.updatedAt === 'string' ? { updatedAt: raw.updatedAt } : {}),
   };
+}
+
+export async function markStorageAlertSent(db: Firestore, isoTimestamp: string): Promise<void> {
+  await db
+    .collection(SYSTEM_CONFIG_COLLECTION)
+    .doc(STORAGE_QUOTA_DOC_ID)
+    .set({ lastStorageAlertAt: isoTimestamp }, { merge: true });
 }
 
 export async function saveStorageQuotaConfig(
@@ -250,7 +261,9 @@ export async function computeWarungSummary(
   return {
     idWarung,
     namaWarung: typeof warungData.namaWarung === 'string' ? warungData.namaWarung : '',
-    email: typeof warungData.email === 'string' ? warungData.email : '',
+    ...(typeof warungData.email === 'string' && warungData.email.trim().length > 0
+      ? { email: warungData.email }
+      : {}),
     ...(typeof warungData.nomorWa === 'string' && warungData.nomorWa.trim().length > 0
       ? { nomorWa: warungData.nomorWa }
       : {}),

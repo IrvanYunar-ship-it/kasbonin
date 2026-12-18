@@ -5,7 +5,6 @@ import {
   resolveSessionVersion,
   signAdminSessionToken,
   signWarungSessionToken,
-  toEmailKey,
   verifyAdminCredentials,
   verifySecret,
 } from './_lib/auth.js';
@@ -18,17 +17,18 @@ import {
 } from './_lib/http.js';
 import {
   authLoginSchema,
+  normalizeNomorWa,
   parseJsonBody,
   resolveAccountStatus,
   toWarungProfile,
   type WarungDoc,
 } from './_lib/validation.js';
 
-const GENERIC_LOGIN_ERROR = 'Email atau password salah.';
+const GENERIC_LOGIN_ERROR = 'Nomor HP / username atau password salah.';
 
 /**
- * POST /api/auth-login — Verifikasi kredensial Admin (env) atau Warung (Firestore)
- * menggunakan Email + Password & set cookie JWT HttpOnly.
+ * POST /api/auth-login — Verifikasi kredensial Admin (Username + Password via env)
+ * atau Warung (Nomor HP + Password via Firestore) & set cookie JWT HttpOnly.
  */
 export default {
   async fetch(req: Request): Promise<Response> {
@@ -42,10 +42,10 @@ export default {
     }
 
     try {
-      const adminMatch = verifyAdminCredentials(parsed.data.email, parsed.data.password);
+      const adminMatch = verifyAdminCredentials(parsed.data.identifier, parsed.data.password);
       if (adminMatch) {
         const token = await signAdminSessionToken({
-          email: adminMatch.email,
+          username: adminMatch.username,
           adminFingerprint: adminMatch.fingerprint,
         });
         const cookie = buildSessionCookie(token, req, ADMIN_SESSION_MAX_AGE_SECONDS);
@@ -54,7 +54,7 @@ export default {
             role: 'admin',
             admin: {
               role: 'admin',
-              email: adminMatch.email,
+              username: adminMatch.username,
             },
           },
           cookie,
@@ -62,13 +62,25 @@ export default {
         );
       }
 
-      const emailKey = toEmailKey(parsed.data.email);
+      const phoneKey = normalizeNomorWa(parsed.data.identifier);
+      if (!/^628\d{7,12}$/.test(phoneKey)) {
+        return errorResponse(GENERIC_LOGIN_ERROR, 401);
+      }
+
       const db = getFirestoreDb();
-      const snapshot = await db
+      let snapshot = await db
         .collection('warung')
-        .where('emailKey', '==', emailKey)
+        .where('phoneKey', '==', phoneKey)
         .limit(1)
         .get();
+
+      if (snapshot.empty) {
+        snapshot = await db
+          .collection('warung')
+          .where('nomorWa', '==', phoneKey)
+          .limit(1)
+          .get();
+      }
 
       if (snapshot.empty) {
         return errorResponse(GENERIC_LOGIN_ERROR, 401);
@@ -103,7 +115,7 @@ export default {
       const token = await signWarungSessionToken({
         idWarung: warung.idWarung,
         namaWarung: warung.namaWarung,
-        email: warung.email ?? emailKey,
+        nomorWa: warung.nomorWa ?? phoneKey,
         sessionVersion: resolveSessionVersion(data.sessionVersion),
       });
       const cookie = buildSessionCookie(token, req, WARUNG_SESSION_MAX_AGE_SECONDS);

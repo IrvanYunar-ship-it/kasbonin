@@ -16,6 +16,8 @@ export interface WarungDoc {
   email?: string;
   emailKey?: string;
   nomorWa?: string;
+  phoneKey?: string;
+  inviteCodeUsed?: string;
   passwordHash: string;
   isActive?: boolean;
   accountStatus?: WarungAccountStatus;
@@ -112,7 +114,7 @@ export interface CloudTransaksi {
 }
 
 /**
- * Memastikan field sensitif (`passwordHash`, `emailKey`, `namaWarungKey`)
+ * Memastikan field sensitif (`passwordHash`, `emailKey`, `phoneKey`, `namaWarungKey`)
  * tidak pernah ikut dikirim ke browser.
  */
 export function toWarungProfile(idWarung: string, data: Partial<WarungDoc>): WarungProfile {
@@ -197,15 +199,97 @@ export const nomorWaOptionalSchema = z
     'Format nomor WhatsApp tidak valid (9–15 digit, contoh: 081234567890).',
   );
 
+export function isDummyPhoneNumber(normalizedPhone: string): boolean {
+  const digits = normalizedPhone.replace(/[^\d]/g, '');
+  if (!digits) return true;
+
+  // Periksa bagian lokal setelah kode negara 62 (atau seluruh digit)
+  const subscriber = digits.startsWith('62') ? digits.slice(2) : digits;
+  const targets = [digits, subscriber].filter((s) => s.length >= 6);
+
+  for (const seq of targets) {
+    // 1. Semua digit sama atau >= 6 digit identik berurutan (misal 08111111111 / 62800000000)
+    if (/^(\d)\1+$/.test(seq) || /(\d)\1{5,}/.test(seq)) {
+      return true;
+    }
+
+    // 2. Urutan angka naik/turun >= 6 digit berturut-turut (misal 1234567890, 987654321)
+    let ascRun = 1;
+    let descRun = 1;
+    for (let i = 1; i < seq.length; i += 1) {
+      const prev = seq.charCodeAt(i - 1) - 48;
+      const curr = seq.charCodeAt(i) - 48;
+      if (curr === (prev + 1) % 10) {
+        ascRun += 1;
+      } else {
+        ascRun = 1;
+      }
+      if (curr === (prev + 9) % 10) {
+        descRun += 1;
+      } else {
+        descRun = 1;
+      }
+      if (ascRun >= 6 || descRun >= 6) {
+        return true;
+      }
+    }
+
+    // 3. Pola pendek 2-3 digit yang diulang penuh (misal 081212121212 / 812121212)
+    const repeatCandidates = seq.startsWith('8') && seq.length >= 7 ? [seq, seq.slice(1)] : [seq];
+    for (const candidate of repeatCandidates) {
+      for (const unitLen of [2, 3]) {
+        if (candidate.length >= unitLen * 3) {
+          const unit = candidate.slice(0, unitLen);
+          const repeated = unit
+            .repeat(Math.ceil(candidate.length / unitLen))
+            .slice(0, candidate.length);
+          if (repeated === candidate) {
+            return true;
+          }
+        }
+      }
+    }
+  }
+
+  return false;
+}
+
+export function isValidWarungPhoneNormalized(normalizedPhone: string): boolean {
+  return /^628\d{7,12}$/.test(normalizedPhone) && !isDummyPhoneNumber(normalizedPhone);
+}
+
+export const warungPhoneRequiredSchema = z
+  .string()
+  .trim()
+  .min(1, 'Nomor HP / WhatsApp wajib diisi.')
+  .transform(normalizeNomorWa)
+  .refine(
+    (val) => /^628\d{7,12}$/.test(val),
+    'Format nomor HP tidak valid (10–15 digit, diawali 08 atau 628).',
+  )
+  .refine(
+    (val) => !isDummyPhoneNumber(val),
+    'Nomor HP tidak valid atau terdeteksi sebagai nomor contoh/palsu.',
+  );
+
+export const inviteCodeSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{4}$/, 'Kode undangan harus tepat 4 angka.');
+
 export const authLoginSchema = z.object({
-  email: emailSchema,
+  identifier: z
+    .string()
+    .trim()
+    .min(1, 'Nomor HP atau username wajib diisi.')
+    .max(120, 'Nomor HP atau username terlalu panjang.'),
   password: currentPasswordSchema,
 });
 
 export const authRegisterSchema = z.object({
+  kodeUndangan: inviteCodeSchema,
   namaWarung: namaWarungSchema,
-  email: emailSchema,
-  nomorWa: nomorWaRequiredSchema,
+  nomorWa: warungPhoneRequiredSchema,
   password: passwordSchema,
   website: z.string().max(200).optional(),
 });
@@ -213,14 +297,12 @@ export const authRegisterSchema = z.object({
 export const authMePatchSchema = z
   .object({
     namaWarung: namaWarungSchema.optional(),
-    email: emailSchema.optional(),
-    nomorWa: nomorWaOptionalSchema.optional(),
+    nomorWa: warungPhoneRequiredSchema.optional(),
     passwordSaatIni: currentPasswordSchema.optional(),
   })
   .refine(
-    (data) =>
-      data.namaWarung !== undefined || data.email !== undefined || data.nomorWa !== undefined,
-    'Minimal satu data profil (nama warung, email, atau nomor WhatsApp) wajib diisi.',
+    (data) => data.namaWarung !== undefined || data.nomorWa !== undefined,
+    'Minimal satu data profil (nama warung atau nomor WhatsApp) wajib diisi.',
   );
 
 export const authPasswordSchema = z.object({
@@ -249,8 +331,7 @@ export const warungQuotaOverrideSchema = z
 
 export const adminCreateWarungSchema = z.object({
   namaWarung: namaWarungSchema,
-  email: emailSchema,
-  nomorWa: nomorWaOptionalSchema.optional(),
+  nomorWa: warungPhoneRequiredSchema,
   password: passwordSchema,
   isActive: z.boolean().optional().default(true),
   quotaOverride: warungQuotaOverrideSchema.nullable().optional(),
@@ -260,12 +341,24 @@ export const adminUpdateWarungSchema = z.object({
   idWarung: firestoreDocIdSchema,
   action: z.literal('approve').optional(),
   namaWarung: namaWarungSchema.optional(),
-  email: emailSchema.optional(),
-  nomorWa: nomorWaOptionalSchema.nullable().optional(),
+  nomorWa: warungPhoneRequiredSchema.optional(),
   isActive: z.boolean().optional(),
   passwordBaru: passwordSchema.optional(),
   quotaOverride: warungQuotaOverrideSchema.nullable().optional(),
 });
+
+export const adminCreateInviteSchema = z.object({
+  label: z.string().trim().max(60, 'Catatan label maksimal 60 karakter.').optional(),
+});
+
+export const adminDeleteInviteSchema = z.union([
+  z.object({
+    action: z.literal('purge_history'),
+  }),
+  z.object({
+    code: inviteCodeSchema,
+  }),
+]);
 
 export const adminDeleteWarungSchema = z.union([
   z.object({

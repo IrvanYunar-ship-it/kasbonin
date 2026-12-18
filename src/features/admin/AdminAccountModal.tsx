@@ -18,7 +18,7 @@ import {
   buatTeksWaPersetujuanAkun,
   buatTeksWaResetPassword,
 } from '../../services/notaPrinter';
-import { isValidNomorWa, normalisasiNomorWa } from '../../services/saldo';
+import { isDummyPhoneNumber, isValidNomorWa, isValidWarungPhone, normalisasiNomorWa } from '../../services/saldo';
 import type {
   AdminCreateWarungRequest,
   AdminUpdateWarungRequest,
@@ -26,8 +26,6 @@ import type {
   WarungQuotaOverride,
 } from '../../types/api';
 import { formatStorageBytes } from './adminApi';
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /* ============================================================================
  * 1. MODAL TAMBAH AKUN WARUNG BARU
@@ -45,7 +43,6 @@ export function AdminCreateAccountModal({
   onSubmit,
 }: AdminCreateAccountModalProps) {
   const [namaWarung, setNamaWarung] = useState('');
-  const [email, setEmail] = useState('');
   const [nomorWa, setNomorWa] = useState('');
   const [password, setPassword] = useState('');
   const [isActive, setIsActive] = useState(true);
@@ -55,7 +52,6 @@ export function AdminCreateAccountModal({
   useEffect(() => {
     if (!open) return;
     setNamaWarung('');
-    setEmail('');
     setNomorWa('');
     setPassword('');
     setIsActive(true);
@@ -68,19 +64,19 @@ export function AdminCreateAccountModal({
     if (isSubmitting) return;
 
     const trimmedNama = namaWarung.trim();
-    const trimmedEmail = email.trim().toLowerCase();
     const trimmedWa = nomorWa.trim();
+    const normalizedWa = normalisasiNomorWa(trimmedWa);
 
     if (trimmedNama.length < 2) {
       setError('Nama warung minimal 2 karakter.');
       return;
     }
-    if (!EMAIL_PATTERN.test(trimmedEmail)) {
-      setError('Format email tidak valid.');
+    if (!trimmedWa || !/^628\d{7,12}$/.test(normalizedWa)) {
+      setError('Format nomor HP tidak valid (10–15 digit, diawali 08 atau 628).');
       return;
     }
-    if (trimmedWa && !isValidNomorWa(trimmedWa)) {
-      setError('Format nomor WhatsApp tidak valid (9–15 digit).');
+    if (isDummyPhoneNumber(normalizedWa) || !isValidWarungPhone(trimmedWa)) {
+      setError('Nomor HP tidak valid atau terdeteksi sebagai nomor contoh/palsu.');
       return;
     }
     if (password.length < 6) {
@@ -93,8 +89,7 @@ export function AdminCreateAccountModal({
     try {
       await onSubmit({
         namaWarung: trimmedNama,
-        email: trimmedEmail,
-        ...(trimmedWa ? { nomorWa: normalisasiNomorWa(trimmedWa) } : {}),
+        nomorWa: normalizedWa,
         password,
         isActive,
       });
@@ -157,20 +152,7 @@ export function AdminCreateAccountModal({
         />
 
         <ClayInput
-          label="Email Login"
-          type="email"
-          inputMode="email"
-          placeholder="Masukkan email warung"
-          value={email}
-          onChange={(e) => {
-            setEmail(e.target.value);
-            if (error) setError(null);
-          }}
-          disabled={isSubmitting}
-        />
-
-        <ClayInput
-          label="Nomor WhatsApp (Opsional)"
+          label="Nomor HP / WhatsApp"
           type="tel"
           inputMode="tel"
           placeholder="0812xxxxxxxx"
@@ -251,7 +233,6 @@ export function AdminAccountInspector({
   useBodyScrollLock(account !== null);
 
   const [namaWarung, setNamaWarung] = useState('');
-  const [email, setEmail] = useState('');
   const [nomorWa, setNomorWa] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [showQuota, setShowQuota] = useState(false);
@@ -276,7 +257,6 @@ export function AdminAccountInspector({
   useEffect(() => {
     if (!account) return;
     setNamaWarung(account.namaWarung);
-    setEmail(account.email ?? '');
     setNomorWa(account.nomorWa ?? '');
     setIsActive(account.isActive);
     setShowQuota(Boolean(account.quotaOverride));
@@ -340,20 +320,22 @@ export function AdminAccountInspector({
     if (busyAction) return;
 
     const trimmedNama = namaWarung.trim();
-    const trimmedEmail = email.trim().toLowerCase();
     const trimmedWa = nomorWa.trim();
+    const normalizedWa = normalisasiNomorWa(trimmedWa);
 
     if (trimmedNama.length < 2) {
       setError('Nama warung minimal 2 karakter.');
       return;
     }
-    if (trimmedEmail && !EMAIL_PATTERN.test(trimmedEmail)) {
-      setError('Format email tidak valid.');
-      return;
-    }
-    if (trimmedWa && !isValidNomorWa(trimmedWa)) {
-      setError('Format nomor WhatsApp tidak valid (9–15 digit).');
-      return;
+    if (trimmedWa) {
+      if (!/^628\d{7,12}$/.test(normalizedWa)) {
+        setError('Format nomor HP tidak valid (10–15 digit, diawali 08 atau 628).');
+        return;
+      }
+      if (isDummyPhoneNumber(normalizedWa) || !isValidWarungPhone(trimmedWa)) {
+        setError('Nomor HP tidak valid atau terdeteksi sebagai nomor contoh/palsu.');
+        return;
+      }
     }
 
     const override: WarungQuotaOverride = {};
@@ -393,8 +375,7 @@ export function AdminAccountInspector({
     const payload: AdminUpdateWarungRequest = {
       idWarung: account.idWarung,
       namaWarung: trimmedNama,
-      ...(trimmedEmail ? { email: trimmedEmail } : {}),
-      nomorWa: trimmedWa ? normalisasiNomorWa(trimmedWa) : '',
+      ...(trimmedWa ? { nomorWa: normalizedWa } : {}),
       ...(!isPending ? { isActive } : {}),
       quotaOverride: Object.keys(override).length > 0 ? override : null,
     };
@@ -457,12 +438,12 @@ export function AdminAccountInspector({
     ? waHandover.kind === 'approved'
       ? buatTeksWaPersetujuanAkun({
           namaWarung: waHandover.account.namaWarung,
-          email: waHandover.account.email,
+          nomorWa: waHandover.account.nomorWa,
           appUrl: typeof window !== 'undefined' ? window.location.origin : undefined,
         })
       : buatTeksWaResetPassword({
           namaWarung: waHandover.account.namaWarung,
-          email: waHandover.account.email,
+          nomorWa: waHandover.account.nomorWa,
           passwordBaru: waHandover.plainPassword,
         })
     : null;
@@ -506,8 +487,8 @@ export function AdminAccountInspector({
             <h2 className="m-0 text-base font-extrabold tracking-tight truncate">
               {account.namaWarung}
             </h2>
-            <p className="m-0 mt-0.5 text-xs truncate" style={{ color: 'var(--text-muted)' }}>
-              {account.email || 'Akun lama tanpa email'}
+            <p className="tabular m-0 mt-0.5 text-xs truncate" style={{ color: 'var(--text-muted)' }}>
+              {account.nomorWa || account.email || 'Belum ada nomor HP'}
             </p>
           </div>
           <button
@@ -712,17 +693,7 @@ export function AdminAccountInspector({
             />
 
             <ClayInput
-              label="Email Login"
-              type="email"
-              inputMode="email"
-              placeholder="nama@email.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              disabled={busyAction !== null}
-            />
-
-            <ClayInput
-              label="Nomor WhatsApp"
+              label="Nomor HP / WhatsApp"
               type="tel"
               inputMode="tel"
               placeholder="0812xxxxxxxx"

@@ -108,7 +108,7 @@ export default {
       const refreshedToken = await signWarungSessionToken({
         idWarung: doc.id,
         namaWarung: typeof data.namaWarung === 'string' ? data.namaWarung : session.namaWarung,
-        email: typeof data.email === 'string' ? data.email : session.email,
+        nomorWa: typeof data.nomorWa === 'string' ? data.nomorWa : session.nomorWa,
         sessionVersion: nextSessionVersion,
       });
       return jsonWithCookie(

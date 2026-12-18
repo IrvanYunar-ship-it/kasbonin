@@ -3,6 +3,7 @@ import { AlertCircle, ArrowLeft, Clock, CloudOff, Info, WifiOff } from 'lucide-r
 import { AppShell } from '../../components/layout';
 import { AppLogo, ClayButton, ClayCard, ClayInput, IconButton } from '../../components/ui';
 import { useOnlineStatus, useToast } from '../../hooks';
+import { normalisasiNomorWa } from '../../services/saldo';
 import type { AuthLoginResponse, AuthRegisterStatusResponse } from '../../types/api';
 import {
   AuthApiError,
@@ -19,21 +20,22 @@ import {
 
 export interface AuthScreenProps {
   initialTab?: AuthTab;
-  initialEmail?: string;
+  initialIdentifier?: string;
   onLoginSuccess: (result: AuthLoginResponse) => void | Promise<void>;
 }
 
 export function AuthScreen({
   initialTab = 'login',
-  initialEmail = '',
+  initialIdentifier = '',
   onLoginSuccess,
 }: AuthScreenProps) {
   const { isOnline, pendingCount } = useOnlineStatus();
   const { showToast } = useToast();
 
   const [tab, setTab] = useState<AuthTab>(initialTab);
+  const [identifier, setIdentifier] = useState(initialIdentifier);
+  const [kodeUndangan, setKodeUndangan] = useState('');
   const [namaWarung, setNamaWarung] = useState('');
-  const [email, setEmail] = useState(initialEmail);
   const [nomorWa, setNomorWa] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -42,14 +44,13 @@ export function AuthScreen({
   const [errors, setErrors] = useState<AuthFormErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [pendingNotice, setPendingNotice] = useState<string | null>(null);
-  const [registeredPendingEmail, setRegisteredPendingEmail] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [registerStatus, setRegisterStatus] = useState<AuthRegisterStatusResponse | null>(null);
   const [isCheckingRegisterStatus, setIsCheckingRegisterStatus] = useState(false);
 
   useEffect(() => {
-    if (tab !== 'register' || !isOnline || registeredPendingEmail) {
+    if (tab !== 'register' || !isOnline) {
       return;
     }
 
@@ -73,7 +74,7 @@ export function AuthScreen({
     return () => {
       active = false;
     };
-  }, [tab, isOnline, registeredPendingEmail]);
+  }, [tab, isOnline]);
 
   const handleSwitchMode = (nextTab: AuthTab) => {
     if (nextTab === tab) return;
@@ -81,7 +82,6 @@ export function AuthScreen({
     setErrors({});
     setServerError(null);
     setPendingNotice(null);
-    setRegisteredPendingEmail(null);
     setPassword('');
     setConfirmPassword('');
   };
@@ -94,28 +94,14 @@ export function AuthScreen({
     if (pendingNotice) setPendingNotice(null);
   };
 
-  const handleReturnToLogin = () => {
-    const savedEmail = registeredPendingEmail ?? email;
-    setRegisteredPendingEmail(null);
-    setTab('login');
-    setEmail(savedEmail);
-    setPassword('');
-    setConfirmPassword('');
-    setNamaWarung('');
-    setNomorWa('');
-    setWebsite('');
-    setErrors({});
-    setServerError(null);
-    setPendingNotice(null);
-  };
-
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isSubmitting) return;
 
     const validationErrors = validateAuthForm(tab, {
+      identifier,
+      kodeUndangan,
       namaWarung,
-      email,
       nomorWa,
       password,
       confirmPassword,
@@ -133,10 +119,9 @@ export function AuthScreen({
     setIsSubmitting(true);
 
     try {
-      const normalizedEmail = email.trim().toLowerCase();
       if (tab === 'login') {
         const result = await loginAccount({
-          email: normalizedEmail,
+          identifier: identifier.trim(),
           password,
         });
         if (result.role === 'warung' && result.warung) {
@@ -153,18 +138,19 @@ export function AuthScreen({
         await onLoginSuccess(result);
       } else {
         const result = await registerWarung({
+          kodeUndangan: kodeUndangan.trim(),
           namaWarung: namaWarung.trim(),
-          email: normalizedEmail,
-          nomorWa: nomorWa.trim(),
+          nomorWa: normalisasiNomorWa(nomorWa.trim()),
           password,
           website,
         });
-        setRegisteredPendingEmail(result.email);
-        setPassword('');
-        setConfirmPassword('');
         showToast({
-          message: 'Pendaftaran diterima · menunggu konfirmasi Admin',
+          message: `Akun ${result.warung.namaWarung} aktif`,
           tone: 'success',
+        });
+        await onLoginSuccess({
+          role: 'warung',
+          warung: result.warung,
         });
       }
     } catch (error) {
@@ -173,7 +159,7 @@ export function AuthScreen({
       } else if (error instanceof AuthApiError && error.code === 'registration_closed') {
         setRegisterStatus((prev) => ({
           allowSelfRegister: error.status === 403 ? false : (prev?.allowSelfRegister ?? true),
-          queueFull: error.status === 409 ? true : (prev?.queueFull ?? false),
+          quotaFull: error.status === 409 ? true : (prev?.quotaFull ?? false),
         }));
         setServerError(error.message);
       } else {
@@ -189,13 +175,9 @@ export function AuthScreen({
   const isRegistrationBlocked =
     tab === 'register' &&
     registerStatus !== null &&
-    (!registerStatus.allowSelfRegister || registerStatus.queueFull);
+    (!registerStatus.allowSelfRegister || registerStatus.quotaFull);
 
-  const screenKey = registeredPendingEmail
-    ? 'pending-success'
-    : tab === 'register'
-      ? 'register'
-      : 'login';
+  const screenKey = tab === 'register' ? 'register' : 'login';
 
   return (
     <AppShell contentClassName="justify-center py-6">
@@ -233,60 +215,7 @@ export function AuthScreen({
           </div>
         ) : null}
 
-        {registeredPendingEmail ? (
-          /* ================= LAYAR STATUS: MENUNGGU KONFIRMASI ADMIN ================= */
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center gap-2.5">
-              <AppLogo size="sm" />
-              <span
-                className="text-base font-extrabold tracking-tight"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                Kasbonin
-              </span>
-            </div>
-
-            <ClayCard padding="lg" className="flex flex-col gap-4" role="status">
-              <div
-                className="w-11 h-11 rounded-[12px] inline-flex items-center justify-center"
-                style={{
-                  background: 'var(--primary-tint)',
-                  color: 'var(--primary)',
-                  border: '1px solid var(--border)',
-                }}
-              >
-                <Clock className="w-5 h-5" />
-              </div>
-
-              <div className="space-y-1.5">
-                <h1
-                  className="m-0 text-lg font-extrabold tracking-tight"
-                  style={{ color: 'var(--text-primary)' }}
-                >
-                  Menunggu Konfirmasi Admin
-                </h1>
-                <p
-                  className="m-0 text-xs leading-relaxed"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  Pendaftaran akun untuk{' '}
-                  <strong style={{ color: 'var(--text-primary)' }}>{registeredPendingEmail}</strong>{' '}
-                  sudah diterima. Anda akan dikabari melalui WhatsApp setelah akun disetujui.
-                </p>
-              </div>
-
-              <ClayButton
-                type="button"
-                variant="primary"
-                size="md"
-                fullWidth
-                onClick={handleReturnToLogin}
-              >
-                Kembali ke Masuk
-              </ClayButton>
-            </ClayCard>
-          </div>
-        ) : tab === 'login' ? (
+        {tab === 'login' ? (
           /* ================= LAYAR MASUK (DEFAULT, FOKUS & BERSIH) ================= */
           <div className="flex flex-col gap-5">
             <header className="flex flex-col gap-3 px-0.5">
@@ -311,7 +240,7 @@ export function AuthScreen({
                   className="m-0 mt-1 text-xs leading-relaxed"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  Masuk dengan email dan password akun warung Anda.
+                  Masuk dengan nomor HP dan password akun warung Anda.
                 </p>
               </div>
             </header>
@@ -319,17 +248,16 @@ export function AuthScreen({
             <ClayCard padding="md" className="flex flex-col gap-3.5">
               <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3">
                 <ClayInput
-                  label="Email"
-                  type="email"
-                  placeholder="Masukkan alamat email"
-                  autoComplete="email"
-                  inputMode="email"
-                  value={email}
+                  label="Nomor HP / Username"
+                  type="text"
+                  placeholder="0812xxxxxxxx"
+                  autoComplete="username"
+                  value={identifier}
                   onChange={(event) => {
-                    setEmail(event.target.value);
-                    clearFieldError('email');
+                    setIdentifier(event.target.value);
+                    clearFieldError('identifier');
                   }}
-                  error={errors.email}
+                  error={errors.identifier}
                   disabled={isSubmitting}
                 />
 
@@ -396,7 +324,7 @@ export function AuthScreen({
                 className="m-0 text-[11px] leading-relaxed"
                 style={{ color: 'var(--text-muted)' }}
               >
-                Lupa password? Hubungi Admin lewat chat WhatsApp konfirmasi akun Anda.
+                Lupa password? Hubungi Admin lewat chat WhatsApp yang memberi kode undangan Anda.
               </p>
             </ClayCard>
 
@@ -404,19 +332,19 @@ export function AuthScreen({
               className="text-center text-xs"
               style={{ color: 'var(--text-secondary)' }}
             >
-              Belum punya akun warung?{' '}
+              Punya kode undangan?{' '}
               <button
                 type="button"
                 onClick={() => handleSwitchMode('register')}
                 className="bg-transparent border-0 p-1 font-extrabold cursor-pointer underline-offset-4 hover:underline"
                 style={{ color: 'var(--primary)' }}
               >
-                Daftar
+                Daftar Warung
               </button>
             </div>
           </div>
         ) : (
-          /* ================= LAYAR DAFTAR AKUN WARUNG ================= */
+          /* ================= LAYAR DAFTAR AKUN WARUNG (KODE UNDANGAN 4 ANGKA) ================= */
           <div className="flex flex-col gap-4">
             <header className="flex items-start gap-3">
               <IconButton
@@ -431,13 +359,13 @@ export function AuthScreen({
                   className="m-0 text-lg font-extrabold tracking-tight leading-tight"
                   style={{ color: 'var(--text-primary)' }}
                 >
-                  Buat Akun Warung
+                  Daftar Akun Warung
                 </h1>
                 <p
                   className="m-0 mt-0.5 text-xs leading-relaxed"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  Akun aktif setelah dikonfirmasi Admin via WhatsApp.
+                  Masukkan kode undangan 4 angka dari Admin agar akun langsung aktif.
                 </p>
               </div>
             </header>
@@ -465,7 +393,7 @@ export function AuthScreen({
                     >
                       {!registerStatus.allowSelfRegister
                         ? 'Pendaftaran Sedang Ditutup'
-                        : 'Antrean Pendaftaran Penuh'}
+                        : 'Kapasitas Akun Warung Penuh'}
                     </div>
                     <p
                       className="m-0 text-xs leading-relaxed"
@@ -473,7 +401,7 @@ export function AuthScreen({
                     >
                       {!registerStatus.allowSelfRegister
                         ? 'Pendaftaran mandiri saat ini dinonaktifkan oleh Admin. Silakan coba lagi nanti.'
-                        : 'Antrean konfirmasi pendaftaran sedang penuh. Silakan coba kembali beberapa saat lagi.'}
+                        : 'Kapasitas akun warung saat ini sedang penuh. Silakan hubungi Admin Kasbonin.'}
                     </p>
                   </div>
                   <ClayButton
@@ -489,6 +417,24 @@ export function AuthScreen({
               ) : (
                 <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3">
                   <ClayInput
+                    label="Kode Undangan (4 Angka)"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
+                    placeholder="4 angka dari Admin"
+                    helperText="Berlaku 24 jam dan hanya bisa dipakai 1 kali."
+                    value={kodeUndangan}
+                    onChange={(event) => {
+                      const digits = event.target.value.replace(/[^\d]/g, '').slice(0, 4);
+                      setKodeUndangan(digits);
+                      clearFieldError('kodeUndangan');
+                    }}
+                    error={errors.kodeUndangan}
+                    disabled={isSubmitting}
+                    className="tabular tracking-[0.2em] font-extrabold"
+                  />
+
+                  <ClayInput
                     label="Nama Warung"
                     placeholder="Masukkan nama warung"
                     autoComplete="organization"
@@ -502,27 +448,12 @@ export function AuthScreen({
                   />
 
                   <ClayInput
-                    label="Email"
-                    type="email"
-                    placeholder="Masukkan alamat email"
-                    autoComplete="email"
-                    inputMode="email"
-                    value={email}
-                    onChange={(event) => {
-                      setEmail(event.target.value);
-                      clearFieldError('email');
-                    }}
-                    error={errors.email}
-                    disabled={isSubmitting}
-                  />
-
-                  <ClayInput
-                    label="Nomor WhatsApp"
+                    label="Nomor HP / WhatsApp"
                     type="tel"
                     inputMode="tel"
                     placeholder="0812xxxxxxxx"
                     autoComplete="tel"
-                    helperText="Digunakan Admin untuk mengirim kabar persetujuan akun."
+                    helperText="Dipakai untuk masuk ke akun dan kontak bantuan Admin."
                     value={nomorWa}
                     onChange={(event) => {
                       setNomorWa(event.target.value);
@@ -609,7 +540,7 @@ export function AuthScreen({
                     disabled={isSubmitting || isCheckingRegisterStatus}
                     className="mt-1"
                   >
-                    Daftar
+                    Daftar &amp; Masuk
                   </ClayButton>
                 </form>
               )}

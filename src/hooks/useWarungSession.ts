@@ -28,7 +28,6 @@ function parseWarungSessionValue(rawValue?: string): WarungSession | null {
         role: 'warung',
         idWarung: parsed.idWarung,
         namaWarung: parsed.namaWarung,
-        email: parsed.email,
         nomorWa: parsed.nomorWa,
         isActive: parsed.isActive,
         accountStatus: parsed.accountStatus,
@@ -70,7 +69,6 @@ export function useWarungSession() {
         parsed &&
         prev.idWarung === parsed.idWarung &&
         prev.namaWarung === parsed.namaWarung &&
-        prev.email === parsed.email &&
         prev.nomorWa === parsed.nomorWa &&
         prev.isActive === parsed.isActive &&
         prev.accountStatus === parsed.accountStatus &&
@@ -208,10 +206,10 @@ export function useWarungSession() {
 
       const data = (await response.json()) as Partial<AuthMeGetResponse>;
 
-      if (data.role === 'admin' && data.admin?.email) {
+      if (data.role === 'admin' && data.admin?.username) {
         const nextAdmin: AdminSession = {
           role: 'admin',
-          email: data.admin.email,
+          username: data.admin.username,
           loggedInAt: new Date().toISOString(),
         };
         setAdminWhatsapp(null);
@@ -237,7 +235,6 @@ export function useWarungSession() {
           role: 'warung',
           idWarung: data.warung.idWarung,
           namaWarung: resolvedNamaWarung,
-          email: data.warung.email,
           nomorWa: data.warung.nomorWa,
           isActive: data.warung.isActive,
           accountStatus: data.warung.accountStatus,

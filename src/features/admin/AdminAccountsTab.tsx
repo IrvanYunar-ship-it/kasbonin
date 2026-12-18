@@ -14,7 +14,7 @@ import { isValidNomorWa } from '../../services/saldo';
 import type { AdminAccountsCounts, AdminWarungSummary } from '../../types/api';
 import { formatStorageBytes } from './adminApi';
 
-export type AccountFilterKey = 'all' | 'pending' | 'active' | 'disabled' | 'legacy';
+export type AccountFilterKey = 'all' | 'pending' | 'active' | 'disabled';
 
 export interface AdminAccountsTabProps {
   accounts: AdminWarungSummary[];
@@ -30,7 +30,6 @@ export interface AdminAccountsTabProps {
 }
 
 function StatusOutlineBadge({ account }: { account: AdminWarungSummary }) {
-  const isLegacy = !account.email || account.email.trim().length === 0;
   if (account.accountStatus === 'pending') {
     return (
       <span
@@ -43,21 +42,6 @@ function StatusOutlineBadge({ account }: { account: AdminWarungSummary }) {
       >
         <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: 'var(--warn)' }} />
         <span>Menunggu</span>
-      </span>
-    );
-  }
-  if (isLegacy) {
-    return (
-      <span
-        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[7px] text-[11px] font-bold whitespace-nowrap"
-        style={{
-          background: 'var(--bg-card)',
-          border: '1px solid var(--warn-border)',
-          color: 'var(--warn)',
-        }}
-      >
-        <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: 'var(--warn)' }} />
-        <span>Tanpa Email</span>
       </span>
     );
   }
@@ -114,16 +98,12 @@ export function AdminAccountsTab({
     let pelanggan = 0;
     let transaksi = 0;
     let buktiBayar = 0;
-    let legacy = 0;
     for (const acc of accounts) {
       pelanggan += acc.pelangganCount;
       transaksi += acc.transaksiCount;
       buktiBayar += acc.buktiBayarCount;
-      if (!acc.email || acc.email.trim().length === 0) {
-        legacy += 1;
-      }
     }
-    return { pelanggan, transaksi, buktiBayar, legacy };
+    return { pelanggan, transaksi, buktiBayar };
   }, [accounts]);
 
   const filteredAccounts = useMemo(() => {
@@ -132,12 +112,10 @@ export function AdminAccountsTab({
       if (filter === 'pending' && acc.accountStatus !== 'pending') return false;
       if (filter === 'active' && acc.accountStatus !== 'active') return false;
       if (filter === 'disabled' && acc.accountStatus !== 'disabled') return false;
-      if (filter === 'legacy' && acc.email && acc.email.trim().length > 0) return false;
 
       if (!q) return true;
       return (
         acc.namaWarung.toLowerCase().includes(q) ||
-        (acc.email ?? '').toLowerCase().includes(q) ||
         (acc.nomorWa ?? '').toLowerCase().includes(q)
       );
     });
@@ -145,12 +123,11 @@ export function AdminAccountsTab({
 
   const filterPills: Array<{ key: AccountFilterKey; label: string; count: number }> = [
     { key: 'all', label: 'Semua', count: counts.total },
-    { key: 'pending', label: 'Menunggu', count: counts.pending },
+    ...(counts.pending > 0
+      ? [{ key: 'pending' as const, label: 'Menunggu', count: counts.pending }]
+      : []),
     { key: 'active', label: 'Aktif', count: counts.active },
     { key: 'disabled', label: 'Nonaktif', count: counts.disabled },
-    ...(totals.legacy > 0
-      ? [{ key: 'legacy' as const, label: 'Tanpa Email', count: totals.legacy }]
-      : []),
   ];
 
   const handleConfirmReject = async () => {
@@ -181,7 +158,7 @@ export function AdminAccountsTab({
           approvedWaBanner.nomorWa,
           buatTeksWaPersetujuanAkun({
             namaWarung: approvedWaBanner.namaWarung,
-            email: approvedWaBanner.email,
+            nomorWa: approvedWaBanner.nomorWa,
             appUrl: typeof window !== 'undefined' ? window.location.origin : undefined,
           }),
         )
@@ -189,64 +166,55 @@ export function AdminAccountsTab({
 
   return (
     <div className="space-y-4">
-      {/* 2 Blok Ringkasan Asimetris (tanpa menambah kartu KPI redundan) */}
-      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-        <ClayCard padding="sm" className="sm:col-span-5 flex items-center justify-between gap-2">
-          <div>
+      {/* 1 Baris Metric Strip Ringkas (Quiet Chrome) */}
+      <ClayCard padding="none" className="overflow-hidden">
+        <div
+          className="grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x"
+          style={{ borderColor: 'var(--border)' }}
+        >
+          <div className="px-3.5 py-2.5" style={{ borderColor: 'var(--border)' }}>
             <div className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-              Slot Akun Warung
+              Slot Warung
             </div>
-            <div className="tabular text-2xl font-extrabold mt-0.5 leading-tight">
+            <div className="tabular text-base font-extrabold mt-0.5">
               {counts.total}{' '}
               <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
                 / {maxWarungAccounts}
               </span>
             </div>
           </div>
-          <div className="text-right space-y-1 shrink-0">
-            <div
-              className="tabular inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold"
-              style={{ background: 'var(--paid-tint)', color: 'var(--paid)' }}
-            >
-              {`${counts.active} Aktif`}
-            </div>
-            {counts.pending > 0 ? (
-              <div className="tabular text-[11px] font-bold" style={{ color: 'var(--warn)' }}>
-                {`${counts.pending} Menunggu`}
-              </div>
-            ) : counts.disabled > 0 ? (
-              <div className="tabular text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                {`${counts.disabled} Nonaktif`}
-              </div>
-            ) : null}
-          </div>
-        </ClayCard>
 
-        <ClayCard
-          padding="sm"
-          className="sm:col-span-7 grid grid-cols-3 divide-x"
-          style={{ borderColor: 'var(--border)' }}
-        >
-          <div className="pr-2.5" style={{ borderColor: 'var(--border)' }}>
+          <div className="px-3.5 py-2.5" style={{ borderColor: 'var(--border)' }}>
+            <div className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+              Aktif
+            </div>
+            <div className="tabular text-base font-extrabold mt-0.5" style={{ color: 'var(--paid)' }}>
+              {counts.active}
+            </div>
+          </div>
+
+          <div className="px-3.5 py-2.5" style={{ borderColor: 'var(--border)' }}>
             <div className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
               Pelanggan
             </div>
-            <div className="tabular text-lg font-extrabold mt-0.5">{totals.pelanggan}</div>
+            <div className="tabular text-base font-extrabold mt-0.5">{totals.pelanggan}</div>
           </div>
-          <div className="px-2.5" style={{ borderColor: 'var(--border)' }}>
+
+          <div className="px-3.5 py-2.5" style={{ borderColor: 'var(--border)' }}>
             <div className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
               Transaksi
             </div>
-            <div className="tabular text-lg font-extrabold mt-0.5">{totals.transaksi}</div>
+            <div className="tabular text-base font-extrabold mt-0.5">{totals.transaksi}</div>
           </div>
-          <div className="pl-2.5" style={{ borderColor: 'var(--border)' }}>
+
+          <div className="px-3.5 py-2.5 col-span-2 sm:col-span-1" style={{ borderColor: 'var(--border)' }}>
             <div className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
               Foto Bukti
             </div>
-            <div className="tabular text-lg font-extrabold mt-0.5">{totals.buktiBayar}</div>
+            <div className="tabular text-base font-extrabold mt-0.5">{totals.buktiBayar}</div>
           </div>
-        </ClayCard>
-      </div>
+        </div>
+      </ClayCard>
 
       {/* Banner 1-Tap Kabari via WA sesaat setelah Setujui Akun */}
       {approvedWaBanner ? (
@@ -311,7 +279,7 @@ export function AdminAccountsTab({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari nama warung, email, atau nomor WA..."
+            placeholder="Cari nama warung atau nomor HP..."
             className="clay-input w-full !min-h-[38px] pl-9 pr-3 text-xs font-medium"
           />
         </div>
@@ -363,14 +331,14 @@ export function AdminAccountsTab({
       {/* Data Table */}
       <ClayCard padding="none" className="overflow-hidden">
         <div
-          className="hidden sm:grid grid-cols-[1.5fr_0.9fr_0.85fr_auto] gap-3 px-4 py-2.5 text-[11px] font-bold border-b"
+          className="hidden sm:grid grid-cols-[1.5fr_0.85fr_0.85fr_auto] gap-3 px-4 py-2.5 text-[11px] font-bold border-b"
           style={{
             borderColor: 'var(--border)',
             color: 'var(--text-muted)',
             background: 'var(--bg-subtle)',
           }}
         >
-          <div>Warung &amp; Kontak</div>
+          <div>Warung &amp; Nomor HP</div>
           <div>Status</div>
           <div className="text-right">Storage</div>
           <div className="w-24 text-right">Aksi</div>
@@ -411,11 +379,11 @@ export function AdminAccountsTab({
                       onSelectAccount(acc);
                     }
                   }}
-                  className="px-3.5 sm:px-4 py-3 grid grid-cols-1 sm:grid-cols-[1.5fr_0.9fr_0.85fr_auto] gap-2 sm:gap-3 items-center cursor-pointer hover:bg-[var(--bg-hover)] transition"
+                  className="px-3.5 sm:px-4 py-3 flex sm:grid sm:grid-cols-[1.5fr_0.85fr_0.85fr_auto] items-center justify-between gap-3 cursor-pointer hover:bg-[var(--bg-hover)] transition"
                   style={{ borderColor: 'var(--border)' }}
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center justify-between sm:justify-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
                       <span className="text-xs sm:text-[13px] font-bold truncate">
                         {acc.namaWarung}
                       </span>
@@ -424,11 +392,13 @@ export function AdminAccountsTab({
                       </span>
                     </div>
                     <div
-                      className="text-[11px] truncate mt-0.5"
+                      className="tabular text-[11px] truncate mt-0.5"
                       style={{ color: 'var(--text-muted)' }}
                     >
-                      {acc.email || 'Belum memiliki email'}
-                      {acc.nomorWa ? ` · ${acc.nomorWa}` : ''}
+                      {acc.nomorWa || acc.email || 'Belum ada nomor HP'}
+                      <span className="sm:hidden">
+                        {` · ${formatStorageBytes(acc.estimatedBytes)} · ${acc.pelangganCount} plg`}
+                      </span>
                     </div>
                   </div>
 
@@ -436,7 +406,7 @@ export function AdminAccountsTab({
                     <StatusOutlineBadge account={acc} />
                   </div>
 
-                  <div className="flex sm:block items-center justify-between text-left sm:text-right">
+                  <div className="hidden sm:block text-right">
                     <div className="tabular text-xs font-bold">
                       {formatStorageBytes(acc.estimatedBytes)}
                     </div>
@@ -446,7 +416,7 @@ export function AdminAccountsTab({
                   </div>
 
                   <div
-                    className="flex items-center justify-end gap-1.5 sm:w-24"
+                    className="flex items-center justify-end gap-1.5 sm:w-24 shrink-0"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {isPending ? (
@@ -490,7 +460,7 @@ export function AdminAccountsTab({
                         </button>
                       </>
                     ) : (
-                      <ChevronRight className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
+                      <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
                     )}
                   </div>
                 </div>
@@ -510,7 +480,7 @@ export function AdminAccountsTab({
         title="Tolak & Hapus Pendaftaran?"
         description={
           rejectTarget
-            ? `Pendaftaran "${rejectTarget.namaWarung}" (${rejectTarget.email}) akan ditolak dan dihapus permanen. Emailnya akan dilepas kembali.`
+            ? `Pendaftaran "${rejectTarget.namaWarung}" (${rejectTarget.nomorWa ?? '-'}) akan ditolak dan dihapus permanen.`
             : ''
         }
         confirmLabel="Tolak & Hapus"
@@ -526,7 +496,7 @@ export function AdminAccountsTab({
       <ConfirmDialog
         open={purgePendingOpen}
         title={`Tolak Semua ${counts.pending} Akun Menunggu?`}
-        description={`Seluruh ${counts.pending} akun berstatus Menunggu akan dihapus permanen beserta kunci emailnya. Akun warung yang sudah aktif tidak akan terpengaruh.`}
+        description={`Seluruh ${counts.pending} akun berstatus Menunggu akan dihapus permanen. Akun warung yang sudah aktif tidak akan terpengaruh.`}
         confirmLabel={`Hapus ${counts.pending} Pending`}
         tone="danger"
         loading={isPurgingPending}

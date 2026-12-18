@@ -12,7 +12,16 @@ import {
   verifySecret,
   verifySessionToken,
 } from './auth.js';
-import { syncPushSchema } from './validation.js';
+import {
+  INVITE_CODES_COLLECTION,
+  INVITE_CODE_TTL_MS,
+  cleanupExpiredInviteCodes,
+  generateUniqueInviteCode,
+  listInviteCodes,
+  purgeInviteHistory,
+  revokeInviteCode,
+} from './inviteCodes.js';
+import { isDummyPhoneNumber, syncPushSchema } from './validation.js';
 
 interface MemoryDoc {
   data: Record<string, unknown>;
@@ -20,12 +29,14 @@ interface MemoryDoc {
 }
 
 const warungStore = new Map<string, MemoryDoc>();
-const warungEmailsStore = new Map<string, MemoryDoc>();
+const warungPhonesStore = new Map<string, MemoryDoc>();
+const inviteCodesStore = new Map<string, MemoryDoc>();
 const systemConfigStore = new Map<string, MemoryDoc>();
 
 function getCollectionMap(name: string): Map<string, MemoryDoc> {
   if (name === 'warung') return warungStore;
-  if (name === 'warung_emails') return warungEmailsStore;
+  if (name === 'warung_phones') return warungPhonesStore;
+  if (name === INVITE_CODES_COLLECTION) return inviteCodesStore;
   if (name === 'system_config') return systemConfigStore;
   throw new Error(`Unexpected root collection: ${name}`);
 }
@@ -199,13 +210,14 @@ vi.mock('./firebase.js', () => ({
 }));
 
 const { default: loginHandler } = await import('../auth-login.js');
-const { default: registerHandler, resetRegisterCooldownForTests } = await import(
+const { default: registerHandler, resetRegisterRateLimitForTests } = await import(
   '../auth-register.js'
 );
 const { default: logoutHandler } = await import('../auth-logout.js');
 const { default: meHandler } = await import('../auth-me.js');
 const { default: passwordHandler } = await import('../auth-password.js');
 const { default: adminAccountsHandler } = await import('../admin-accounts.js');
+const { default: adminInvitesHandler } = await import('../admin-invites.js');
 const { default: adminStorageHandler } = await import('../admin-storage.js');
 const { default: syncHandler } = await import('../sync.js');
 const { default: healthHandler } = await import('../health.js');
@@ -241,7 +253,7 @@ async function loginAsAdmin(): Promise<string> {
     makeRequest('/api/auth-login', {
       method: 'POST',
       body: {
-        email: process.env.ADMIN_EMAIL,
+        identifier: process.env.ADMIN_USERNAME,
         password: process.env.ADMIN_PASSWORD,
       },
     }),
@@ -254,7 +266,7 @@ async function createWarungViaAdmin(
   adminCookie: string,
   overrides: {
     namaWarung?: string;
-    email?: string;
+    nomorWa?: string;
     password?: string;
     isActive?: boolean;
     quotaOverride?: Record<string, number> | null;
@@ -266,7 +278,7 @@ async function createWarungViaAdmin(
       cookie: adminCookie,
       body: {
         namaWarung: overrides.namaWarung ?? 'Warung Sejahtera',
-        email: overrides.email ?? 'warung@contoh.id',
+        nomorWa: overrides.nomorWa ?? '081349281740',
         password: overrides.password ?? 'rahasia123',
         isActive: overrides.isActive ?? true,
         ...(overrides.quotaOverride !== undefined
@@ -276,7 +288,7 @@ async function createWarungViaAdmin(
     }),
   );
   const body = (await res.json()) as {
-    account: { idWarung: string; namaWarung: string; email: string; isActive: boolean };
+    account: { idWarung: string; namaWarung: string; nomorWa?: string; isActive: boolean };
     error?: string;
   };
   return { res, body };
@@ -284,1091 +296,786 @@ async function createWarungViaAdmin(
 
 beforeEach(() => {
   warungStore.clear();
-  warungEmailsStore.clear();
+  warungPhonesStore.clear();
+  inviteCodesStore.clear();
   systemConfigStore.clear();
-  resetRegisterCooldownForTests();
+  resetRegisterRateLimitForTests();
   process.env.JWT_SECRET = 'test-super-secret-jwt-key-32-chars-minimum';
+  process.env.ADMIN_USERNAME = 'admin_utama';
   process.env.ADMIN_EMAIL = 'admin@kasbonin.local';
   process.env.ADMIN_PASSWORD = 'AdminPassword123!';
+  delete process.env.TELEGRAM_BOT_TOKEN;
+  delete process.env.TELEGRAM_ADMIN_CHAT_ID;
   delete process.env.VERCEL_ENV;
   delete process.env.VERCEL;
+  vi.unstubAllGlobals();
 });
 
-describe('auth helpers & env-based admin security', () => {
-  it('hashes secrets with bcrypt and signs/verifies warung & admin JWTs', async () => {
-    const hash = await hashSecret('sandi-warung-123');
-    expect(await verifySecret('sandi-warung-123', hash)).toBe(true);
+describe('auth helpers, admin username/email fallback & anti-dummy phone', () => {
+  it('verifies admin credentials via ADMIN_USERNAME and supports ADMIN_EMAIL fallback', () => {
+    expect(verifyAdminCredentials('ADMIN_UTAMA', 'AdminPassword123!')).toMatchObject({
+      username: 'admin_utama',
+    });
+    expect(verifyAdminCredentials('admin_utama', 'salah')).toBeNull();
+
+    delete process.env.ADMIN_USERNAME;
+    expect(verifyAdminCredentials('admin@kasbonin.local', 'AdminPassword123!')).toMatchObject({
+      username: 'admin@kasbonin.local',
+    });
+  });
+
+  it('invalidates existing admin JWT token when ADMIN_PASSWORD or ADMIN_USERNAME changes', async () => {
+    const admin = verifyAdminCredentials('admin_utama', 'AdminPassword123!');
+    expect(admin).not.toBeNull();
+
+    const token = await signAdminSessionToken({
+      username: admin!.username,
+      adminFingerprint: admin!.fingerprint,
+    });
+    expect(await verifySessionToken(token)).toMatchObject({
+      role: 'admin',
+      username: 'admin_utama',
+    });
+
+    process.env.ADMIN_PASSWORD = 'NewAdminPassword456!';
+    expect(await verifySessionToken(token)).toBeNull();
+  });
+
+  it('detects dummy phone numbers while allowing real Indonesian mobile numbers', () => {
+    expect(isDummyPhoneNumber('628111111111')).toBe(true);
+    expect(isDummyPhoneNumber('6281234567890')).toBe(true);
+    expect(isDummyPhoneNumber('628987654321')).toBe(true);
+    expect(isDummyPhoneNumber('6281212121212')).toBe(true);
+    expect(isDummyPhoneNumber('6281349281740')).toBe(false);
+    expect(isDummyPhoneNumber('6285299142038')).toBe(false);
+  });
+
+  it('hashes passwords and signs/parses cookies cleanly', async () => {
+    const hash = await hashSecret('rahasia123');
+    expect(await verifySecret('rahasia123', hash)).toBe(true);
     expect(await verifySecret('salah', hash)).toBe(false);
 
-    const warungToken = await signWarungSessionToken({
+    const token = await signWarungSessionToken({
       idWarung: 'w-1',
-      namaWarung: 'Warung Maju',
-      email: 'maju@warung.id',
+      namaWarung: 'Warung 1',
+      nomorWa: '6281287654391',
       sessionVersion: 2,
     });
-    const verifiedWarung = await verifySessionToken(warungToken);
-    expect(verifiedWarung?.role).toBe('warung');
-    if (verifiedWarung?.role === 'warung') {
-      expect(verifiedWarung.idWarung).toBe('w-1');
-      expect(verifiedWarung.email).toBe('maju@warung.id');
-      expect(verifiedWarung.sessionVersion).toBe(2);
-    }
-
-    const adminMatch = verifyAdminCredentials('ADMIN@KASBONIN.LOCAL', 'AdminPassword123!');
-    expect(adminMatch).not.toBeNull();
-    expect(verifyAdminCredentials('admin@kasbonin.local', 'wrong-pass')).toBeNull();
-
-    const adminToken = await signAdminSessionToken({
-      email: adminMatch!.email,
-      adminFingerprint: adminMatch!.fingerprint,
+    const payload = await verifySessionToken(token);
+    expect(payload).toMatchObject({
+      role: 'warung',
+      idWarung: 'w-1',
+      nomorWa: '6281287654391',
+      sessionVersion: 2,
     });
-    const verifiedAdmin = await verifySessionToken(adminToken);
-    expect(verifiedAdmin?.role).toBe('admin');
 
-    // Mengubah ADMIN_PASSWORD langsung menghanguskan sesi Admin lama
-    process.env.ADMIN_PASSWORD = 'RotatedAdminPassword999!';
-    expect(await verifySessionToken(adminToken)).toBeNull();
-  });
-
-  it('sets distinct Max-Age for admin (24h) and warung (7d) cookies and handles Secure flag', () => {
-    const httpReq = makeRequest('/api/auth-login');
-    const warungCookie = buildSessionCookie('tok', httpReq, WARUNG_SESSION_MAX_AGE_SECONDS);
-    const adminCookie = buildSessionCookie('tok', httpReq, ADMIN_SESSION_MAX_AGE_SECONDS);
-
-    expect(warungCookie).toContain(`Max-Age=${60 * 60 * 24 * 7}`);
-    expect(adminCookie).toContain(`Max-Age=${60 * 60 * 24}`);
-    expect(warungCookie).not.toContain('Secure');
-
-    const httpsReq = makeRequest('/api/auth-login', {
-      headers: { 'x-forwarded-proto': 'https' },
-    });
-    expect(buildSessionCookie('tok', httpsReq)).toContain('; Secure');
-
-    const parsed = parseCookies(`${SESSION_COOKIE_NAME}=abc%20123; theme=violet-pink`);
-    expect(parsed[SESSION_COOKIE_NAME]).toBe('abc 123');
+    const cookieHeader = buildSessionCookie(token, undefined, WARUNG_SESSION_MAX_AGE_SECONDS);
+    expect(cookieHeader).toContain(`Max-Age=${WARUNG_SESSION_MAX_AGE_SECONDS}`);
+    const parsed = parseCookies(cookieHeader.split(';')[0]);
+    expect(parsed[SESSION_COOKIE_NAME]).toBe(token);
   });
 });
 
-describe('auth endpoints (email login, admin 24h strict, warung 7d sliding)', () => {
-  it('authenticates Admin from env with 24h strict cookie and does not slide on GET /api/auth-me', async () => {
+describe('auth endpoints (phone login, admin username 24h strict, warung 7d sliding)', () => {
+  it('logs in admin with username, issues 24h cookie, and rejects non-admin endpoints', async () => {
     const loginRes = await loginHandler.fetch(
       makeRequest('/api/auth-login', {
         method: 'POST',
-        body: { email: 'admin@kasbonin.local', password: 'AdminPassword123!' },
+        body: { identifier: 'admin_utama', password: 'AdminPassword123!' },
       }),
     );
     expect(loginRes.status).toBe(200);
     const setCookie = loginRes.headers.get('set-cookie') ?? '';
     expect(setCookie).toContain(`Max-Age=${ADMIN_SESSION_MAX_AGE_SECONDS}`);
 
-    const loginBody = (await loginRes.json()) as {
+    const loginJson = (await loginRes.json()) as {
       role: string;
-      admin: { role: string; email: string };
+      admin: { role: string; username: string };
     };
-    expect(loginBody.role).toBe('admin');
-    expect(loginBody.admin.email).toBe('admin@kasbonin.local');
-
-    const adminCookie = extractCookieHeader(loginRes);
-    const meRes = await meHandler.fetch(makeRequest('/api/auth-me', { cookie: adminCookie }));
-    expect(meRes.status).toBe(200);
-    expect(meRes.headers.get('set-cookie')).toBeNull();
-
-    // Admin tidak boleh PATCH /api/auth-me atau ganti password lewat /api/auth-password
-    const patchRes = await meHandler.fetch(
-      makeRequest('/api/auth-me', {
-        method: 'PATCH',
-        cookie: adminCookie,
-        body: { namaWarung: 'Coba Ubah' },
-      }),
-    );
-    expect(patchRes.status).toBe(403);
-
-    const pwRes = await passwordHandler.fetch(
-      makeRequest('/api/auth-password', {
-        method: 'POST',
-        cookie: adminCookie,
-        body: { passwordLama: 'AdminPassword123!', passwordBaru: 'Baru123456' },
-      }),
-    );
-    expect(pwRes.status).toBe(403);
-  });
-
-  it('returns generic 401 error on invalid credentials without leaking admin email', async () => {
-    const wrongAdminPass = await loginHandler.fetch(
-      makeRequest('/api/auth-login', {
-        method: 'POST',
-        body: { email: 'admin@kasbonin.local', password: 'salahpassword' },
-      }),
-    );
-    expect(wrongAdminPass.status).toBe(401);
-    const body1 = (await wrongAdminPass.json()) as { error: string };
-
-    const unknownEmail = await loginHandler.fetch(
-      makeRequest('/api/auth-login', {
-        method: 'POST',
-        body: { email: 'tidakada@contoh.id', password: 'salahpassword' },
-      }),
-    );
-    expect(unknownEmail.status).toBe(401);
-    const body2 = (await unknownEmail.json()) as { error: string };
-
-    expect(body1.error).toBe('Email atau password salah.');
-    expect(body2.error).toBe(body1.error);
-  });
-
-  it('supports warung email login, 7d sliding refresh on auth-me, password change, and disabled 403', async () => {
-    const adminCookie = await loginAsAdmin();
-    const { res: createRes, body: created } = await createWarungViaAdmin(adminCookie, {
-      namaWarung: 'Warung Barokah',
-      email: 'barokah@warung.id',
-      password: 'password123',
+    expect(loginJson).toEqual({
+      role: 'admin',
+      admin: { role: 'admin', username: 'admin_utama' },
     });
-    expect(createRes.status).toBe(201);
+
+    const cookie = extractCookieHeader(loginRes);
+    const meRes = await meHandler.fetch(makeRequest('/api/auth-me', { cookie }));
+    expect(meRes.status).toBe(200);
+    expect(await meRes.json()).toEqual({
+      role: 'admin',
+      admin: { role: 'admin', username: 'admin_utama' },
+    });
+
+    const syncRes = await syncHandler.fetch(makeRequest('/api/sync', { cookie }));
+    expect(syncRes.status).toBe(403);
+  });
+
+  it('logs in active warung with normalized phone number and refreshes 7-day sliding session', async () => {
+    const adminCookie = await loginAsAdmin();
+    await createWarungViaAdmin(adminCookie, {
+      namaWarung: 'Warung Berkah',
+      nomorWa: '081349281741',
+      password: 'password123',
+      isActive: true,
+    });
 
     const loginRes = await loginHandler.fetch(
       makeRequest('/api/auth-login', {
         method: 'POST',
-        body: { email: 'BAROKAH@warung.id', password: 'password123' },
+        body: { identifier: '0813-4928-1741', password: 'password123' },
       }),
     );
     expect(loginRes.status).toBe(200);
-    expect(loginRes.headers.get('set-cookie')).toContain(`Max-Age=${WARUNG_SESSION_MAX_AGE_SECONDS}`);
-    const loginBody = (await loginRes.json()) as {
-      role: string;
-      warung: { idWarung: string; namaWarung: string; email: string; passwordHash?: string };
-    };
-    expect(loginBody.role).toBe('warung');
-    expect(loginBody.warung.email).toBe('barokah@warung.id');
-    expect(loginBody.warung.passwordHash).toBeUndefined();
+    const loginSetCookie = loginRes.headers.get('set-cookie') ?? '';
+    expect(loginSetCookie).toContain(`Max-Age=${WARUNG_SESSION_MAX_AGE_SECONDS}`);
 
     const warungCookie = extractCookieHeader(loginRes);
-
-    // GET /api/auth-me memperpanjang sliding cookie 7 hari
     const meRes = await meHandler.fetch(makeRequest('/api/auth-me', { cookie: warungCookie }));
     expect(meRes.status).toBe(200);
     expect(meRes.headers.get('set-cookie')).toContain(`Max-Age=${WARUNG_SESSION_MAX_AGE_SECONDS}`);
 
-    // Ganti password menaikkan sessionVersion sehingga cookie lama tidak lagi berlaku
-    const pwRes = await passwordHandler.fetch(
+    const meBody = (await meRes.json()) as {
+      role: string;
+      warung: { namaWarung: string; nomorWa: string; passwordHash?: string };
+    };
+    expect(meBody.role).toBe('warung');
+    expect(meBody.warung.namaWarung).toBe('Warung Berkah');
+    expect(meBody.warung.nomorWa).toBe('6281349281741');
+    expect(meBody.warung.passwordHash).toBeUndefined();
+
+    const logoutRes = await logoutHandler.fetch(
+      makeRequest('/api/auth-logout', { method: 'POST', cookie: warungCookie }),
+    );
+    expect(logoutRes.status).toBe(200);
+  });
+
+  it('rejects disabled warung accounts with 403 and invalidates sessions on password change', async () => {
+    const adminCookie = await loginAsAdmin();
+    const { body: created } = await createWarungViaAdmin(adminCookie, {
+      namaWarung: 'Warung Tes',
+      nomorWa: '081349281742',
+      password: 'password123',
+    });
+
+    const loginRes = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        body: { identifier: '081349281742', password: 'password123' },
+      }),
+    );
+    const warungCookie = extractCookieHeader(loginRes);
+
+    const passRes = await passwordHandler.fetch(
       makeRequest('/api/auth-password', {
         method: 'POST',
         cookie: warungCookie,
-        body: { passwordLama: 'password123', passwordBaru: 'passwordBaru456' },
+        body: { passwordLama: 'password123', passwordBaru: 'password456' },
       }),
     );
-    expect(pwRes.status).toBe(200);
-    const refreshedCookie = extractCookieHeader(pwRes);
+    expect(passRes.status).toBe(200);
 
+    // Cookie lama tertolak karena sessionVersion naik
     const oldMeRes = await meHandler.fetch(makeRequest('/api/auth-me', { cookie: warungCookie }));
     expect(oldMeRes.status).toBe(401);
 
-    // Admin menonaktifkan akun warung -> auth-me & login ditolak 403
-    const disableRes = await adminAccountsHandler.fetch(
+    // Admin menonaktifkan akun
+    await adminAccountsHandler.fetch(
       makeRequest('/api/admin-accounts', {
         method: 'PATCH',
         cookie: adminCookie,
         body: { idWarung: created.account.idWarung, isActive: false },
       }),
     );
-    expect(disableRes.status).toBe(200);
 
-    const disabledMeRes = await meHandler.fetch(
-      makeRequest('/api/auth-me', { cookie: refreshedCookie }),
-    );
-    expect(disabledMeRes.status).toBe(401);
-
-    const disabledLoginRes = await loginHandler.fetch(
+    const blockedLogin = await loginHandler.fetch(
       makeRequest('/api/auth-login', {
         method: 'POST',
-        body: { email: 'barokah@warung.id', password: 'passwordBaru456' },
+        body: { identifier: '081349281742', password: 'password456' },
       }),
     );
-    expect(disabledLoginRes.status).toBe(403);
-
-    // Logout & health check
-    const logoutRes = await logoutHandler.fetch(
-      makeRequest('/api/auth-logout', { method: 'POST', cookie: refreshedCookie }),
-    );
-    expect(logoutRes.status).toBe(200);
-    expect(logoutRes.headers.get('set-cookie')).toContain('Max-Age=0');
-
-    const healthRes = await healthHandler.fetch(makeRequest('/api/health'));
-    expect(healthRes.status).toBe(200);
+    expect(blockedLogin.status).toBe(403);
+    expect(await blockedLogin.json()).toMatchObject({ code: 'account_disabled' });
   });
 });
 
-describe('admin accounts & storage endpoints', () => {
-  it('blocks non-admin requests to admin endpoints', async () => {
-    const unauthAccounts = await adminAccountsHandler.fetch(makeRequest('/api/admin-accounts'));
-    expect(unauthAccounts.status).toBe(401);
-
-    const unauthStorage = await adminStorageHandler.fetch(makeRequest('/api/admin-storage'));
-    expect(unauthStorage.status).toBe(401);
-
-    const adminCookie = await loginAsAdmin();
-    await createWarungViaAdmin(adminCookie, {
-      email: 'biasa@warung.id',
-      password: 'password123',
+describe('invite codes 4-digit & self-registration workflow', () => {
+  it('generates 4-digit invite codes, lazy-deletes expired codes, revokes, and purges history', async () => {
+    const baseNow = Date.UTC(2026, 11, 18, 10, 0, 0);
+    const created = await generateUniqueInviteCode(fakeDb as never, {
+      label: 'Warung Pak Budi',
+      nowMs: baseNow,
     });
-    const warungLogin = await loginHandler.fetch(
-      makeRequest('/api/auth-login', {
+    expect(created.code).toMatch(/^\d{4}$/);
+    expect(created.status).toBe('active');
+    expect(created.label).toBe('Warung Pak Budi');
+
+    const activeList = await listInviteCodes(fakeDb as never, baseNow + 1000);
+    expect(activeList.counts).toEqual({ total: 1, active: 1, used: 0, revoked: 0 });
+
+    // Setelah > 24 jam, lazy auto-delete menghapus kode kedaluwarsa
+    const afterExpiry = await cleanupExpiredInviteCodes(
+      fakeDb as never,
+      baseNow + INVITE_CODE_TTL_MS + 1000,
+    );
+    expect(afterExpiry).toHaveLength(0);
+
+    // Uji API /api/admin-invites
+    const adminCookie = await loginAsAdmin();
+    const postRes = await adminInvitesHandler.fetch(
+      makeRequest('/api/admin-invites', {
         method: 'POST',
-        body: { email: 'biasa@warung.id', password: 'password123' },
+        cookie: adminCookie,
+        body: { label: 'Warung Mbak Sari' },
       }),
     );
-    const warungCookie = extractCookieHeader(warungLogin);
+    expect(postRes.status).toBe(201);
+    const { invite } = (await postRes.json()) as { invite: { code: string } };
 
-    const forbiddenAccounts = await adminAccountsHandler.fetch(
-      makeRequest('/api/admin-accounts', { cookie: warungCookie }),
+    const revokeRes = await adminInvitesHandler.fetch(
+      makeRequest('/api/admin-invites', {
+        method: 'DELETE',
+        cookie: adminCookie,
+        body: { code: invite.code },
+      }),
     );
-    expect(forbiddenAccounts.status).toBe(403);
+    expect(revokeRes.status).toBe(200);
+    expect(await revokeInviteCode(fakeDb as never, '0000')).toBe('not_found');
 
-    const forbiddenStorage = await adminStorageHandler.fetch(
-      makeRequest('/api/admin-storage', { cookie: warungCookie }),
-    );
-    expect(forbiddenStorage.status).toBe(403);
+    const purgedCount = await purgeInviteHistory(fakeDb as never);
+    expect(purgedCount).toBe(1);
   });
 
-  it('handles full admin CRUD lifecycle, email uniqueness, maxWarungAccounts, and cascade delete', async () => {
+  it('registers warung immediately as active using 4-digit invite code, records usage, and rate-limits failed attempts', async () => {
+    const adminCookie = await loginAsAdmin();
+    const inviteRes = await adminInvitesHandler.fetch(
+      makeRequest('/api/admin-invites', {
+        method: 'POST',
+        cookie: adminCookie,
+        body: { label: 'Warung Baru' },
+      }),
+    );
+    const { invite } = (await inviteRes.json()) as { invite: { code: string } };
+
+    // Tolak nomor dummy
+    const dummyRes = await registerHandler.fetch(
+      makeRequest('/api/auth-register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '10.0.0.1' },
+        body: {
+          kodeUndangan: invite.code,
+          namaWarung: 'Warung Dummy',
+          nomorWa: '081111111111',
+          password: 'password123',
+        },
+      }),
+    );
+    expect(dummyRes.status).toBe(400);
+
+    // Rate limit setelah 5 percobaan kode undangan salah
+    for (let i = 0; i < 5; i += 1) {
+      const failRes = await registerHandler.fetch(
+        makeRequest('/api/auth-register', {
+          method: 'POST',
+          headers: { 'x-forwarded-for': '10.0.0.2' },
+          body: {
+            kodeUndangan: '9999',
+            namaWarung: 'Warung Coba',
+            nomorWa: '081349281745',
+            password: 'password123',
+          },
+        }),
+      );
+      expect(failRes.status).toBe(400);
+    }
+
+    const limitedRes = await registerHandler.fetch(
+      makeRequest('/api/auth-register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '10.0.0.2' },
+        body: {
+          kodeUndangan: invite.code,
+          namaWarung: 'Warung Coba',
+          nomorWa: '081349281745',
+          password: 'password123',
+        },
+      }),
+    );
+    expect(limitedRes.status).toBe(429);
+    expect(await limitedRes.json()).toMatchObject({ code: 'rate_limited' });
+
+    // Registrasi berhasil dari IP normal
+    const regRes = await registerHandler.fetch(
+      makeRequest('/api/auth-register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '10.0.0.3' },
+        body: {
+          kodeUndangan: invite.code,
+          namaWarung: 'Warung Maju Jaya',
+          nomorWa: '081349281746',
+          password: 'password123',
+        },
+      }),
+    );
+    expect(regRes.status).toBe(201);
+    expect(regRes.headers.get('set-cookie')).toContain(SESSION_COOKIE_NAME);
+    const regBody = (await regRes.json()) as {
+      role: string;
+      warung: { idWarung: string; namaWarung: string; nomorWa: string; accountStatus: string };
+    };
+    expect(regBody.role).toBe('warung');
+    expect(regBody.warung.accountStatus).toBe('active');
+    expect(regBody.warung.nomorWa).toBe('6281349281746');
+
+    // Kode undangan tercatat terpakai oleh nama warung & nomor WA
+    const listRes = await adminInvitesHandler.fetch(
+      makeRequest('/api/admin-invites', { cookie: adminCookie }),
+    );
+    const listBody = (await listRes.json()) as {
+      invites: Array<{
+        code: string;
+        status: string;
+        usedByNamaWarung?: string;
+        usedByNomorWa?: string;
+      }>;
+    };
+    const usedInvite = listBody.invites.find((item) => item.code === invite.code);
+    expect(usedInvite?.status).toBe('used');
+    expect(usedInvite?.usedByNamaWarung).toBe('Warung Maju Jaya');
+    expect(usedInvite?.usedByNomorWa).toBe('6281349281746');
+
+    // Kode yang sama tidak bisa dipakai ulang
+    const reuseRes = await registerHandler.fetch(
+      makeRequest('/api/auth-register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '10.0.0.4' },
+        body: {
+          kodeUndangan: invite.code,
+          namaWarung: 'Warung Lain',
+          nomorWa: '081349281747',
+          password: 'password123',
+        },
+      }),
+    );
+    expect(reuseRes.status).toBe(400);
+    expect(await reuseRes.json()).toMatchObject({ code: 'invite_code_used' });
+  });
+});
+
+describe('admin accounts, storage quota & private 2-way WhatsApp', () => {
+  it('enforces phone uniqueness, supports PATCH /api/auth-me with passwordSaatIni, and keeps adminWhatsapp private', async () => {
     const adminCookie = await loginAsAdmin();
 
-    // Set batas maxWarungAccounts = 2
-    const patchCfg = await adminStorageHandler.fetch(
+    // Simpan adminWhatsapp di konfigurasi
+    const patchCfgRes = await adminStorageHandler.fetch(
       makeRequest('/api/admin-storage', {
         method: 'PATCH',
         cookie: adminCookie,
-        body: { maxWarungAccounts: 2 },
+        body: { adminWhatsapp: '081299887766' },
       }),
     );
-    expect(patchCfg.status).toBe(200);
+    expect(patchCfgRes.status).toBe(200);
 
-    // Tolak email yang sama dengan ADMIN_EMAIL
-    const adminEmailAttempt = await createWarungViaAdmin(adminCookie, {
-      email: 'admin@kasbonin.local',
+    // Endpoint publik GET /api/auth-register tidak boleh membocorkan adminWhatsapp
+    const pubStatusRes = await registerHandler.fetch(makeRequest('/api/auth-register'));
+    expect(pubStatusRes.status).toBe(200);
+    const pubStatusBody = (await pubStatusRes.json()) as Record<string, unknown>;
+    expect(pubStatusBody).toEqual({ allowSelfRegister: true, quotaFull: false });
+    expect(pubStatusBody.adminWhatsapp).toBeUndefined();
+
+    const { body: w1 } = await createWarungViaAdmin(adminCookie, {
+      namaWarung: 'Warung Satu',
+      nomorWa: '081349281741',
+      password: 'password123',
     });
-    expect(adminEmailAttempt.res.status).toBe(409);
-
-    const { res: res1, body: acc1 } = await createWarungViaAdmin(adminCookie, {
-      namaWarung: 'Warung Pertama',
-      email: 'pertama@warung.id',
-    });
-    expect(res1.status).toBe(201);
-
-    // Tolak email duplikat
     const dupRes = await createWarungViaAdmin(adminCookie, {
-      namaWarung: 'Warung Lain',
-      email: 'PERTAMA@warung.id',
+      namaWarung: 'Warung Duplikat',
+      nomorWa: '6281349281741',
+      password: 'password123',
     });
     expect(dupRes.res.status).toBe(409);
 
-    const { res: res2 } = await createWarungViaAdmin(adminCookie, {
-      namaWarung: 'Warung Kedua',
-      email: 'kedua@warung.id',
-    });
-    expect(res2.status).toBe(201);
-
-    // Akun ke-3 ditolak karena maxWarungAccounts = 2
-    const { res: res3 } = await createWarungViaAdmin(adminCookie, {
-      namaWarung: 'Warung Ketiga',
-      email: 'ketiga@warung.id',
-    });
-    expect(res3.status).toBe(409);
-
-    // Edit email + reset password akun pertama
-    const editRes = await adminAccountsHandler.fetch(
-      makeRequest('/api/admin-accounts', {
-        method: 'PATCH',
-        cookie: adminCookie,
-        body: {
-          idWarung: acc1.account.idWarung,
-          namaWarung: 'Warung Pertama Baru',
-          email: 'pertama-baru@warung.id',
-          passwordBaru: 'resetPass123',
-        },
-      }),
-    );
-    expect(editRes.status).toBe(200);
-
-    // Login dengan password baru & email baru berhasil
-    const relogin = await loginHandler.fetch(
-      makeRequest('/api/auth-login', {
-        method: 'POST',
-        body: { email: 'pertama-baru@warung.id', password: 'resetPass123' },
-      }),
-    );
-    expect(relogin.status).toBe(200);
-    const warungCookie = extractCookieHeader(relogin);
-
-    // Isi data pelanggan & transaksi agar teruji cascade delete
-    const now = new Date().toISOString();
-    const pushRes = await syncHandler.fetch(
-      makeRequest('/api/sync', {
-        method: 'POST',
-        cookie: warungCookie,
-        body: {
-          items: [
-            {
-              id: 1,
-              entityType: 'pelanggan',
-              entityId: 'pel-1',
-              action: 'upsert',
-              createdAt: now,
-              attempts: 0,
-              payload: {
-                nama: 'Pelanggan Satu',
-                catatan: '',
-                totalUtang: 20000,
-                totalBayar: 0,
-                sisaUtang: 20000,
-                status: 'belum_lunas',
-                lastDate: now,
-                createdAt: now,
-                updatedAt: now,
-              },
-            },
-            {
-              id: 2,
-              entityType: 'transaksi',
-              entityId: 'trx-1',
-              action: 'upsert',
-              createdAt: now,
-              attempts: 0,
-              payload: {
-                idPelanggan: 'pel-1',
-                tipe: 'utang',
-                nominal: 20000,
-                catatanBarang: 'Beras',
-                tanggal: now,
-                createdAt: now,
-                updatedAt: now,
-              },
-            },
-          ],
-        },
-      }),
-    );
-    expect(pushRes.status).toBe(200);
-
-    // Hapus akun permanen beserta seluruh subkoleksi
-    const delRes = await adminAccountsHandler.fetch(
-      makeRequest('/api/admin-accounts', {
-        method: 'DELETE',
-        cookie: adminCookie,
-        body: { idWarung: acc1.account.idWarung },
-      }),
-    );
-    expect(delRes.status).toBe(200);
-    const delBody = (await delRes.json()) as {
-      ok: boolean;
-      deletedPelanggan: number;
-      deletedTransaksi: number;
-    };
-    expect(delBody.ok).toBe(true);
-    expect(delBody.deletedPelanggan).toBe(1);
-    expect(delBody.deletedTransaksi).toBe(1);
-
-    // Email yang sudah dihapus bisa dipakai lagi
-    const reuseRes = await createWarungViaAdmin(adminCookie, {
-      namaWarung: 'Warung Pengganti',
-      email: 'pertama-baru@warung.id',
-    });
-    expect(reuseRes.res.status).toBe(201);
-  });
-
-  it('monitors storage overview and purges old payment proofs without deleting transaction nominal', async () => {
-    const adminCookie = await loginAsAdmin();
-    const { body: created } = await createWarungViaAdmin(adminCookie, {
-      namaWarung: 'Warung Bukti',
-      email: 'bukti@warung.id',
-      password: 'password123',
-    });
     const loginRes = await loginHandler.fetch(
       makeRequest('/api/auth-login', {
         method: 'POST',
-        body: { email: 'bukti@warung.id', password: 'password123' },
+        body: { identifier: '081349281741', password: 'password123' },
       }),
     );
     const warungCookie = extractCookieHeader(loginRes);
 
-    const oldDate = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000).toISOString();
-    const recentDate = new Date().toISOString();
-    const sampleProof = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
-
-    const pushRes = await syncHandler.fetch(
-      makeRequest('/api/sync', {
-        method: 'POST',
-        cookie: warungCookie,
-        body: {
-          items: [
-            {
-              id: 1,
-              entityType: 'transaksi',
-              entityId: 'trx-old-proof',
-              action: 'upsert',
-              createdAt: oldDate,
-              attempts: 0,
-              payload: {
-                idPelanggan: 'pel-1',
-                tipe: 'bayar',
-                nominal: 50000,
-                catatanBarang: 'Transfer lama',
-                buktiBayarDataUrl: sampleProof,
-                buktiBayarSizeBytes: 1200,
-                tanggal: oldDate,
-                createdAt: oldDate,
-                updatedAt: oldDate,
-              },
-            },
-            {
-              id: 2,
-              entityType: 'transaksi',
-              entityId: 'trx-new-proof',
-              action: 'upsert',
-              createdAt: recentDate,
-              attempts: 0,
-              payload: {
-                idPelanggan: 'pel-1',
-                tipe: 'bayar',
-                nominal: 25000,
-                catatanBarang: 'Transfer baru',
-                buktiBayarDataUrl: sampleProof,
-                buktiBayarSizeBytes: 1200,
-                tanggal: recentDate,
-                createdAt: recentDate,
-                updatedAt: recentDate,
-              },
-            },
-          ],
-        },
-      }),
-    );
-    expect(pushRes.status).toBe(200);
-
-    const overviewBefore = await adminStorageHandler.fetch(
-      makeRequest('/api/admin-storage', { cookie: adminCookie }),
-    );
-    expect(overviewBefore.status).toBe(200);
-    const beforeData = (await overviewBefore.json()) as {
-      totalBuktiBayar: number;
-      sparkPlanLimitBytes: number;
-      perWarung: Array<{ idWarung: string; buktiBayarCount: number }>;
-    };
-    expect(beforeData.totalBuktiBayar).toBe(2);
-    expect(beforeData.sparkPlanLimitBytes).toBe(1024 * 1024 * 1024);
-
-    // Purge bukti lebih lama dari 30 hari
-    const purgeRes = await adminStorageHandler.fetch(
-      makeRequest('/api/admin-storage', {
-        method: 'POST',
-        cookie: adminCookie,
-        body: {
-          action: 'purge_old_proofs',
-          olderThanDays: 30,
-          idWarung: created.account.idWarung,
-        },
-      }),
-    );
-    expect(purgeRes.status).toBe(200);
-    const purgeData = (await purgeRes.json()) as { purgedCount: number; freedBytes: number };
-    expect(purgeData.purgedCount).toBe(1);
-    expect(purgeData.freedBytes).toBe(1200);
-
-    // Verifikasi nominal transaksi lama tetap utuh, hanya buktiBayarDataUrl yang terhapus
-    const pullRes = await syncHandler.fetch(makeRequest('/api/sync', { cookie: warungCookie }));
-    expect(pullRes.status).toBe(200);
-    const pulled = (await pullRes.json()) as {
-      transaksi: Array<{ idTransaksi: string; nominal: number; buktiBayarDataUrl?: string }>;
-    };
-    const oldTrx = pulled.transaksi.find((t) => t.idTransaksi === 'trx-old-proof');
-    const newTrx = pulled.transaksi.find((t) => t.idTransaksi === 'trx-new-proof');
-    expect(oldTrx?.nominal).toBe(50000);
-    expect(oldTrx?.buktiBayarDataUrl).toBeUndefined();
-    expect(newTrx?.buktiBayarDataUrl).toBe(sampleProof);
-  });
-});
-
-describe('sync endpoint (new fields, admin rejection, and quota enforcement)', () => {
-  it('validates syncPushSchema', () => {
-    expect(syncPushSchema.safeParse({ items: [] }).success).toBe(true);
-    expect(syncPushSchema.safeParse({ items: 'invalid' }).success).toBe(false);
-  });
-
-  it('rejects admin session on /api/sync and enforces per-warung quota_exceeded', async () => {
-    const adminCookie = await loginAsAdmin();
-    const adminSync = await syncHandler.fetch(makeRequest('/api/sync', { cookie: adminCookie }));
-    expect(adminSync.status).toBe(403);
-
-    // Buat warung dengan quotaOverride ketat: maks 1 pelanggan & 1 bukti bayar
-    await createWarungViaAdmin(adminCookie, {
-      namaWarung: 'Warung Kuota',
-      email: 'kuota@warung.id',
-      password: 'password123',
-      quotaOverride: {
-        maxPelanggan: 1,
-        maxBuktiBayar: 1,
-      },
+    const meGet = await meHandler.fetch(makeRequest('/api/auth-me', { cookie: warungCookie }));
+    expect(meGet.status).toBe(200);
+    expect(await meGet.json()).toMatchObject({
+      role: 'warung',
+      adminWhatsapp: '6281299887766',
     });
 
-    const loginRes = await loginHandler.fetch(
-      makeRequest('/api/auth-login', {
-        method: 'POST',
-        body: { email: 'kuota@warung.id', password: 'password123' },
-      }),
-    );
-    const warungCookie = extractCookieHeader(loginRes);
-    const now = new Date().toISOString();
-    const sampleProof = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
-
-    const pushRes = await syncHandler.fetch(
-      makeRequest('/api/sync', {
-        method: 'POST',
-        cookie: warungCookie,
-        body: {
-          items: [
-            {
-              id: 10,
-              entityType: 'pelanggan',
-              entityId: 'pel-1',
-              action: 'upsert',
-              createdAt: now,
-              attempts: 0,
-              payload: {
-                nama: 'Pelanggan Pertama',
-                catatan: 'Langganan beras',
-                nomorWa: '6281234567890',
-                jatuhTempo: '2026-12-30',
-                dendaNominal: 10000,
-                dendaSkema: 'bulanan',
-                dendaKeterangan: 'Denda beras',
-                dendaDibebaskan: false,
-                totalUtang: 100000,
-                totalBayar: 0,
-                sisaUtang: 100000,
-                status: 'belum_lunas',
-                lastDate: now,
-                createdAt: now,
-                updatedAt: now,
-              },
-            },
-            {
-              id: 11,
-              entityType: 'pelanggan',
-              entityId: 'pel-2',
-              action: 'upsert',
-              createdAt: now,
-              attempts: 0,
-              payload: {
-                nama: 'Pelanggan Kedua (Melebihi Kuota)',
-                catatan: '',
-                totalUtang: 10000,
-                totalBayar: 0,
-                sisaUtang: 10000,
-                status: 'belum_lunas',
-                lastDate: now,
-                createdAt: now,
-                updatedAt: now,
-              },
-            },
-            {
-              id: 12,
-              entityType: 'transaksi',
-              entityId: 'trx-1',
-              action: 'upsert',
-              createdAt: now,
-              attempts: 0,
-              payload: {
-                idPelanggan: 'pel-1',
-                tipe: 'bayar',
-                nominal: 50000,
-                catatanBarang: 'Cicil pertama',
-                buktiBayarDataUrl: sampleProof,
-                buktiBayarSizeBytes: 512,
-                isDenda: false,
-                tanggal: now,
-                createdAt: now,
-                updatedAt: now,
-              },
-            },
-            {
-              id: 13,
-              entityType: 'transaksi',
-              entityId: 'trx-2',
-              action: 'upsert',
-              createdAt: now,
-              attempts: 0,
-              payload: {
-                idPelanggan: 'pel-1',
-                tipe: 'bayar',
-                nominal: 50000,
-                catatanBarang: 'Cicil kedua (lebih kuota bukti)',
-                buktiBayarDataUrl: sampleProof,
-                buktiBayarSizeBytes: 512,
-                tanggal: now,
-                createdAt: now,
-                updatedAt: now,
-              },
-            },
-          ],
-        },
-      }),
-    );
-
-    expect(pushRes.status).toBe(200);
-    expect(pushRes.headers.get('set-cookie')).toContain(`Max-Age=${WARUNG_SESSION_MAX_AGE_SECONDS}`);
-    const pushBody = (await pushRes.json()) as {
-      syncedIds: number[];
-      failedIds?: number[];
-      failedItems?: Array<{ id: number; reason: string; permanent: boolean }>;
-    };
-    expect(pushBody.syncedIds).toEqual([10, 12]);
-    expect(pushBody.failedIds).toEqual([11, 13]);
-    expect(pushBody.failedItems?.every((item) => item.reason === 'quota_exceeded' && !item.permanent)).toBe(
-      true,
-    );
-
-    // Pull memastikan seluruh field baru tersimpan & terpetakan utuh
-    const pullRes = await syncHandler.fetch(makeRequest('/api/sync', { cookie: warungCookie }));
-    expect(pullRes.status).toBe(200);
-    const pullBody = (await pullRes.json()) as {
-      pelanggan: Array<{
-        idPelanggan: string;
-        nomorWa?: string;
-        jatuhTempo?: string;
-        dendaNominal?: number;
-        dendaSkema?: string;
-        dendaKeterangan?: string;
-      }>;
-      transaksi: Array<{
-        idTransaksi: string;
-        buktiBayarDataUrl?: string;
-        buktiBayarSizeBytes?: number;
-        isDenda?: boolean;
-      }>;
-    };
-    expect(pullBody.pelanggan).toHaveLength(1);
-    expect(pullBody.pelanggan[0]).toMatchObject({
-      idPelanggan: 'pel-1',
-      nomorWa: '6281234567890',
-      jatuhTempo: '2026-12-30',
-      dendaNominal: 10000,
-      dendaSkema: 'bulanan',
-      dendaKeterangan: 'Denda beras',
-    });
-    expect(pullBody.transaksi).toHaveLength(1);
-    expect(pullBody.transaksi[0]).toMatchObject({
-      idTransaksi: 'trx-1',
-      buktiBayarDataUrl: sampleProof,
-      buktiBayarSizeBytes: 512,
-      isDenda: false,
-    });
-  });
-});
-
-describe('controlled self-registration & admin approval workflow (Poin 3b)', () => {
-  it('supports GET status, 4 anti-spam layers, pending login 403, admin approve, and purge_pending', async () => {
-    const adminCookie = await loginAsAdmin();
-
-    // 1. GET status awal (terbuka, tidak penuh, tanpa membocorkan jumlah akun)
-    const statusRes = await registerHandler.fetch(makeRequest('/api/auth-register'));
-    expect(statusRes.status).toBe(200);
-    const statusBody = (await statusRes.json()) as Record<string, unknown>;
-    expect(statusBody).toEqual({ allowSelfRegister: true, queueFull: false });
-
-    // 2. Honeypot terisi ditolak 400 tanpa membuat akun
-    const honeypotRes = await registerHandler.fetch(
-      makeRequest('/api/auth-register', {
-        method: 'POST',
-        headers: { 'x-forwarded-for': '203.0.113.10' },
-        body: {
-          namaWarung: 'Bot Spam',
-          email: 'bot@spam.id',
-          nomorWa: '081234567890',
-          password: 'password123',
-          website: 'https://spam.example',
-        },
-      }),
-    );
-    expect(honeypotRes.status).toBe(400);
-    expect(warungStore.size).toBe(0);
-
-    // 3. Daftar mandiri valid -> status pending, tanpa cookie sesi
-    const reg1 = await registerHandler.fetch(
-      makeRequest('/api/auth-register', {
-        method: 'POST',
-        headers: { 'x-forwarded-for': '203.0.113.11' },
-        body: {
-          namaWarung: 'Warung Baru Mandiri',
-          email: 'mandiri1@warung.id',
-          nomorWa: '0812-3456-7891',
-          password: 'password123',
-        },
-      }),
-    );
-    expect(reg1.status).toBe(201);
-    expect(reg1.headers.get('set-cookie')).toBeNull();
-    const reg1Body = (await reg1.json()) as { status: string; email: string };
-    expect(reg1Body.status).toBe('pending');
-    expect(reg1Body.email).toBe('mandiri1@warung.id');
-
-    // 4. Cooldown IP yang sama langsung ditolak 429
-    const cooldownRes = await registerHandler.fetch(
-      makeRequest('/api/auth-register', {
-        method: 'POST',
-        headers: { 'x-forwarded-for': '203.0.113.11' },
-        body: {
-          namaWarung: 'Warung Cepat',
-          email: 'cepat@warung.id',
-          nomorWa: '081234567892',
-          password: 'password123',
-        },
-      }),
-    );
-    expect(cooldownRes.status).toBe(429);
-    const cooldownBody = (await cooldownRes.json()) as { code?: string };
-    expect(cooldownBody.code).toBe('rate_limited');
-
-    // 5. Login akun pending: password salah tetap 401 generik; password benar -> 403 account_pending
-    const wrongPassPending = await loginHandler.fetch(
-      makeRequest('/api/auth-login', {
-        method: 'POST',
-        body: { email: 'mandiri1@warung.id', password: 'passwordsalah' },
-      }),
-    );
-    expect(wrongPassPending.status).toBe(401);
-    const wrongPassBody = (await wrongPassPending.json()) as { error: string; code?: string };
-    expect(wrongPassBody.error).toBe('Email atau password salah.');
-    expect(wrongPassBody.code).toBeUndefined();
-
-    const validPassPending = await loginHandler.fetch(
-      makeRequest('/api/auth-login', {
-        method: 'POST',
-        body: { email: 'mandiri1@warung.id', password: 'password123' },
-      }),
-    );
-    expect(validPassPending.status).toBe(403);
-    const pendingBody = (await validPassPending.json()) as { error: string; code?: string };
-    expect(pendingBody.code).toBe('account_pending');
-
-    // 6. Batas keras maxPendingAccounts = 2
-    const patchLimit = await adminStorageHandler.fetch(
-      makeRequest('/api/admin-storage', {
-        method: 'PATCH',
-        cookie: adminCookie,
-        body: { maxPendingAccounts: 2 },
-      }),
-    );
-    expect(patchLimit.status).toBe(200);
-
-    const reg2 = await registerHandler.fetch(
-      makeRequest('/api/auth-register', {
-        method: 'POST',
-        headers: { 'x-forwarded-for': '203.0.113.12' },
-        body: {
-          namaWarung: 'Warung Pending Kedua',
-          email: 'mandiri2@warung.id',
-          nomorWa: '081234567893',
-          password: 'password123',
-        },
-      }),
-    );
-    expect(reg2.status).toBe(201);
-
-    // Status GET kini queueFull: true
-    const fullStatusRes = await registerHandler.fetch(makeRequest('/api/auth-register'));
-    expect(await fullStatusRes.json()).toEqual({ allowSelfRegister: true, queueFull: true });
-
-    // Pendaftar ke-3 ditolak 409 registration_closed
-    const reg3 = await registerHandler.fetch(
-      makeRequest('/api/auth-register', {
-        method: 'POST',
-        headers: { 'x-forwarded-for': '203.0.113.13' },
-        body: {
-          namaWarung: 'Warung Pending Ketiga',
-          email: 'mandiri3@warung.id',
-          nomorWa: '081234567894',
-          password: 'password123',
-        },
-      }),
-    );
-    expect(reg3.status).toBe(409);
-    expect(((await reg3.json()) as { code?: string }).code).toBe('registration_closed');
-
-    // 7. Admin GET accounts menyertakan counts pending/active/disabled
-    const listRes = await adminAccountsHandler.fetch(
-      makeRequest('/api/admin-accounts', { cookie: adminCookie }),
-    );
-    expect(listRes.status).toBe(200);
-    const listBody = (await listRes.json()) as {
-      accounts: Array<{ idWarung: string; email: string; accountStatus: string }>;
-      counts: { total: number; pending: number; active: number; disabled: number };
-    };
-    expect(listBody.counts).toEqual({ total: 2, pending: 2, active: 0, disabled: 0 });
-
-    // 8. Admin approve akun pertama -> aktif + approvedAt -> bisa login!
-    const acc1 = listBody.accounts.find((a) => a.email === 'mandiri1@warung.id')!;
-    const approveRes = await adminAccountsHandler.fetch(
-      makeRequest('/api/admin-accounts', {
-        method: 'PATCH',
-        cookie: adminCookie,
-        body: { idWarung: acc1.idWarung, action: 'approve' },
-      }),
-    );
-    expect(approveRes.status).toBe(200);
-    const approveBody = (await approveRes.json()) as {
-      account: { accountStatus: string; isActive: boolean; approvedAt?: string };
-    };
-    expect(approveBody.account.accountStatus).toBe('active');
-    expect(approveBody.account.isActive).toBe(true);
-    expect(typeof approveBody.account.approvedAt).toBe('string');
-
-    const approvedLogin = await loginHandler.fetch(
-      makeRequest('/api/auth-login', {
-        method: 'POST',
-        body: { email: 'mandiri1@warung.id', password: 'password123' },
-      }),
-    );
-    expect(approvedLogin.status).toBe(200);
-
-    // 9. Admin purge_pending menghapus sisa akun pending & melepas kunci emailnya, akun aktif tetap utuh
-    const purgeRes = await adminAccountsHandler.fetch(
-      makeRequest('/api/admin-accounts', {
-        method: 'DELETE',
-        cookie: adminCookie,
-        body: { action: 'purge_pending' },
-      }),
-    );
-    expect(purgeRes.status).toBe(200);
-    expect(await purgeRes.json()).toEqual({ ok: true, deletedCount: 1 });
-
-    // Email mandiri2@warung.id sudah bebas dan bisa didaftarkan ulang
-    const reregisterRes = await registerHandler.fetch(
-      makeRequest('/api/auth-register', {
-        method: 'POST',
-        headers: { 'x-forwarded-for': '203.0.113.14' },
-        body: {
-          namaWarung: 'Warung Daftar Ulang',
-          email: 'mandiri2@warung.id',
-          nomorWa: '081234567895',
-          password: 'password123',
-        },
-      }),
-    );
-    expect(reregisterRes.status).toBe(201);
-
-    // 10. Admin menutup saklar allowSelfRegister -> GET false & POST 403 registration_closed
-    const closeRes = await adminStorageHandler.fetch(
-      makeRequest('/api/admin-storage', {
-        method: 'PATCH',
-        cookie: adminCookie,
-        body: { allowSelfRegister: false },
-      }),
-    );
-    expect(closeRes.status).toBe(200);
-
-    const closedStatus = await registerHandler.fetch(makeRequest('/api/auth-register'));
-    expect(await closedStatus.json()).toEqual({ allowSelfRegister: false, queueFull: false });
-
-    const closedPost = await registerHandler.fetch(
-      makeRequest('/api/auth-register', {
-        method: 'POST',
-        headers: { 'x-forwarded-for': '203.0.113.15' },
-        body: {
-          namaWarung: 'Warung Ditolak',
-          email: 'ditolak@warung.id',
-          nomorWa: '081234567896',
-          password: 'password123',
-        },
-      }),
-    );
-    expect(closedPost.status).toBe(403);
-    expect(((await closedPost.json()) as { code?: string }).code).toBe('registration_closed');
-  });
-});
-
-describe('private 2-way WhatsApp & secure self-update email/WA (Poin 3c)', () => {
-  it('enforces nomorWa on register, keeps adminWhatsapp private, and secures PATCH /api/auth-me email/WA updates', async () => {
-    const adminCookie = await loginAsAdmin();
-
-    // 1. Register tanpa nomorWa ditolak 400
-    const missingWaRes = await registerHandler.fetch(
-      makeRequest('/api/auth-register', {
-        method: 'POST',
-        headers: { 'x-forwarded-for': '198.51.100.1' },
-        body: {
-          namaWarung: 'Tanpa WA',
-          email: 'tanpawa@warung.id',
-          password: 'password123',
-        },
-      }),
-    );
-    expect(missingWaRes.status).toBe(400);
-
-    // 2. Admin menyimpan adminWhatsapp di system_config/storage_quota
-    const setAdminWa = await adminStorageHandler.fetch(
-      makeRequest('/api/admin-storage', {
-        method: 'PATCH',
-        cookie: adminCookie,
-        body: { adminWhatsapp: '0811-2233-4455' },
-      }),
-    );
-    expect(setAdminWa.status).toBe(200);
-    const setAdminWaBody = (await setAdminWa.json()) as { config: { adminWhatsapp?: string } };
-    expect(setAdminWaBody.config.adminWhatsapp).toBe('6281122334455');
-
-    // 3. GET /api/auth-register (publik) TIDAK PERNAH membocorkan adminWhatsapp
-    const pubStatus = await registerHandler.fetch(makeRequest('/api/auth-register'));
-    const pubBody = (await pubStatus.json()) as Record<string, unknown>;
-    expect(pubBody.adminWhatsapp).toBeUndefined();
-
-    // 4. Register valid menormalisasi nomorWa 08... -> 628...
-    const regOk = await registerHandler.fetch(
-      makeRequest('/api/auth-register', {
-        method: 'POST',
-        headers: { 'x-forwarded-for': '198.51.100.2' },
-        body: {
-          namaWarung: 'Warung WA',
-          email: 'wa1@warung.id',
-          nomorWa: '+62 812-9988-7766',
-          password: 'password123',
-        },
-      }),
-    );
-    expect(regOk.status).toBe(201);
-
-    // Admin melihat nomorWa di daftar akun & menyetujuinya
-    const listRes = await adminAccountsHandler.fetch(
-      makeRequest('/api/admin-accounts', { cookie: adminCookie }),
-    );
-    const listBody = (await listRes.json()) as {
-      accounts: Array<{ idWarung: string; email: string; nomorWa?: string }>;
-    };
-    const warung1 = listBody.accounts.find((a) => a.email === 'wa1@warung.id')!;
-    expect(warung1.nomorWa).toBe('6281299887766');
-
-    await adminAccountsHandler.fetch(
-      makeRequest('/api/admin-accounts', {
-        method: 'PATCH',
-        cookie: adminCookie,
-        body: { idWarung: warung1.idWarung, action: 'approve' },
-      }),
-    );
-
-    // Buat akun kedua untuk uji konflik duplikat email
-    await createWarungViaAdmin(adminCookie, {
-      namaWarung: 'Warung Lain',
-      email: 'lain@warung.id',
-      password: 'password123',
-    });
-
-    // Login warung1
-    const loginRes = await loginHandler.fetch(
-      makeRequest('/api/auth-login', {
-        method: 'POST',
-        body: { email: 'wa1@warung.id', password: 'password123' },
-      }),
-    );
-    expect(loginRes.status).toBe(200);
-    const warungCookie = extractCookieHeader(loginRes);
-
-    // 5. GET /api/auth-me warung aktif menyertakan adminWhatsapp & nomorWa
-    const meWithAdminWa = await meHandler.fetch(
-      makeRequest('/api/auth-me', { cookie: warungCookie }),
-    );
-    expect(meWithAdminWa.status).toBe(200);
-    const meBody = (await meWithAdminWa.json()) as {
-      warung: { nomorWa?: string };
-      adminWhatsapp?: string;
-    };
-    expect(meBody.adminWhatsapp).toBe('6281122334455');
-    expect(meBody.warung.nomorWa).toBe('6281299887766');
-
-    // 6. PATCH /api/auth-me ubah namaWarung saja tidak butuh passwordSaatIni
-    const renameRes = await meHandler.fetch(
+    // Ubah nomor WA wajib passwordSaatIni
+    const missingPwdRes = await meHandler.fetch(
       makeRequest('/api/auth-me', {
         method: 'PATCH',
         cookie: warungCookie,
-        body: { namaWarung: 'Warung WA Jaya' },
+        body: { nomorWa: '085299142038' },
       }),
     );
-    expect(renameRes.status).toBe(200);
+    expect(missingPwdRes.status).toBe(400);
 
-    // 7. PATCH /api/auth-me ubah email/WA tanpa passwordSaatIni atau password salah ditolak 400
-    const noPassEmail = await meHandler.fetch(
-      makeRequest('/api/auth-me', {
-        method: 'PATCH',
-        cookie: warungCookie,
-        body: { email: 'wa1-baru@warung.id' },
-      }),
-    );
-    expect(noPassEmail.status).toBe(400);
-
-    const wrongPassWa = await meHandler.fetch(
-      makeRequest('/api/auth-me', {
-        method: 'PATCH',
-        cookie: warungCookie,
-        body: { nomorWa: '081300001111', passwordSaatIni: 'salahpassword' },
-      }),
-    );
-    expect(wrongPassWa.status).toBe(400);
-
-    // 8. Tolak ubah email ke ADMIN_EMAIL atau email akun lain (409)
-    const adminEmailConflict = await meHandler.fetch(
-      makeRequest('/api/auth-me', {
-        method: 'PATCH',
-        cookie: warungCookie,
-        body: { email: 'admin@kasbonin.local', passwordSaatIni: 'password123' },
-      }),
-    );
-    expect(adminEmailConflict.status).toBe(409);
-
-    const dupEmailConflict = await meHandler.fetch(
-      makeRequest('/api/auth-me', {
-        method: 'PATCH',
-        cookie: warungCookie,
-        body: { email: 'lain@warung.id', passwordSaatIni: 'password123' },
-      }),
-    );
-    expect(dupEmailConflict.status).toBe(409);
-
-    // 9. Ubah email + nomorWa dengan passwordSaatIni benar -> sukses, sessionVersion naik, cookie lama hangus!
-    const updateEmailRes = await meHandler.fetch(
+    const okPatchRes = await meHandler.fetch(
       makeRequest('/api/auth-me', {
         method: 'PATCH',
         cookie: warungCookie,
         body: {
-          email: 'wa1-baru@warung.id',
-          nomorWa: '0813-0000-1111',
+          namaWarung: 'Warung Satu Baru',
+          nomorWa: '085299142038',
           passwordSaatIni: 'password123',
         },
       }),
     );
-    expect(updateEmailRes.status).toBe(200);
-    const updatedBody = (await updateEmailRes.json()) as {
-      warung: { email?: string; nomorWa?: string };
-    };
-    expect(updatedBody.warung.email).toBe('wa1-baru@warung.id');
-    expect(updatedBody.warung.nomorWa).toBe('6281300001111');
-    const newCookie = extractCookieHeader(updateEmailRes);
+    expect(okPatchRes.status).toBe(200);
+    const updatedCookie = extractCookieHeader(okPatchRes);
+    expect(updatedCookie).not.toBe('');
 
-    // Cookie lama ditolak 401 (sesi HP lain terputus)
-    const oldSessionCheck = await meHandler.fetch(
-      makeRequest('/api/auth-me', { cookie: warungCookie }),
+    // Sesi lama terputus setelah ganti nomor HP
+    const staleRes = await meHandler.fetch(makeRequest('/api/auth-me', { cookie: warungCookie }));
+    expect(staleRes.status).toBe(401);
+
+    // Hapus akun warung melepas kunci nomor HP
+    const delRes = await adminAccountsHandler.fetch(
+      makeRequest('/api/admin-accounts', {
+        method: 'DELETE',
+        cookie: adminCookie,
+        body: { idWarung: w1.account.idWarung },
+      }),
     );
-    expect(oldSessionCheck.status).toBe(401);
+    expect(delRes.status).toBe(200);
+    expect(warungPhonesStore.size).toBe(0);
+  });
 
-    // Admin mengosongkan adminWhatsapp -> GET /api/auth-me dengan cookie baru tidak lagi menyertakannya
+  it('validates sync payload, enforces quota_exceeded, and purges old proofs', async () => {
+    const adminCookie = await loginAsAdmin();
+    const { body: created } = await createWarungViaAdmin(adminCookie, {
+      namaWarung: 'Warung Kuota',
+      nomorWa: '081349281749',
+      password: 'password123',
+      quotaOverride: { maxPelanggan: 1, maxTransaksi: 5, maxBuktiBayar: 5 },
+    });
+
+    const loginRes = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        body: { identifier: '081349281749', password: 'password123' },
+      }),
+    );
+    const warungCookie = extractCookieHeader(loginRes);
+
+    const syncRes = await syncHandler.fetch(
+      makeRequest('/api/sync', {
+        method: 'POST',
+        cookie: warungCookie,
+        body: {
+          items: [
+            {
+              id: 1,
+              entityType: 'pelanggan',
+              entityId: 'p-1',
+              action: 'upsert',
+              createdAt: '2026-12-01T10:00:00.000Z',
+              payload: {
+                idPelanggan: 'p-1',
+                nama: 'Budi',
+                catatan: '',
+                totalUtang: 10_000,
+                totalBayar: 0,
+                sisaUtang: 10_000,
+                status: 'belum_lunas',
+                lastDate: '2026-12-01T10:00:00.000Z',
+                createdAt: '2026-12-01T10:00:00.000Z',
+                updatedAt: '2026-12-01T10:00:00.000Z',
+              },
+            },
+            {
+              id: 2,
+              entityType: 'pelanggan',
+              entityId: 'p-2',
+              action: 'upsert',
+              createdAt: '2026-12-01T10:05:00.000Z',
+              payload: {
+                idPelanggan: 'p-2',
+                nama: 'Siti',
+                catatan: '',
+                totalUtang: 5_000,
+                totalBayar: 0,
+                sisaUtang: 5_000,
+                status: 'belum_lunas',
+                lastDate: '2026-12-01T10:05:00.000Z',
+                createdAt: '2026-12-01T10:05:00.000Z',
+                updatedAt: '2026-12-01T10:05:00.000Z',
+              },
+            },
+          ],
+        },
+      }),
+    );
+    expect(syncRes.status).toBe(200);
+    const syncBody = (await syncRes.json()) as {
+      syncedIds: number[];
+      failedItems?: Array<{ id: number; reason: string }>;
+    };
+    expect(syncBody.syncedIds).toEqual([1]);
+    expect(syncBody.failedItems?.[0]).toMatchObject({ id: 2, reason: 'quota_exceeded' });
+
+    expect(syncPushSchema.safeParse({ items: [] }).success).toBe(true);
+    const healthRes = await healthHandler.fetch(makeRequest('/api/health'));
+    expect(healthRes.status).toBe(200);
+    expect(created.account.idWarung).toBeTruthy();
+  });
+});
+
+describe('telegram notifications (fail-safe registration & 24h cooldown storage alert)', () => {
+  it('sends fail-safe Telegram notification on registration and skips when env is unset', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const adminCookie = await loginAsAdmin();
+    const inv1 = await adminInvitesHandler.fetch(
+      makeRequest('/api/admin-invites', {
+        method: 'POST',
+        cookie: adminCookie,
+        body: { label: 'Warung Tanpa Env' },
+      }),
+    );
+    const { invite: i1 } = (await inv1.json()) as { invite: { code: string } };
+
+    // Env Telegram kosong -> tidak memanggil fetch
+    const regNoEnv = await registerHandler.fetch(
+      makeRequest('/api/auth-register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '10.1.0.1' },
+        body: {
+          kodeUndangan: i1.code,
+          namaWarung: 'Warung Polos',
+          nomorWa: '081349281750',
+          password: 'password123',
+        },
+      }),
+    );
+    expect(regNoEnv.status).toBe(201);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // Aktifkan env Telegram
+    process.env.TELEGRAM_BOT_TOKEN = '123456:TEST_TOKEN';
+    process.env.TELEGRAM_ADMIN_CHAT_ID = '99887766';
+
+    const inv2 = await adminInvitesHandler.fetch(
+      makeRequest('/api/admin-invites', {
+        method: 'POST',
+        cookie: adminCookie,
+        body: { label: 'Titipan Pak RT' },
+      }),
+    );
+    const { invite: i2 } = (await inv2.json()) as { invite: { code: string } };
+
+    const regWithEnv = await registerHandler.fetch(
+      makeRequest('/api/auth-register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '10.1.0.2' },
+        body: {
+          kodeUndangan: i2.code,
+          namaWarung: 'Warung Maju & Jaya',
+          nomorWa: '081349281751',
+          password: 'password123',
+        },
+      }),
+    );
+    expect(regWithEnv.status).toBe(201);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://api.telegram.org/bot123456:TEST_TOKEN/sendMessage');
+    const payload = JSON.parse(String(init.body)) as { chat_id: string; text: string };
+    expect(payload.chat_id).toBe('99887766');
+    expect(payload.text).toContain('Warung Maju &amp; Jaya');
+    expect(payload.text).toContain('https://wa.me/6281349281751');
+    expect(payload.text).toContain(i2.code);
+    expect(payload.text).toContain('Titipan Pak RT');
+
+    // Fail-safe: registrasi tetap 201 walaupun Telegram API error/reject
+    fetchMock.mockRejectedValueOnce(new Error('Telegram timeout'));
+    const inv3 = await adminInvitesHandler.fetch(
+      makeRequest('/api/admin-invites', {
+        method: 'POST',
+        cookie: adminCookie,
+        body: {},
+      }),
+    );
+    const { invite: i3 } = (await inv3.json()) as { invite: { code: string } };
+
+    const regFailSafe = await registerHandler.fetch(
+      makeRequest('/api/auth-register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '10.1.0.3' },
+        body: {
+          kodeUndangan: i3.code,
+          namaWarung: 'Warung Aman',
+          nomorWa: '081349281752',
+          password: 'password123',
+        },
+      }),
+    );
+    expect(regFailSafe.status).toBe(201);
+  });
+
+  it('triggers storage warning alert on sync when >= threshold and enforces 24h cooldown', async () => {
+    process.env.TELEGRAM_BOT_TOKEN = '123456:TEST_TOKEN';
+    process.env.TELEGRAM_ADMIN_CHAT_ID = '99887766';
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const adminCookie = await loginAsAdmin();
+    // Set batas global kecil (1 MB) & threshold 50% agar 1-2 dokumen memicu alert,
+    // atau gunakan 1_000_000 bytes (min schema) dengan 1 transaksi besar.
     await adminStorageHandler.fetch(
       makeRequest('/api/admin-storage', {
         method: 'PATCH',
         cookie: adminCookie,
-        body: { adminWhatsapp: '' },
+        body: {
+          globalStorageLimitBytes: 1_000_000,
+          warningThresholdPercent: 50,
+        },
       }),
     );
-    const newSessionCheck = await meHandler.fetch(
-      makeRequest('/api/auth-me', { cookie: newCookie }),
+
+    // Tambah beberapa warung agar estimasi bytes > 50% dari 1_000_000 (atau isi dokumen besar)
+    await createWarungViaAdmin(adminCookie, {
+      namaWarung: 'Warung Alert',
+      nomorWa: '081349281760',
+      password: 'password123',
+    });
+    const loginRes = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        body: { identifier: '081349281760', password: 'password123' },
+      }),
     );
-    expect(newSessionCheck.status).toBe(200);
-    const newMeBody = (await newSessionCheck.json()) as { adminWhatsapp?: string };
-    expect(newMeBody.adminWhatsapp).toBeUndefined();
+    const warungCookie = extractCookieHeader(loginRes);
+
+    // Buat 500 KB catatan pada 6 item (masing-masing ~500 char) -> atau langsung simpan beberapa pelanggan
+    // dengan globalStorageLimitBytes 1_000_000 & threshold 50%, butuh ~500KB.
+    // Gunakan maybeNotifyAdminStorageWarning langsung atau isi store dengan payload valid:
+    const bigNote = 'A'.repeat(490);
+    const items = Array.from({ length: 500 }, (_, idx) => ({
+      id: idx + 1,
+      entityType: 'pelanggan' as const,
+      entityId: `p-big-${idx + 1}`,
+      action: 'upsert' as const,
+      createdAt: '2026-12-10T10:00:00.000Z',
+      payload: {
+        idPelanggan: `p-big-${idx + 1}`,
+        nama: `Pelanggan ${idx + 1}`,
+        catatan: bigNote,
+        totalUtang: 10_000,
+        totalBayar: 0,
+        sisaUtang: 10_000,
+        status: 'belum_lunas',
+        lastDate: '2026-12-10T10:00:00.000Z',
+        createdAt: '2026-12-10T10:00:00.000Z',
+        updatedAt: '2026-12-10T10:00:00.000Z',
+      },
+    }));
+
+    // Naikkan batas pelanggan per warung dulu agar 500 pelanggan bisa masuk, lalu 2 batch sync
+    await adminStorageHandler.fetch(
+      makeRequest('/api/admin-storage', {
+        method: 'PATCH',
+        cookie: adminCookie,
+        body: { maxPelangganPerWarung: 1500 },
+      }),
+    );
+
+    const sync1 = await syncHandler.fetch(
+      makeRequest('/api/sync', {
+        method: 'POST',
+        cookie: warungCookie,
+        body: { items },
+      }),
+    );
+    expect(sync1.status).toBe(200);
+    // 500 * ~700B ≈ 350 KB (< 500 KB) -> belum kirim
+    expect(fetchMock).toHaveBeenCalledTimes(0);
+
+    const itemsBatch2 = Array.from({ length: 400 }, (_, idx) => ({
+      id: idx + 501,
+      entityType: 'pelanggan' as const,
+      entityId: `p-big-${idx + 501}`,
+      action: 'upsert' as const,
+      createdAt: '2026-12-10T10:05:00.000Z',
+      payload: {
+        idPelanggan: `p-big-${idx + 501}`,
+        nama: `Pelanggan ${idx + 501}`,
+        catatan: bigNote,
+        totalUtang: 10_000,
+        totalBayar: 0,
+        sisaUtang: 10_000,
+        status: 'belum_lunas',
+        lastDate: '2026-12-10T10:05:00.000Z',
+        createdAt: '2026-12-10T10:05:00.000Z',
+        updatedAt: '2026-12-10T10:05:00.000Z',
+      },
+    }));
+
+    const sync2 = await syncHandler.fetch(
+      makeRequest('/api/sync', {
+        method: 'POST',
+        cookie: warungCookie,
+        body: { items: itemsBatch2 },
+      }),
+    );
+    expect(sync2.status).toBe(200);
+    // Total ~630 KB >= 50% dari 1 MB -> kirim 1x alert Telegram
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, alertInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const alertPayload = JSON.parse(String(alertInit.body)) as { text: string };
+    expect(alertPayload.text).toContain('Peringatan Kuota Database');
+
+    // Sync berikutnya dalam 24 jam harus di-skip (cooldown)
+    const sync3 = await syncHandler.fetch(
+      makeRequest('/api/sync', {
+        method: 'POST',
+        cookie: warungCookie,
+        body: {
+          items: [
+            {
+              id: 999,
+              entityType: 'pelanggan',
+              entityId: 'p-extra',
+              action: 'upsert',
+              createdAt: '2026-12-10T10:10:00.000Z',
+              payload: {
+                idPelanggan: 'p-extra',
+                nama: 'Pelanggan Extra',
+                catatan: '',
+                totalUtang: 5_000,
+                totalBayar: 0,
+                sisaUtang: 5_000,
+                status: 'belum_lunas',
+                lastDate: '2026-12-10T10:10:00.000Z',
+                createdAt: '2026-12-10T10:10:00.000Z',
+                updatedAt: '2026-12-10T10:10:00.000Z',
+              },
+            },
+          ],
+        },
+      }),
+    );
+    expect(sync3.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

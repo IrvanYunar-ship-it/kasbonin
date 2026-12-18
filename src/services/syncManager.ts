@@ -609,7 +609,6 @@ export class SyncManager {
                       ...parsed,
                       role: 'warung',
                       namaWarung: data.warung.namaWarung,
-                      ...(data.warung.email !== undefined ? { email: data.warung.email } : {}),
                       ...(data.warung.nomorWa !== undefined ? { nomorWa: data.warung.nomorWa } : {}),
                       ...(data.warung.isActive !== undefined ? { isActive: data.warung.isActive } : {}),
                       ...(data.warung.accountStatus !== undefined

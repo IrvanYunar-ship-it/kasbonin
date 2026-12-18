@@ -22,6 +22,7 @@ import {
   normalizeQuotaOverride,
   resolveEffectiveWarungQuota,
 } from './_lib/storageQuota.js';
+import { maybeNotifyAdminStorageWarning } from './_lib/telegram.js';
 import {
   parseJsonBody,
   pelangganUpsertPayloadSchema,
@@ -187,7 +188,8 @@ export default {
         );
       }
 
-      const warungEmail = typeof warungData.email === 'string' ? warungData.email : session.email;
+      const warungNomorWa =
+        typeof warungData.nomorWa === 'string' ? warungData.nomorWa : session.nomorWa;
       const latestSessionVersion = resolveSessionVersion(warungData.sessionVersion);
 
       if (req.method === 'GET') {
@@ -207,7 +209,7 @@ export default {
           idWarung: session.idWarung,
           namaWarung:
             typeof warungData.namaWarung === 'string' ? warungData.namaWarung : session.namaWarung,
-          email: warungEmail,
+          nomorWa: warungNomorWa,
           sessionVersion: latestSessionVersion,
         });
 
@@ -540,6 +542,10 @@ export default {
 
       await flushBatchOps();
 
+      if (quotaConfig && hasDataUpsert && syncedIds.length > 0) {
+        await maybeNotifyAdminStorageWarning(db, quotaConfig);
+      }
+
       const responseBody = {
         syncedIds,
         ...(failedIds.length > 0 ? { failedIds, failedItems } : {}),
@@ -551,7 +557,7 @@ export default {
         namaWarung:
           updatedNamaWarung ??
           (typeof warungData.namaWarung === 'string' ? warungData.namaWarung : session.namaWarung),
-        email: warungEmail,
+        nomorWa: warungNomorWa,
         sessionVersion: latestSessionVersion,
       });
       return jsonWithCookie(

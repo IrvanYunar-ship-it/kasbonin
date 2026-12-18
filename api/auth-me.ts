@@ -2,14 +2,11 @@ import {
   WARUNG_SESSION_MAX_AGE_SECONDS,
   buildClearSessionCookie,
   buildSessionCookie,
-  getAdminCredentials,
   isSessionVersionValid,
-  normalizeEmail,
   normalizeNamaWarung,
   requireSession,
   resolveSessionVersion,
   signWarungSessionToken,
-  toEmailKey,
   toNamaWarungKey,
   verifySecret,
 } from './_lib/auth.js';
@@ -30,15 +27,15 @@ import {
   type WarungDoc,
 } from './_lib/validation.js';
 import {
-  WarungEmailConflictError,
   WarungNotFoundError,
+  WarungPhoneConflictError,
   updateWarungAccountAtomic,
-} from './_lib/warungEmails.js';
+} from './_lib/warungPhones.js';
 
 /**
  * GET /api/auth-me — Cek sesi aktif (Admin 24 jam ketat atau Warung sliding 7 hari + adminWhatsapp privat).
- * PATCH /api/auth-me — Ubah nama warung, email, atau nomor WA warung aktif
- *   (ubah email/nomorWa wajib verifikasi passwordSaatIni; ubah email naikkan sessionVersion).
+ * PATCH /api/auth-me — Ubah nama warung atau nomor HP/WA warung aktif
+ *   (ubah nomor HP wajib verifikasi passwordSaatIni & naikkan sessionVersion).
  */
 export default {
   async fetch(req: Request): Promise<Response> {
@@ -60,7 +57,7 @@ export default {
           role: 'admin',
           admin: {
             role: 'admin',
-            email: session.email,
+            username: session.username,
           },
         },
         { status: 200 },
@@ -118,7 +115,7 @@ export default {
         const refreshedToken = await signWarungSessionToken({
           idWarung: warung.idWarung,
           namaWarung: warung.namaWarung,
-          email: warung.email ?? session.email,
+          nomorWa: warung.nomorWa ?? session.nomorWa,
           sessionVersion: resolveSessionVersion(data.sessionVersion),
         });
         return jsonWithCookie(
@@ -137,21 +134,20 @@ export default {
         return parsed.response;
       }
 
-      const currentEmailKey = typeof data.emailKey === 'string' ? data.emailKey : '';
-      const currentNomorWa = typeof data.nomorWa === 'string' ? data.nomorWa : '';
+      const currentPhoneKey =
+        typeof data.phoneKey === 'string' && data.phoneKey
+          ? data.phoneKey
+          : typeof data.nomorWa === 'string'
+            ? data.nomorWa
+            : '';
 
-      const nextEmail =
-        parsed.data.email !== undefined ? normalizeEmail(parsed.data.email) : undefined;
-      const nextEmailKey = nextEmail !== undefined ? toEmailKey(nextEmail) : undefined;
-      const isChangingEmail = nextEmailKey !== undefined && nextEmailKey !== currentEmailKey;
+      const nextNomorWa = parsed.data.nomorWa;
+      const isChangingPhone = nextNomorWa !== undefined && nextNomorWa !== currentPhoneKey;
 
-      const nextNomorWa = parsed.data.nomorWa !== undefined ? parsed.data.nomorWa : undefined;
-      const isChangingWa = nextNomorWa !== undefined && nextNomorWa !== currentNomorWa;
-
-      if (isChangingEmail || isChangingWa) {
+      if (isChangingPhone) {
         if (!parsed.data.passwordSaatIni) {
           return errorResponse(
-            'Password saat ini wajib diisi untuk mengubah email atau nomor WhatsApp.',
+            'Password saat ini wajib diisi untuk mengubah nomor HP / WhatsApp.',
             400,
           );
         }
@@ -160,13 +156,6 @@ export default {
           !(await verifySecret(parsed.data.passwordSaatIni, data.passwordHash))
         ) {
           return errorResponse('Password saat ini tidak sesuai.', 400);
-        }
-      }
-
-      if (isChangingEmail && nextEmail) {
-        const adminCreds = getAdminCredentials();
-        if (adminCreds && nextEmail === adminCreds.email) {
-          return errorResponse('Email ini dicadangkan untuk akun Admin.', 409);
         }
       }
 
@@ -179,12 +168,8 @@ export default {
         updates.namaWarungKey = toNamaWarungKey(nextNama);
       }
 
-      if (nextNomorWa !== undefined) {
-        updates.nomorWa = nextNomorWa;
-      }
-
       let nextSessionVersion = resolveSessionVersion(data.sessionVersion);
-      if (isChangingEmail) {
+      if (isChangingPhone) {
         nextSessionVersion += 1;
         updates.sessionVersion = nextSessionVersion;
       }
@@ -193,7 +178,7 @@ export default {
       try {
         updatedData = await updateWarungAccountAtomic(db, {
           idWarung: doc.id,
-          ...(isChangingEmail ? { nextEmail, nextEmailKey } : {}),
+          ...(isChangingPhone ? { nextNomorWa, nextPhoneKey: nextNomorWa } : {}),
           updates,
           updatedAt,
         });
@@ -205,7 +190,7 @@ export default {
             401,
           );
         }
-        if (err instanceof WarungEmailConflictError) {
+        if (err instanceof WarungPhoneConflictError) {
           return errorResponse(err.message, 409);
         }
         throw err;
@@ -215,7 +200,7 @@ export default {
       const token = await signWarungSessionToken({
         idWarung: doc.id,
         namaWarung: finalProfile.namaWarung,
-        email: finalProfile.email ?? session.email,
+        nomorWa: finalProfile.nomorWa ?? session.nomorWa,
         sessionVersion: nextSessionVersion,
       });
       const cookie = buildSessionCookie(token, req, WARUNG_SESSION_MAX_AGE_SECONDS);

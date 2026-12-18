@@ -276,16 +276,16 @@ export function AdminStorageTab({
         ) : null}
       </ClayCard>
 
-      {/* 2 & 3. Kontrol Pendaftaran & Bantuan + Batas Kuota Global (2 kolom di Desktop) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-      <ClayCard padding="md">
-        <form onSubmit={(e) => void handleSaveRegAndWa(e)} className="space-y-3.5">
+      {/* 2 & 3. Kontrol Pendaftaran & Bantuan + Batas Kuota Global (2 kolom sejajar di Desktop) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+      <ClayCard padding="md" className="h-full flex flex-col">
+        <form onSubmit={(e) => void handleSaveRegAndWa(e)} className="flex-1 flex flex-col gap-3.5">
           <div>
             <h3 className="m-0 text-sm font-extrabold tracking-tight">
               Kontrol Pendaftaran &amp; Bantuan
             </h3>
             <p className="m-0 mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
-              Atur pendaftaran mandiri warung baru serta kontak WhatsApp bantuan di Pengaturan Akun.
+              Atur pendaftaran warung via Kode Undangan 4 angka serta kontak WhatsApp bantuan.
             </p>
           </div>
 
@@ -296,7 +296,7 @@ export function AdminStorageTab({
             <div className="min-w-0">
               <div className="text-xs font-bold">Izinkan Pendaftaran Mandiri</div>
               <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                Pendaftar masuk antrean Menunggu sampai disetujui Admin
+                Pemilik warung mendaftar dengan Kode Undangan 4 angka &amp; langsung aktif
               </div>
             </div>
             <button
@@ -363,8 +363,14 @@ export function AdminStorageTab({
             </div>
           ) : null}
 
-          <div className="flex justify-end">
-            <ClayButton type="submit" variant="primary" size="sm" loading={isSavingReg}>
+          <div className="mt-auto pt-1 flex justify-end">
+            <ClayButton
+              type="submit"
+              variant="primary"
+              size="sm"
+              loading={isSavingReg}
+              className="w-full sm:w-auto"
+            >
               Simpan Pengaturan
             </ClayButton>
           </div>
@@ -372,8 +378,8 @@ export function AdminStorageTab({
       </ClayCard>
 
       {/* 3. Batas Kuota Global per Warung */}
-      <ClayCard padding="md">
-        <form onSubmit={(e) => void handleSaveQuota(e)} className="space-y-3.5">
+      <ClayCard padding="md" className="h-full flex flex-col">
+        <form onSubmit={(e) => void handleSaveQuota(e)} className="flex-1 flex flex-col gap-3.5">
           <div>
             <h3 className="m-0 text-sm font-extrabold tracking-tight">
               Batas Kuota Global per Warung
@@ -469,8 +475,14 @@ export function AdminStorageTab({
             </div>
           ) : null}
 
-          <div className="flex justify-end">
-            <ClayButton type="submit" variant="primary" size="sm" loading={isSavingQuota}>
+          <div className="mt-auto pt-1 flex justify-end">
+            <ClayButton
+              type="submit"
+              variant="primary"
+              size="sm"
+              loading={isSavingQuota}
+              className="w-full sm:w-auto"
+            >
               Simpan Kuota
             </ClayButton>
           </div>

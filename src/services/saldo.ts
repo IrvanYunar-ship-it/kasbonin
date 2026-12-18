@@ -106,6 +106,60 @@ export function isValidNomorWa(raw: string): boolean {
   return /^\d{9,15}$/.test(normalized);
 }
 
+/**
+ * Mendeteksi pola nomor HP palsu/contoh (digit kembar, urutan naik/turun, pola berulang).
+ */
+export function isDummyPhoneNumber(raw: string): boolean {
+  const digits = normalisasiNomorWa(raw).replace(/[^\d]/g, '');
+  if (!digits) return true;
+
+  const subscriber = digits.startsWith('62') ? digits.slice(2) : digits;
+  const targets = [digits, subscriber].filter((s) => s.length >= 6);
+
+  for (const seq of targets) {
+    if (/^(\d)\1+$/.test(seq) || /(\d)\1{5,}/.test(seq)) {
+      return true;
+    }
+
+    let ascRun = 1;
+    let descRun = 1;
+    for (let i = 1; i < seq.length; i += 1) {
+      const prev = seq.charCodeAt(i - 1) - 48;
+      const curr = seq.charCodeAt(i) - 48;
+      ascRun = curr === (prev + 1) % 10 ? ascRun + 1 : 1;
+      descRun = curr === (prev + 9) % 10 ? descRun + 1 : 1;
+      if (ascRun >= 6 || descRun >= 6) {
+        return true;
+      }
+    }
+
+    const repeatCandidates = seq.startsWith('8') && seq.length >= 7 ? [seq, seq.slice(1)] : [seq];
+    for (const candidate of repeatCandidates) {
+      for (const unitLen of [2, 3]) {
+        if (candidate.length >= unitLen * 3) {
+          const unit = candidate.slice(0, unitLen);
+          const repeated = unit
+            .repeat(Math.ceil(candidate.length / unitLen))
+            .slice(0, candidate.length);
+          if (repeated === candidate) {
+            return true;
+          }
+        }
+      }
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Validasi nomor HP pemilik warung: harus format Indonesia 628... (10–15 digit) dan bukan nomor dummy.
+ */
+export function isValidWarungPhone(raw: string): boolean {
+  const normalized = normalisasiNomorWa(raw);
+  return /^628\d{7,12}$/.test(normalized) && !isDummyPhoneNumber(normalized);
+}
+
 function toLocalNoonDate(input: Date | string): Date | null {
   if (input instanceof Date) {
     if (Number.isNaN(input.getTime())) return null;

@@ -3,6 +3,7 @@ import {
   NotaPrinter,
   buatTautanWa,
   buatTeksWaBantuanAdmin,
+  buatTeksWaKodeUndangan,
   buatTeksWaPersetujuanAkun,
   buatTeksWaResetPassword,
   defaultNotaPrinter,
@@ -547,34 +548,43 @@ describe('NotaPrinter canvas & PNG export', () => {
   });
 
   it('builds Admin <-> Warung WhatsApp templates and normalized wa.me links', () => {
+    const inviteMsg = buatTeksWaKodeUndangan({
+      code: '4829',
+      label: 'Warung Pak Budi',
+      appUrl: 'https://kasbonin.vercel.app',
+    });
+    expect(inviteMsg).toContain('*4829*');
+    expect(inviteMsg).toContain('Warung Pak Budi');
+    expect(inviteMsg).toContain('24 jam');
+
     const approvalMsg = buatTeksWaPersetujuanAkun({
       namaWarung: 'Warung Sumber Rejeki',
-      email: 'warung@email.com',
+      nomorWa: '6281287654391',
       appUrl: 'https://kasbonin.vercel.app',
     });
     expect(approvalMsg).toContain('*Warung Sumber Rejeki*');
-    expect(approvalMsg).toContain('warung@email.com');
+    expect(approvalMsg).toContain('6281287654391');
     expect(approvalMsg).toContain('https://kasbonin.vercel.app');
     expect(approvalMsg).toContain('disetujui dan aktif');
 
     const resetMsg = buatTeksWaResetPassword({
       namaWarung: 'Warung Sumber Rejeki',
-      email: 'warung@email.com',
+      nomorWa: '6281287654391',
       passwordBaru: 'Sementara123',
     });
-    expect(resetMsg).toContain('warung@email.com');
+    expect(resetMsg).toContain('6281287654391');
     expect(resetMsg).toContain('Sementara123');
     expect(resetMsg).toContain('Ganti Password');
 
     const helpMsg = buatTeksWaBantuanAdmin({
       namaWarung: 'Warung Sumber Rejeki',
-      email: 'warung@email.com',
+      nomorWa: '6281287654391',
     });
     expect(helpMsg).toContain('Halo Admin Kasbonin');
     expect(helpMsg).toContain('*Warung Sumber Rejeki*');
-    expect(helpMsg).toContain('warung@email.com');
+    expect(helpMsg).toContain('6281287654391');
 
-    const waLink = buatTautanWa('0812-3456-7890', approvalMsg);
-    expect(waLink.startsWith('https://wa.me/6281234567890?text=')).toBe(true);
+    const waLink = buatTautanWa('0812-8765-4391', approvalMsg);
+    expect(waLink.startsWith('https://wa.me/6281287654391?text=')).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 /**
- * Fitur autentikasi Email + Password & pendaftaran mandiri terkontrol.
+ * Fitur autentikasi Nomor HP / Username + Password & pendaftaran Kode Undangan 4 angka.
  */
 export { AuthFlow, type AuthFlowProps } from './AuthFlow';
 export { AuthScreen, type AuthScreenProps } from './AuthScreen';
@@ -12,7 +12,7 @@ export {
   updatePasswordWarung,
 } from './authApi';
 export {
-  isValidEmailFormat,
+  isValidInviteCodeFormat,
   validateAuthForm,
   type AuthFormErrors,
   type AuthFormValues,

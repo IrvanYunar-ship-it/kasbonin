@@ -11,13 +11,13 @@ export interface WarungSessionPayload extends JWTPayload {
   role: 'warung';
   idWarung: string;
   namaWarung: string;
-  email: string;
+  nomorWa: string;
   sessionVersion: number;
 }
 
 export interface AdminSessionPayload extends JWTPayload {
   role: 'admin';
-  email: string;
+  username: string;
   adminFingerprint: string;
 }
 
@@ -56,6 +56,10 @@ export function toNamaWarungKey(nama: string): string {
   return nama.trim().toLowerCase();
 }
 
+export function normalizeAdminUsername(username: string): string {
+  return username.trim().toLowerCase();
+}
+
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
@@ -73,48 +77,48 @@ function timingSafeStringEqual(a: string, b: string): boolean {
 }
 
 export function getAdminCredentials(): {
-  email: string;
+  username: string;
   password: string;
   fingerprint: string;
 } | null {
-  const rawEmail = process.env.ADMIN_EMAIL;
+  const rawUsername = process.env.ADMIN_USERNAME?.trim() || process.env.ADMIN_EMAIL?.trim();
   const rawPassword = process.env.ADMIN_PASSWORD;
-  if (!rawEmail || !rawPassword) {
+  if (!rawUsername || !rawPassword) {
     return null;
   }
 
-  const email = normalizeEmail(rawEmail);
-  if (!email || rawPassword.length < 8) {
+  const username = normalizeAdminUsername(rawUsername);
+  if (!username || rawPassword.length < 8) {
     return null;
   }
 
   const fingerprint = createHash('sha256')
-    .update(`${email}:${rawPassword}`, 'utf8')
+    .update(`${username}:${rawPassword}`, 'utf8')
     .digest('hex')
     .slice(0, 16);
 
-  return { email, password: rawPassword, fingerprint };
+  return { username, password: rawPassword, fingerprint };
 }
 
 export function verifyAdminCredentials(
-  email: string,
+  identifier: string,
   password: string,
-): { email: string; fingerprint: string } | null {
+): { username: string; fingerprint: string } | null {
   const configured = getAdminCredentials();
   if (!configured) {
     return null;
   }
 
-  const normalizedInputEmail = normalizeEmail(email);
-  const emailMatches = timingSafeStringEqual(normalizedInputEmail, configured.email);
+  const normalizedInput = normalizeAdminUsername(identifier);
+  const usernameMatches = timingSafeStringEqual(normalizedInput, configured.username);
   const passwordMatches = timingSafeStringEqual(password, configured.password);
 
-  if (!emailMatches || !passwordMatches) {
+  if (!usernameMatches || !passwordMatches) {
     return null;
   }
 
   return {
-    email: configured.email,
+    username: configured.username,
     fingerprint: configured.fingerprint,
   };
 }
@@ -138,14 +142,14 @@ export async function verifySecret(plain: string, hash: string): Promise<boolean
 export async function signWarungSessionToken(payload: {
   idWarung: string;
   namaWarung: string;
-  email: string;
+  nomorWa: string;
   sessionVersion?: number;
 }): Promise<string> {
   return new SignJWT({
     role: 'warung',
     idWarung: payload.idWarung,
     namaWarung: payload.namaWarung,
-    email: normalizeEmail(payload.email),
+    nomorWa: payload.nomorWa.trim(),
     sessionVersion: resolveSessionVersion(payload.sessionVersion),
   })
     .setProtectedHeader({ alg: 'HS256' })
@@ -155,12 +159,12 @@ export async function signWarungSessionToken(payload: {
 }
 
 export async function signAdminSessionToken(payload: {
-  email: string;
+  username: string;
   adminFingerprint: string;
 }): Promise<string> {
   return new SignJWT({
     role: 'admin',
-    email: normalizeEmail(payload.email),
+    username: normalizeAdminUsername(payload.username),
     adminFingerprint: payload.adminFingerprint,
   })
     .setProtectedHeader({ alg: 'HS256' })
@@ -182,14 +186,25 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
     const { payload } = await jwtVerify(token, secret);
 
     if (payload.role === 'admin') {
+      const adminUsername =
+        typeof payload.username === 'string' && payload.username.trim().length > 0
+          ? payload.username
+          : typeof payload.email === 'string'
+            ? payload.email
+            : '';
       if (
-        typeof payload.email !== 'string' ||
+        !adminUsername ||
         typeof payload.adminFingerprint !== 'string' ||
         !isAdminFingerprintValid(payload.adminFingerprint)
       ) {
         return null;
       }
-      return payload as AdminSessionPayload;
+      return {
+        ...payload,
+        role: 'admin',
+        username: adminUsername,
+        adminFingerprint: payload.adminFingerprint,
+      } as AdminSessionPayload;
     }
 
     if (
@@ -202,7 +217,7 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
         role: 'warung',
         idWarung: payload.idWarung,
         namaWarung: payload.namaWarung,
-        email: typeof payload.email === 'string' ? payload.email : '',
+        nomorWa: typeof payload.nomorWa === 'string' ? payload.nomorWa : '',
         sessionVersion: resolveSessionVersion(payload.sessionVersion),
       } as WarungSessionPayload;
     }

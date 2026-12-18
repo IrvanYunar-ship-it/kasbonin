@@ -5,86 +5,93 @@ import {
   loginAccount,
   registerWarung,
 } from './authApi';
-import { isValidEmailFormat, validateAuthForm } from './validation';
+import { isValidInviteCodeFormat, validateAuthForm } from './validation';
 
 describe('Auth Validation Helpers', () => {
-  it('validates email format cleanly', () => {
-    expect(isValidEmailFormat('warung@email.com')).toBe(true);
-    expect(isValidEmailFormat('  Warung.Baru@Domain.id  ')).toBe(true);
-    expect(isValidEmailFormat('bukan-email')).toBe(false);
-    expect(isValidEmailFormat('')).toBe(false);
+  it('validates 4-digit invite code format cleanly', () => {
+    expect(isValidInviteCodeFormat('4829')).toBe(true);
+    expect(isValidInviteCodeFormat(' 9012 ')).toBe(true);
+    expect(isValidInviteCodeFormat('123')).toBe(false);
+    expect(isValidInviteCodeFormat('abcd')).toBe(false);
+    expect(isValidInviteCodeFormat('')).toBe(false);
   });
 
-  it('validates login form fields with email and password', () => {
+  it('validates login form fields with identifier (Nomor HP / Username) and password', () => {
     expect(
       validateAuthForm('login', {
+        identifier: '   ',
+        kodeUndangan: '',
         namaWarung: '',
-        email: '   ',
         nomorWa: '',
         password: '',
         confirmPassword: '',
       }),
     ).toEqual({
-      email: 'Email wajib diisi.',
+      identifier: 'Nomor HP atau username wajib diisi.',
       password: 'Password wajib diisi.',
     });
 
     expect(
       validateAuthForm('login', {
+        identifier: '081298765432',
+        kodeUndangan: '',
         namaWarung: '',
-        email: 'salah-format',
-        nomorWa: '',
-        password: 'abc',
-        confirmPassword: '',
-      }),
-    ).toEqual({
-      email: 'Format email tidak valid.',
-    });
-
-    expect(
-      validateAuthForm('login', {
-        namaWarung: '',
-        email: 'warung@email.com',
         nomorWa: '',
         password: 'rahasia',
         confirmPassword: '',
       }),
     ).toEqual({});
+
+    expect(
+      validateAuthForm('login', {
+        identifier: 'admin',
+        kodeUndangan: '',
+        namaWarung: '',
+        nomorWa: '',
+        password: 'password-admin',
+        confirmPassword: '',
+      }),
+    ).toEqual({});
   });
 
-  it('validates register form including nama warung, email, nomor WA, and min 6 char password', () => {
+  it('validates register form including invite code, nama warung, non-dummy nomor WA, and min 6 char password', () => {
     expect(
       validateAuthForm('register', {
+        identifier: '',
+        kodeUndangan: '12',
         namaWarung: 'A',
-        email: 'warung@email.com',
-        nomorWa: '123',
+        nomorWa: '081111111111',
         password: '12345',
         confirmPassword: '',
       }),
     ).toEqual({
+      kodeUndangan: 'Kode undangan harus tepat 4 angka.',
       namaWarung: 'Nama warung minimal 2 karakter.',
-      nomorWa: 'Format nomor WhatsApp tidak valid (9–15 digit, diawali 08 atau 62).',
+      nomorWa: 'Nomor HP tidak valid atau terdeteksi sebagai nomor contoh/palsu.',
       password: 'Password minimal 6 karakter.',
       confirmPassword: 'Konfirmasi password wajib diisi.',
     });
 
     expect(
       validateAuthForm('register', {
+        identifier: '',
+        kodeUndangan: '4829',
         namaWarung: 'Warung Maju',
-        email: 'warung@email.com',
         nomorWa: '081234567890',
         password: 'password123',
         confirmPassword: 'password124',
       }),
     ).toEqual({
+      nomorWa: 'Nomor HP tidak valid atau terdeteksi sebagai nomor contoh/palsu.',
       confirmPassword: 'Konfirmasi password tidak cocok.',
     });
 
     expect(
       validateAuthForm('register', {
+        identifier: '',
+        kodeUndangan: '4829',
         namaWarung: 'Warung Maju',
-        email: 'warung@email.com',
-        nomorWa: '0812-3456-7890',
+        nomorWa: '0813-4928-1740',
         password: 'password123',
         confirmPassword: 'password123',
       }),
@@ -108,15 +115,15 @@ describe('Auth API Client', () => {
     });
 
     await expect(
-      loginAccount({ email: 'warung@email.com', password: 'password123' }),
+      loginAccount({ identifier: '081287654391', password: 'password123' }),
     ).rejects.toThrow('Koneksi internet diperlukan untuk melanjutkan.');
   });
 
-  it('calls /api/auth-register (GET & POST) and propagates error codes on pending login', async () => {
+  it('calls /api/auth-register (GET & POST) and propagates error codes', async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ allowSelfRegister: true, queueFull: false }), {
+        new Response(JSON.stringify({ allowSelfRegister: true, quotaFull: false }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         }),
@@ -124,9 +131,15 @@ describe('Auth API Client', () => {
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
-            status: 'pending',
-            email: 'warung@email.com',
-            message: 'Pendaftaran diterima.',
+            role: 'warung',
+            warung: {
+              idWarung: 'w-1',
+              namaWarung: 'Warung 1',
+              nomorWa: '6281287654391',
+              isActive: true,
+              accountStatus: 'active',
+            },
+            message: 'Akun warung berhasil dibuat dan langsung aktif.',
           }),
           { status: 201, headers: { 'Content-Type': 'application/json' } },
         ),
@@ -134,25 +147,26 @@ describe('Auth API Client', () => {
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
-            error: 'Akun Anda masih menunggu konfirmasi Admin.',
-            code: 'account_pending',
+            error: 'Kode undangan tidak ditemukan atau tidak valid.',
+            code: 'invalid_invite_code',
           }),
-          { status: 403, headers: { 'Content-Type': 'application/json' } },
+          { status: 400, headers: { 'Content-Type': 'application/json' } },
         ),
       );
 
     vi.stubGlobal('fetch', fetchMock);
 
     const status = await fetchRegisterStatus();
-    expect(status).toEqual({ allowSelfRegister: true, queueFull: false });
+    expect(status).toEqual({ allowSelfRegister: true, quotaFull: false });
 
     const reg = await registerWarung({
+      kodeUndangan: '4829',
       namaWarung: 'Warung 1',
-      email: 'warung@email.com',
-      nomorWa: '081234567890',
+      nomorWa: '6281287654391',
       password: 'password123',
     });
-    expect(reg.status).toBe('pending');
+    expect(reg.role).toBe('warung');
+    expect(reg.warung.accountStatus).toBe('active');
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
       '/api/auth-register',
@@ -160,14 +174,18 @@ describe('Auth API Client', () => {
     );
 
     try {
-      await loginAccount({ email: 'warung@email.com', password: 'password123' });
+      await registerWarung({
+        kodeUndangan: '9998',
+        namaWarung: 'Warung 2',
+        nomorWa: '6281287654392',
+        password: 'password123',
+      });
       expect.unreachable('Should throw AuthApiError');
     } catch (err) {
       expect(err).toBeInstanceOf(AuthApiError);
       const apiErr = err as AuthApiError;
-      expect(apiErr.status).toBe(403);
-      expect(apiErr.code).toBe('account_pending');
-      expect(apiErr.message).toBe('Akun Anda masih menunggu konfirmasi Admin.');
+      expect(apiErr.status).toBe(400);
+      expect(apiErr.code).toBe('invalid_invite_code');
     }
   });
 });

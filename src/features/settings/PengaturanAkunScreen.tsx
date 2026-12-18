@@ -111,8 +111,6 @@ export function PengaturanAkunScreen({
   const { showToast } = useToast();
 
   const [namaWarung, setNamaWarung] = useState(session.namaWarung);
-  const [email, setEmail] = useState(session.email ?? '');
-  const [ulangiEmail, setUlangiEmail] = useState('');
   const [nomorWa, setNomorWa] = useState(session.nomorWa ?? '');
   const [passwordSaatIni, setPasswordSaatIni] = useState('');
   const [formErrors, setFormErrors] = useState<ProfilWarungFormErrors>({});
@@ -125,19 +123,16 @@ export function PengaturanAkunScreen({
 
   useEffect(() => {
     setNamaWarung(session.namaWarung);
-    setEmail(session.email ?? '');
     setNomorWa(session.nomorWa ?? '');
-    setUlangiEmail('');
     setPasswordSaatIni('');
-  }, [session.namaWarung, session.email, session.nomorWa]);
+  }, [session.namaWarung, session.nomorWa]);
 
   const currentProfil = {
     namaWarung: session.namaWarung,
-    email: session.email ?? '',
     nomorWa: session.nomorWa ?? '',
   };
 
-  const changes = detectProfilChanges({ namaWarung, email, nomorWa }, currentProfil);
+  const changes = detectProfilChanges({ namaWarung, nomorWa }, currentProfil);
 
   const clearFieldError = (field: keyof ProfilWarungFormErrors) => {
     if (formErrors[field]) {
@@ -206,7 +201,7 @@ export function PengaturanAkunScreen({
     }
 
     const validationErrors = validateProfilWarungForm(
-      { namaWarung, email, ulangiEmail, nomorWa, passwordSaatIni },
+      { namaWarung, nomorWa, passwordSaatIni },
       currentProfil,
     );
     setFormErrors(validationErrors);
@@ -216,7 +211,7 @@ export function PengaturanAkunScreen({
     }
 
     if (changes.requiresPassword && !isOnline) {
-      setServerError('Mengubah email atau nomor WhatsApp memerlukan koneksi internet aktif.');
+      setServerError('Mengubah nomor HP / WhatsApp memerlukan koneksi internet aktif.');
       return;
     }
 
@@ -226,9 +221,6 @@ export function PengaturanAkunScreen({
       const payload: AuthMePatchRequest = {};
       if (changes.namaChanged) {
         payload.namaWarung = trimmedNama;
-      }
-      if (changes.emailChanged) {
-        payload.email = email.trim().toLowerCase();
       }
       if (changes.waChanged) {
         const trimmedWa = nomorWa.trim();
@@ -247,16 +239,14 @@ export function PengaturanAkunScreen({
           await onSessionUpdated({
             ...session,
             namaWarung: response.warung.namaWarung,
-            email: response.warung.email,
             nomorWa: response.warung.nomorWa,
             isActive: response.warung.isActive,
             accountStatus: response.warung.accountStatus,
           });
-          setUlangiEmail('');
           setPasswordSaatIni('');
           showToast({
-            message: changes.emailChanged
-              ? 'Profil & email diperbarui · sesi perangkat lain diputus'
+            message: changes.waChanged
+              ? 'Profil & nomor HP diperbarui · sesi perangkat lain diputus'
               : 'Profil warung berhasil diperbarui',
             tone: 'success',
           });
@@ -276,7 +266,7 @@ export function PengaturanAkunScreen({
             setServerError(
               err instanceof Error
                 ? err.message
-                : 'Gagal memperbarui email/nomor WhatsApp. Coba lagi saat koneksi stabil.',
+                : 'Gagal memperbarui nomor HP / WhatsApp. Coba lagi saat koneksi stabil.',
             );
             return;
           }
@@ -301,7 +291,7 @@ export function PengaturanAkunScreen({
         validAdminWa,
         buatTeksWaBantuanAdmin({
           namaWarung: session.namaWarung,
-          email: session.email,
+          nomorWa: session.nomorWa,
         }),
       )
     : null;
@@ -359,38 +349,7 @@ export function PengaturanAkunScreen({
             />
 
             <ClayInput
-              label="Email"
-              type="email"
-              inputMode="email"
-              placeholder="Masukkan email akun"
-              value={email}
-              error={formErrors.email}
-              disabled={isSavingProfil}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                clearFieldError('email');
-                clearFieldError('ulangiEmail');
-              }}
-            />
-
-            {changes.emailChanged ? (
-              <ClayInput
-                label="Ulangi Email Baru"
-                type="email"
-                inputMode="email"
-                placeholder="Ketik ulang email baru"
-                value={ulangiEmail}
-                error={formErrors.ulangiEmail}
-                disabled={isSavingProfil}
-                onChange={(e) => {
-                  setUlangiEmail(e.target.value);
-                  clearFieldError('ulangiEmail');
-                }}
-              />
-            ) : null}
-
-            <ClayInput
-              label="Nomor WhatsApp"
+              label="Nomor HP / WhatsApp"
               type="tel"
               inputMode="tel"
               placeholder="0812xxxxxxxx"
@@ -417,7 +376,7 @@ export function PengaturanAkunScreen({
                     style={{ color: 'var(--debt)' }}
                   >
                     <WifiOff className="w-3.5 h-3.5 shrink-0" />
-                    <span>Mengubah email atau nomor WA membutuhkan internet aktif.</span>
+                    <span>Mengubah nomor HP / WhatsApp membutuhkan internet aktif.</span>
                   </div>
                 ) : null}
 
@@ -426,11 +385,7 @@ export function PengaturanAkunScreen({
                   label="Password Saat Ini"
                   placeholder="Konfirmasi dengan password Anda"
                   autoComplete="current-password"
-                  helperText={
-                    changes.emailChanged
-                      ? 'Perubahan email otomatis memutus sesi di perangkat lain.'
-                      : 'Verifikasi keamanan sebelum menyimpan nomor WhatsApp.'
-                  }
+                  helperText="Perubahan nomor HP otomatis memutus sesi di perangkat lain."
                   value={passwordSaatIni}
                   error={formErrors.passwordSaatIni}
                   disabled={isSavingProfil || !isOnline}

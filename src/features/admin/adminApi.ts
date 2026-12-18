@@ -1,9 +1,14 @@
 import type {
   AdminAccountsListResponse,
+  AdminCreateInviteRequest,
+  AdminCreateInviteResponse,
   AdminCreateWarungRequest,
   AdminCreateWarungResponse,
+  AdminDeleteInviteRequest,
+  AdminDeleteInviteResponse,
   AdminDeleteWarungRequest,
   AdminDeleteWarungResponse,
+  AdminInvitesListResponse,
   AdminPurgeProofsRequest,
   AdminPurgeProofsResponse,
   AdminStorageOverview,
@@ -103,6 +108,22 @@ export async function purgeOldProofs(
   payload: AdminPurgeProofsRequest,
 ): Promise<AdminPurgeProofsResponse> {
   return requestAdminJson<AdminPurgeProofsResponse>('/api/admin-storage', 'POST', payload);
+}
+
+export async function fetchAdminInvites(): Promise<AdminInvitesListResponse> {
+  return requestAdminJson<AdminInvitesListResponse>('/api/admin-invites', 'GET');
+}
+
+export async function createAdminInvite(
+  payload: AdminCreateInviteRequest,
+): Promise<AdminCreateInviteResponse> {
+  return requestAdminJson<AdminCreateInviteResponse>('/api/admin-invites', 'POST', payload);
+}
+
+export async function deleteAdminInvite(
+  payload: AdminDeleteInviteRequest,
+): Promise<AdminDeleteInviteResponse> {
+  return requestAdminJson<AdminDeleteInviteResponse>('/api/admin-invites', 'DELETE', payload);
 }
 
 export function formatStorageBytes(bytes: number): string {

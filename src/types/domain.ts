@@ -22,7 +22,6 @@ export interface WarungSession {
   role?: 'warung';
   idWarung: string;
   namaWarung: string;
-  email?: string;
   nomorWa?: string;
   isActive?: boolean;
   accountStatus?: WarungAccountStatus;
@@ -31,7 +30,7 @@ export interface WarungSession {
 
 export interface AdminSession {
   role: 'admin';
-  email: string;
+  username: string;
   loggedInAt: string;
 }
 

@@ -1,13 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 import {
-  getAdminCredentials,
   hashSecret,
-  normalizeEmail,
   normalizeNamaWarung,
   requireSession,
   resolveSessionVersion,
-  toEmailKey,
   toNamaWarungKey,
 } from './_lib/auth.js';
 import { getFirestoreDb } from './_lib/firebase.js';
@@ -31,12 +28,12 @@ import {
   type WarungDoc,
 } from './_lib/validation.js';
 import {
-  WarungEmailConflictError,
   WarungNotFoundError,
+  WarungPhoneConflictError,
   createWarungAccountAtomic,
-  releaseWarungEmailLock,
+  releaseWarungPhoneLock,
   updateWarungAccountAtomic,
-} from './_lib/warungEmails.js';
+} from './_lib/warungPhones.js';
 
 async function deleteSubcollectionDocs(
   db: Firestore,
@@ -65,8 +62,8 @@ async function deleteSubcollectionDocs(
 
 /**
  * GET /api/admin-accounts — Daftar akun warung beserta statistik pemakaian.
- * POST /api/admin-accounts — Tambah akun warung baru (cek batas maxWarungAccounts).
- * PATCH /api/admin-accounts — Edit nama/email/status aktif/kuota/reset password (+ naikkan sessionVersion).
+ * POST /api/admin-accounts — Tambah akun warung baru dengan Nomor HP + Password (cek batas maxWarungAccounts).
+ * PATCH /api/admin-accounts — Edit nama/nomor HP/status aktif/kuota/reset password (+ naikkan sessionVersion).
  * DELETE /api/admin-accounts — Hapus akun warung permanen beserta seluruh subkoleksi pelanggan & transaksi.
  */
 export default {
@@ -142,14 +139,9 @@ export default {
           );
         }
 
-        const email = normalizeEmail(parsed.data.email);
-        const adminCreds = getAdminCredentials();
-        if (adminCreds && email === adminCreds.email) {
-          return errorResponse('Email ini dicadangkan untuk akun Admin.', 409);
-        }
-
         const idWarung = randomUUID();
         const namaWarung = normalizeNamaWarung(parsed.data.namaWarung);
+        const nomorWa = parsed.data.nomorWa;
         const now = new Date().toISOString();
         const passwordHash = await hashSecret(parsed.data.password);
         const quotaOverride = normalizeQuotaOverride(parsed.data.quotaOverride);
@@ -157,9 +149,8 @@ export default {
         const docData: WarungDoc = {
           namaWarung,
           namaWarungKey: toNamaWarungKey(namaWarung),
-          email,
-          emailKey: toEmailKey(email),
-          ...(parsed.data.nomorWa ? { nomorWa: parsed.data.nomorWa } : {}),
+          nomorWa,
+          phoneKey: nomorWa,
           passwordHash,
           isActive: parsed.data.isActive,
           accountStatus: parsed.data.isActive ? 'active' : 'disabled',
@@ -173,7 +164,7 @@ export default {
         try {
           await createWarungAccountAtomic(db, { idWarung, docData });
         } catch (err) {
-          if (err instanceof WarungEmailConflictError) {
+          if (err instanceof WarungPhoneConflictError) {
             return errorResponse(err.message, 409);
           }
           throw err;
@@ -189,7 +180,7 @@ export default {
           return parsed.response;
         }
 
-        const { idWarung, action, namaWarung, email, nomorWa, isActive, passwordBaru, quotaOverride } =
+        const { idWarung, action, namaWarung, nomorWa, isActive, passwordBaru, quotaOverride } =
           parsed.data;
         const warungRef = db.collection('warung').doc(idWarung);
         const existingSnap = await warungRef.get();
@@ -208,22 +199,15 @@ export default {
           updates.namaWarungKey = toNamaWarungKey(normalized);
         }
 
-        if (nomorWa !== undefined) {
-          updates.nomorWa = nomorWa ?? '';
-        }
+        const currentPhoneKey =
+          typeof currentData.phoneKey === 'string' && currentData.phoneKey
+            ? currentData.phoneKey
+            : typeof currentData.nomorWa === 'string'
+              ? currentData.nomorWa
+              : '';
+        const isChangingPhone = nomorWa !== undefined && nomorWa !== currentPhoneKey;
 
-        let nextEmail: string | undefined;
-        let nextEmailKey: string | undefined;
-        if (email !== undefined) {
-          nextEmail = normalizeEmail(email);
-          const adminCreds = getAdminCredentials();
-          if (adminCreds && nextEmail === adminCreds.email) {
-            return errorResponse('Email ini dicadangkan untuk akun Admin.', 409);
-          }
-          nextEmailKey = toEmailKey(nextEmail);
-        }
-
-        let shouldBumpSession = false;
+        let shouldBumpSession = isChangingPhone;
         if (action === 'approve') {
           updates.isActive = true;
           updates.accountStatus = 'active';
@@ -256,8 +240,7 @@ export default {
         try {
           updatedDoc = await updateWarungAccountAtomic(db, {
             idWarung,
-            nextEmail,
-            nextEmailKey,
+            ...(isChangingPhone ? { nextNomorWa: nomorWa, nextPhoneKey: nomorWa } : {}),
             updates,
             updatedAt,
           });
@@ -265,7 +248,7 @@ export default {
           if (err instanceof WarungNotFoundError) {
             return errorResponse(err.message, 404);
           }
-          if (err instanceof WarungEmailConflictError) {
+          if (err instanceof WarungPhoneConflictError) {
             return errorResponse(err.message, 409);
           }
           throw err;
@@ -295,7 +278,7 @@ export default {
             deleteSubcollectionDocs(db, ref.collection('pelanggan')),
             deleteSubcollectionDocs(db, ref.collection('transaksi')),
           ]);
-          await releaseWarungEmailLock(db, doc.id, warungData.emailKey);
+          await releaseWarungPhoneLock(db, doc.id, warungData.phoneKey ?? warungData.nomorWa);
           await ref.delete();
           deletedCount += 1;
         }
@@ -322,7 +305,7 @@ export default {
         deleteSubcollectionDocs(db, warungRef.collection('transaksi')),
       ]);
 
-      await releaseWarungEmailLock(db, idWarung, warungData.emailKey);
+      await releaseWarungPhoneLock(db, idWarung, warungData.phoneKey ?? warungData.nomorWa);
       await warungRef.delete();
 
       return jsonResponse(
