@@ -1,17 +1,27 @@
-import { randomInt } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { SignJWT, jwtVerify, type JWTPayload } from 'jose';
 
 export const SESSION_COOKIE_NAME = 'kasbonin_session';
 export const DEFAULT_SESSION_VERSION = 1;
-const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 hari
-const RECOVERY_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const WARUNG_SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 hari (sliding session)
+export const ADMIN_SESSION_MAX_AGE_SECONDS = 60 * 60 * 24; // 24 jam ketat (non-sliding)
 
-export interface SessionPayload extends JWTPayload {
+export interface WarungSessionPayload extends JWTPayload {
+  role: 'warung';
   idWarung: string;
   namaWarung: string;
-  sessionVersion?: number;
+  email: string;
+  sessionVersion: number;
 }
+
+export interface AdminSessionPayload extends JWTPayload {
+  role: 'admin';
+  email: string;
+  adminFingerprint: string;
+}
+
+export type SessionPayload = WarungSessionPayload | AdminSessionPayload;
 
 export function resolveSessionVersion(value: unknown): number {
   if (typeof value === 'number' && Number.isInteger(value) && value >= 1) {
@@ -21,7 +31,7 @@ export function resolveSessionVersion(value: unknown): number {
 }
 
 export function isSessionVersionValid(
-  session: SessionPayload,
+  session: WarungSessionPayload,
   warungData: { sessionVersion?: unknown },
 ): boolean {
   return (
@@ -46,30 +56,75 @@ export function toNamaWarungKey(nama: string): string {
   return nama.trim().toLowerCase();
 }
 
-export function normalizeRecoveryCode(code: string): string {
-  return code.trim().toUpperCase();
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
 }
 
-/**
- * Menghasilkan kode pemulihan 3 blok format WRG-XXXX-XXXX
- * (4 digit angka acak + 4 karakter alfanumerik non-ambigu).
- */
-export function generateRecoveryCode(): string {
-  let digits = '';
-  for (let i = 0; i < 4; i += 1) {
-    digits += randomInt(0, 10).toString();
-  }
-
-  let suffix = '';
-  for (let i = 0; i < 4; i += 1) {
-    suffix += RECOVERY_ALPHA[randomInt(0, RECOVERY_ALPHA.length)];
-  }
-
-  return `WRG-${digits}-${suffix}`;
+export function toEmailKey(email: string): string {
+  return normalizeEmail(email);
 }
 
-export function isValidRecoveryCode(code: string): boolean {
-  return /^WRG-\d{4}-[A-Z0-9]{4}$/.test(normalizeRecoveryCode(code));
+function sha256Buffer(value: string): Buffer {
+  return createHash('sha256').update(value, 'utf8').digest();
+}
+
+function timingSafeStringEqual(a: string, b: string): boolean {
+  return timingSafeEqual(sha256Buffer(a), sha256Buffer(b));
+}
+
+export function getAdminCredentials(): {
+  email: string;
+  password: string;
+  fingerprint: string;
+} | null {
+  const rawEmail = process.env.ADMIN_EMAIL;
+  const rawPassword = process.env.ADMIN_PASSWORD;
+  if (!rawEmail || !rawPassword) {
+    return null;
+  }
+
+  const email = normalizeEmail(rawEmail);
+  if (!email || rawPassword.length < 8) {
+    return null;
+  }
+
+  const fingerprint = createHash('sha256')
+    .update(`${email}:${rawPassword}`, 'utf8')
+    .digest('hex')
+    .slice(0, 16);
+
+  return { email, password: rawPassword, fingerprint };
+}
+
+export function verifyAdminCredentials(
+  email: string,
+  password: string,
+): { email: string; fingerprint: string } | null {
+  const configured = getAdminCredentials();
+  if (!configured) {
+    return null;
+  }
+
+  const normalizedInputEmail = normalizeEmail(email);
+  const emailMatches = timingSafeStringEqual(normalizedInputEmail, configured.email);
+  const passwordMatches = timingSafeStringEqual(password, configured.password);
+
+  if (!emailMatches || !passwordMatches) {
+    return null;
+  }
+
+  return {
+    email: configured.email,
+    fingerprint: configured.fingerprint,
+  };
+}
+
+export function isAdminFingerprintValid(fingerprint: string): boolean {
+  const configured = getAdminCredentials();
+  if (!configured || !fingerprint) {
+    return false;
+  }
+  return timingSafeStringEqual(fingerprint, configured.fingerprint);
 }
 
 export async function hashSecret(plain: string): Promise<string> {
@@ -80,19 +135,37 @@ export async function verifySecret(plain: string, hash: string): Promise<boolean
   return bcrypt.compare(plain, hash);
 }
 
-export async function signSessionToken(payload: {
+export async function signWarungSessionToken(payload: {
   idWarung: string;
   namaWarung: string;
+  email: string;
   sessionVersion?: number;
 }): Promise<string> {
   return new SignJWT({
+    role: 'warung',
     idWarung: payload.idWarung,
     namaWarung: payload.namaWarung,
+    email: normalizeEmail(payload.email),
     sessionVersion: resolveSessionVersion(payload.sessionVersion),
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime(`${SESSION_MAX_AGE_SECONDS}s`)
+    .setExpirationTime(`${WARUNG_SESSION_MAX_AGE_SECONDS}s`)
+    .sign(getJwtSecret());
+}
+
+export async function signAdminSessionToken(payload: {
+  email: string;
+  adminFingerprint: string;
+}): Promise<string> {
+  return new SignJWT({
+    role: 'admin',
+    email: normalizeEmail(payload.email),
+    adminFingerprint: payload.adminFingerprint,
+  })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime(`${ADMIN_SESSION_MAX_AGE_SECONDS}s`)
     .sign(getJwtSecret());
 }
 
@@ -107,10 +180,34 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
 
   try {
     const { payload } = await jwtVerify(token, secret);
-    if (typeof payload.idWarung !== 'string' || typeof payload.namaWarung !== 'string') {
-      return null;
+
+    if (payload.role === 'admin') {
+      if (
+        typeof payload.email !== 'string' ||
+        typeof payload.adminFingerprint !== 'string' ||
+        !isAdminFingerprintValid(payload.adminFingerprint)
+      ) {
+        return null;
+      }
+      return payload as AdminSessionPayload;
     }
-    return payload as SessionPayload;
+
+    if (
+      (payload.role === 'warung' || payload.role === undefined) &&
+      typeof payload.idWarung === 'string' &&
+      typeof payload.namaWarung === 'string'
+    ) {
+      return {
+        ...payload,
+        role: 'warung',
+        idWarung: payload.idWarung,
+        namaWarung: payload.namaWarung,
+        email: typeof payload.email === 'string' ? payload.email : '',
+        sessionVersion: resolveSessionVersion(payload.sessionVersion),
+      } as WarungSessionPayload;
+    }
+
+    return null;
   } catch {
     return null;
   }
@@ -155,6 +252,22 @@ export async function requireSession(req: Request): Promise<SessionPayload | nul
   return verifySessionToken(token);
 }
 
+export async function requireAdminSession(req: Request): Promise<AdminSessionPayload | null> {
+  const session = await requireSession(req);
+  if (!session || session.role !== 'admin') {
+    return null;
+  }
+  return session;
+}
+
+export async function requireWarungSession(req: Request): Promise<WarungSessionPayload | null> {
+  const session = await requireSession(req);
+  if (!session || session.role !== 'warung') {
+    return null;
+  }
+  return session;
+}
+
 function isHostedVercelEnv(): boolean {
   return (
     process.env.VERCEL_ENV === 'production' ||
@@ -181,9 +294,13 @@ function isSecureRequest(req?: Request): boolean {
   return isHostedVercelEnv() || process.env.NODE_ENV === 'production';
 }
 
-export function buildSessionCookie(token: string, req?: Request): string {
+export function buildSessionCookie(
+  token: string,
+  req?: Request,
+  maxAgeSeconds = WARUNG_SESSION_MAX_AGE_SECONDS,
+): string {
   const securePart = isSecureRequest(req) ? '; Secure' : '';
-  return `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${SESSION_MAX_AGE_SECONDS}${securePart}`;
+  return `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${maxAgeSeconds}${securePart}`;
 }
 
 export function buildClearSessionCookie(req?: Request): string {

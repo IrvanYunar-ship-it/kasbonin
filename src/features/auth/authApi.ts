@@ -1,18 +1,49 @@
 import { copyTextToClipboard, downloadBlobFile } from '../../services/browserExport';
 import type {
   ApiErrorResponse,
-  AuthLoginRequest,
-  AuthLoginResponse,
   AuthLogoutResponse,
   AuthPasswordRequest,
   AuthPasswordResponse,
-  AuthRecoveryCodeRequest,
-  AuthRecoveryCodeResponse,
-  AuthRegisterRequest,
-  AuthRegisterResponse,
-  AuthResetRequest,
-  AuthResetResponse,
+  WarungProfile,
 } from '../../types/api';
+
+// TODO(Batch 3 / Poin 7): Hapus tipe & helper legacy ini saat AuthScreen direfactor ke Email + Password.
+interface LegacyAuthLoginRequest {
+  namaWarung: string;
+  password: string;
+}
+
+interface LegacyAuthLoginResponse {
+  warung: WarungProfile;
+}
+
+interface LegacyAuthRegisterRequest {
+  namaWarung: string;
+  password: string;
+}
+
+interface LegacyAuthRegisterResponse {
+  warung: WarungProfile;
+  recoveryCode: string;
+}
+
+interface LegacyAuthResetRequest {
+  namaWarung: string;
+  recoveryCode: string;
+  passwordBaru: string;
+}
+
+interface LegacyAuthResetResponse {
+  ok: boolean;
+}
+
+interface LegacyAuthRecoveryCodeRequest {
+  password: string;
+}
+
+interface LegacyAuthRecoveryCodeResponse {
+  recoveryCode: string;
+}
 
 export class AuthApiError extends Error {
   readonly status: number;
@@ -60,16 +91,16 @@ async function postAuthJson<TRes>(url: string, body?: unknown): Promise<TRes> {
   return data as TRes;
 }
 
-export async function loginWarung(payload: AuthLoginRequest): Promise<AuthLoginResponse> {
-  return postAuthJson<AuthLoginResponse>('/api/auth-login', payload);
+export async function loginWarung(payload: LegacyAuthLoginRequest): Promise<LegacyAuthLoginResponse> {
+  return postAuthJson<LegacyAuthLoginResponse>('/api/auth-login', payload);
 }
 
-export async function registerWarung(payload: AuthRegisterRequest): Promise<AuthRegisterResponse> {
-  return postAuthJson<AuthRegisterResponse>('/api/auth-register', payload);
+export async function registerWarung(payload: LegacyAuthRegisterRequest): Promise<LegacyAuthRegisterResponse> {
+  return postAuthJson<LegacyAuthRegisterResponse>('/api/auth-register', payload);
 }
 
-export async function resetPasswordWarung(payload: AuthResetRequest): Promise<AuthResetResponse> {
-  return postAuthJson<AuthResetResponse>('/api/auth-reset', payload);
+export async function resetPasswordWarung(payload: LegacyAuthResetRequest): Promise<LegacyAuthResetResponse> {
+  return postAuthJson<LegacyAuthResetResponse>('/api/auth-reset', payload);
 }
 
 export async function logoutWarung(): Promise<AuthLogoutResponse> {
@@ -83,9 +114,9 @@ export async function updatePasswordWarung(
 }
 
 export async function regenerateRecoveryCode(
-  payload: AuthRecoveryCodeRequest,
-): Promise<AuthRecoveryCodeResponse> {
-  return postAuthJson<AuthRecoveryCodeResponse>('/api/auth-recovery-code', payload);
+  payload: LegacyAuthRecoveryCodeRequest,
+): Promise<LegacyAuthRecoveryCodeResponse> {
+  return postAuthJson<LegacyAuthRecoveryCodeResponse>('/api/auth-recovery-code', payload);
 }
 
 export async function copyRecoveryCodeToClipboard(code: string): Promise<boolean> {

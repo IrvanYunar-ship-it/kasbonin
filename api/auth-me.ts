@@ -1,11 +1,12 @@
 import {
+  WARUNG_SESSION_MAX_AGE_SECONDS,
   buildClearSessionCookie,
   buildSessionCookie,
   isSessionVersionValid,
   normalizeNamaWarung,
   requireSession,
   resolveSessionVersion,
-  signSessionToken,
+  signWarungSessionToken,
   toNamaWarungKey,
 } from './_lib/auth.js';
 import { getFirestoreDb } from './_lib/firebase.js';
@@ -17,14 +18,9 @@ import {
   methodNotAllowedResponse,
 } from './_lib/http.js';
 import { authMePatchSchema, parseJsonBody, toWarungProfile, type WarungDoc } from './_lib/validation.js';
-import {
-  WarungNameConflictError,
-  WarungNotFoundError,
-  renameWarungAtomic,
-} from './_lib/warungNames.js';
 
 /**
- * GET /api/auth-me — Cek sesi aktif warung.
+ * GET /api/auth-me — Cek sesi aktif (Admin 24 jam ketat atau Warung sliding 7 hari).
  * PATCH /api/auth-me — Ubah nama warung yang sedang login.
  */
 export default {
@@ -36,6 +32,22 @@ export default {
     const session = await requireSession(req);
     if (!session) {
       return errorResponse('Sesi tidak aktif. Silakan masuk kembali.', 401);
+    }
+
+    if (session.role === 'admin') {
+      if (req.method === 'PATCH') {
+        return errorResponse('Profil Admin tidak dapat diubah dari endpoint ini.', 403);
+      }
+      return jsonResponse(
+        {
+          role: 'admin',
+          admin: {
+            role: 'admin',
+            email: session.email,
+          },
+        },
+        { status: 200 },
+      );
     }
 
     try {
@@ -61,8 +73,27 @@ export default {
         );
       }
 
+      if (data.isActive === false) {
+        return jsonWithCookie(
+          { error: 'Akun warung Anda sedang dinonaktifkan. Hubungi Admin Kasbonin.' },
+          buildClearSessionCookie(req),
+          403,
+        );
+      }
+
       if (req.method === 'GET') {
-        return jsonResponse({ warung: toWarungProfile(doc.id, data) }, { status: 200 });
+        const warung = toWarungProfile(doc.id, data);
+        const refreshedToken = await signWarungSessionToken({
+          idWarung: warung.idWarung,
+          namaWarung: warung.namaWarung,
+          email: warung.email ?? session.email,
+          sessionVersion: resolveSessionVersion(data.sessionVersion),
+        });
+        return jsonWithCookie(
+          { role: 'warung', warung },
+          buildSessionCookie(refreshedToken, req, WARUNG_SESSION_MAX_AGE_SECONDS),
+          200,
+        );
       }
 
       const parsed = await parseJsonBody(req, authMePatchSchema);
@@ -74,34 +105,26 @@ export default {
       const nextKey = toNamaWarungKey(nextNama);
       const updatedAt = new Date().toISOString();
 
-      let updatedData: Partial<WarungDoc>;
-      try {
-        updatedData = await renameWarungAtomic(db, {
-          idWarung: doc.id,
-          nextNama,
-          nextKey,
-          updatedAt,
-        });
-      } catch (err) {
-        if (err instanceof WarungNotFoundError) {
-          return jsonWithCookie(
-            { error: err.message },
-            buildClearSessionCookie(req),
-            401,
-          );
-        }
-        if (err instanceof WarungNameConflictError) {
-          return errorResponse(err.message, 409);
-        }
-        throw err;
-      }
+      await warungRef.update({
+        namaWarung: nextNama,
+        namaWarungKey: nextKey,
+        updatedAt,
+      });
 
-      const token = await signSessionToken({
+      const updatedData: Partial<WarungDoc> = {
+        ...data,
+        namaWarung: nextNama,
+        namaWarungKey: nextKey,
+        updatedAt,
+      };
+
+      const token = await signWarungSessionToken({
         idWarung: doc.id,
         namaWarung: nextNama,
+        email: typeof data.email === 'string' ? data.email : session.email,
         sessionVersion: resolveSessionVersion(updatedData.sessionVersion),
       });
-      const cookie = buildSessionCookie(token, req);
+      const cookie = buildSessionCookie(token, req, WARUNG_SESSION_MAX_AGE_SECONDS);
 
       return jsonWithCookie(
         {

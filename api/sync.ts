@@ -1,21 +1,27 @@
 import {
+  WARUNG_SESSION_MAX_AGE_SECONDS,
   buildClearSessionCookie,
   buildSessionCookie,
   isSessionVersionValid,
   normalizeNamaWarung,
   requireSession,
   resolveSessionVersion,
-  signSessionToken,
+  signWarungSessionToken,
   toNamaWarungKey,
 } from './_lib/auth.js';
 import { getFirestoreDb } from './_lib/firebase.js';
 import {
   errorResponse,
   handleUnexpectedError,
-  jsonResponse,
   jsonWithCookie,
   methodNotAllowedResponse,
 } from './_lib/http.js';
+import {
+  estimateDocumentBytes,
+  getStorageQuotaConfig,
+  normalizeQuotaOverride,
+  resolveEffectiveWarungQuota,
+} from './_lib/storageQuota.js';
 import {
   parseJsonBody,
   pelangganUpsertPayloadSchema,
@@ -26,14 +32,17 @@ import {
   type CloudPelanggan,
   type CloudTransaksi,
   type CloudTransaksiItem,
+  type DendaSkema,
   type SyncFailedItem,
   type WarungDoc,
 } from './_lib/validation.js';
-import {
-  WarungNameConflictError,
-  WarungNotFoundError,
-  renameWarungAtomic,
-} from './_lib/warungNames.js';
+
+function sanitizeDendaSkema(value: unknown): DendaSkema | undefined {
+  if (value === 'sekali' || value === 'harian' || value === 'bulanan') {
+    return value;
+  }
+  return undefined;
+}
 
 function mapDocToCloudPelanggan(
   docId: string,
@@ -42,12 +51,23 @@ function mapDocToCloudPelanggan(
 ): CloudPelanggan {
   const createdAt = typeof raw.createdAt === 'string' ? raw.createdAt : '';
   const updatedAt = typeof raw.updatedAt === 'string' ? raw.updatedAt : createdAt;
+  const dendaSkema = sanitizeDendaSkema(raw.dendaSkema);
 
   return {
     idPelanggan: typeof raw.idPelanggan === 'string' && raw.idPelanggan ? raw.idPelanggan : docId,
     idWarung,
     nama: typeof raw.nama === 'string' ? raw.nama : '',
     catatan: typeof raw.catatan === 'string' ? raw.catatan : '',
+    ...(typeof raw.nomorWa === 'string' && raw.nomorWa ? { nomorWa: raw.nomorWa } : {}),
+    ...(typeof raw.jatuhTempo === 'string' && raw.jatuhTempo ? { jatuhTempo: raw.jatuhTempo } : {}),
+    ...(typeof raw.dendaNominal === 'number' && Number.isFinite(raw.dendaNominal)
+      ? { dendaNominal: raw.dendaNominal }
+      : {}),
+    ...(dendaSkema ? { dendaSkema } : {}),
+    ...(typeof raw.dendaKeterangan === 'string' && raw.dendaKeterangan
+      ? { dendaKeterangan: raw.dendaKeterangan }
+      : {}),
+    ...(typeof raw.dendaDibebaskan === 'boolean' ? { dendaDibebaskan: raw.dendaDibebaskan } : {}),
     totalUtang: typeof raw.totalUtang === 'number' ? raw.totalUtang : 0,
     totalBayar: typeof raw.totalBayar === 'number' ? raw.totalBayar : 0,
     sisaUtang: typeof raw.sisaUtang === 'number' ? raw.sisaUtang : 0,
@@ -91,6 +111,13 @@ function mapDocToCloudTransaksi(
     nominal: typeof raw.nominal === 'number' ? raw.nominal : 0,
     catatanBarang: typeof raw.catatanBarang === 'string' ? raw.catatanBarang : '',
     ...(items ? { items } : {}),
+    ...(typeof raw.buktiBayarDataUrl === 'string' && raw.buktiBayarDataUrl
+      ? { buktiBayarDataUrl: raw.buktiBayarDataUrl }
+      : {}),
+    ...(typeof raw.buktiBayarSizeBytes === 'number' && Number.isFinite(raw.buktiBayarSizeBytes)
+      ? { buktiBayarSizeBytes: raw.buktiBayarSizeBytes }
+      : {}),
+    ...(typeof raw.isDenda === 'boolean' ? { isDenda: raw.isDenda } : {}),
     tanggal: typeof raw.tanggal === 'string' ? raw.tanggal : createdAt,
     createdAt,
     updatedAt,
@@ -98,8 +125,8 @@ function mapDocToCloudTransaksi(
 }
 
 /**
- * GET /api/sync — Pull data awal pelanggan & transaksi milik warung.
- * POST /api/sync — Sinkronisasi idempoten antrean offline ke Cloud Firestore.
+ * GET /api/sync — Pull data awal pelanggan & transaksi milik warung (+ perpanjang sliding session 7 hari).
+ * POST /api/sync — Sinkronisasi idempoten antrean offline ke Cloud Firestore dengan penegakan kuota penyimpanan.
  */
 export default {
   async fetch(req: Request): Promise<Response> {
@@ -110,6 +137,10 @@ export default {
     const session = await requireSession(req);
     if (!session) {
       return errorResponse('Sesi tidak aktif. Silakan masuk kembali.', 401);
+    }
+
+    if (session.role !== 'warung') {
+      return errorResponse('Sesi Admin tidak dapat menggunakan endpoint sinkronisasi warung.', 403);
     }
 
     try {
@@ -135,6 +166,17 @@ export default {
         );
       }
 
+      if (warungData.isActive === false) {
+        return jsonWithCookie(
+          { error: 'Akun warung Anda sedang dinonaktifkan. Hubungi Admin Kasbonin.' },
+          buildClearSessionCookie(req),
+          403,
+        );
+      }
+
+      const warungEmail = typeof warungData.email === 'string' ? warungData.email : session.email;
+      const latestSessionVersion = resolveSessionVersion(warungData.sessionVersion);
+
       if (req.method === 'GET') {
         const [pelangganSnap, transaksiSnap] = await Promise.all([
           warungRef.collection('pelanggan').get(),
@@ -148,14 +190,23 @@ export default {
           mapDocToCloudTransaksi(doc.id, session.idWarung, doc.data() as Record<string, unknown>),
         );
 
-        return jsonResponse(
+        const refreshedToken = await signWarungSessionToken({
+          idWarung: session.idWarung,
+          namaWarung:
+            typeof warungData.namaWarung === 'string' ? warungData.namaWarung : session.namaWarung,
+          email: warungEmail,
+          sessionVersion: latestSessionVersion,
+        });
+
+        return jsonWithCookie(
           {
             warung: toWarungProfile(warungDoc.id, warungData),
             pelanggan,
             transaksi,
             syncedAt: new Date().toISOString(),
           },
-          { status: 200 },
+          buildSessionCookie(refreshedToken, req, WARUNG_SESSION_MAX_AGE_SECONDS),
+          200,
         );
       }
 
@@ -168,13 +219,52 @@ export default {
       const failedIds: number[] = [];
       const failedItems: SyncFailedItem[] = [];
       let updatedNamaWarung: string | null = null;
-      let latestSessionVersion = resolveSessionVersion(warungData.sessionVersion);
 
       const recordFailure = (itemId: number | undefined, failure: Omit<SyncFailedItem, 'id'>) => {
         if (itemId === undefined) return;
         failedIds.push(itemId);
         failedItems.push({ id: itemId, ...failure });
       };
+
+      // Muat status kuota warung saat ada upsert pelanggan/transaksi
+      const hasDataUpsert = parsed.data.items.some(
+        (item) =>
+          item.action === 'upsert' &&
+          (item.entityType === 'pelanggan' || item.entityType === 'transaksi'),
+      );
+
+      const existingPelangganBytes = new Map<string, number>();
+      const existingTransaksiMeta = new Map<string, { bytes: number; hasProof: boolean }>();
+      let currentEstimatedBytes = estimateDocumentBytes(warungData as Record<string, unknown>);
+      let currentBuktiCount = 0;
+
+      const quotaConfig = hasDataUpsert ? await getStorageQuotaConfig(db) : null;
+      const effectiveQuota = quotaConfig
+        ? resolveEffectiveWarungQuota(quotaConfig, normalizeQuotaOverride(warungData.quotaOverride))
+        : null;
+
+      if (hasDataUpsert) {
+        const [pelangganSnap, transaksiSnap] = await Promise.all([
+          warungRef.collection('pelanggan').get(),
+          warungRef.collection('transaksi').get(),
+        ]);
+
+        for (const doc of pelangganSnap.docs) {
+          const bytes = estimateDocumentBytes(doc.data() as Record<string, unknown>);
+          existingPelangganBytes.set(doc.id, bytes);
+          currentEstimatedBytes += bytes;
+        }
+
+        for (const doc of transaksiSnap.docs) {
+          const data = doc.data() as Record<string, unknown>;
+          const bytes = estimateDocumentBytes(data);
+          const hasProof =
+            typeof data.buktiBayarDataUrl === 'string' && data.buktiBayarDataUrl.length > 0;
+          existingTransaksiMeta.set(doc.id, { bytes, hasProof });
+          currentEstimatedBytes += bytes;
+          if (hasProof) currentBuktiCount += 1;
+        }
+      }
 
       type BatchWriteOp =
         | {
@@ -229,6 +319,11 @@ export default {
         if (item.entityType === 'pelanggan') {
           const pelangganDocRef = warungRef.collection('pelanggan').doc(item.entityId);
           if (item.action === 'delete') {
+            const prevBytes = existingPelangganBytes.get(item.entityId);
+            if (prevBytes !== undefined) {
+              existingPelangganBytes.delete(item.entityId);
+              currentEstimatedBytes = Math.max(0, currentEstimatedBytes - prevBytes);
+            }
             pendingBatchOps.push({
               kind: 'delete',
               queueId: item.id,
@@ -242,12 +337,40 @@ export default {
                 idPelanggan: item.entityId,
                 idWarung: session.idWarung,
               };
-              pendingBatchOps.push({
-                kind: 'set',
-                queueId: item.id,
-                ref: pelangganDocRef,
-                data: cloudRecord,
-              });
+              const nextBytes = estimateDocumentBytes(
+                cloudRecord as unknown as Record<string, unknown>,
+              );
+              const prevBytes = existingPelangganBytes.get(item.entityId);
+              const isNewPelanggan = prevBytes === undefined;
+              const projectedBytes = currentEstimatedBytes - (prevBytes ?? 0) + nextBytes;
+
+              if (
+                effectiveQuota &&
+                isNewPelanggan &&
+                existingPelangganBytes.size + 1 > effectiveQuota.maxPelanggan
+              ) {
+                recordFailure(item.id, {
+                  reason: 'quota_exceeded',
+                  message: `Kuota pelanggan maksimal (${effectiveQuota.maxPelanggan}) telah tercapai. Hubungi Admin Kasbonin.`,
+                  permanent: false,
+                });
+              } else if (effectiveQuota && projectedBytes > effectiveQuota.maxStorageBytes) {
+                recordFailure(item.id, {
+                  reason: 'quota_exceeded',
+                  message: 'Kuota penyimpanan warung penuh. Hubungi Admin Kasbonin.',
+                  permanent: false,
+                });
+              } else {
+                existingPelangganBytes.set(item.entityId, nextBytes);
+                currentEstimatedBytes = projectedBytes;
+                pendingBatchOps.push({
+                  kind: 'set',
+                  queueId: item.id,
+                  ref: pelangganDocRef,
+                  data: cloudRecord,
+                  merge: false,
+                });
+              }
             } else {
               recordFailure(item.id, {
                 reason: 'invalid_payload',
@@ -259,6 +382,14 @@ export default {
         } else if (item.entityType === 'transaksi') {
           const transaksiDocRef = warungRef.collection('transaksi').doc(item.entityId);
           if (item.action === 'delete') {
+            const prevMeta = existingTransaksiMeta.get(item.entityId);
+            if (prevMeta) {
+              existingTransaksiMeta.delete(item.entityId);
+              currentEstimatedBytes = Math.max(0, currentEstimatedBytes - prevMeta.bytes);
+              if (prevMeta.hasProof) {
+                currentBuktiCount = Math.max(0, currentBuktiCount - 1);
+              }
+            }
             pendingBatchOps.push({
               kind: 'delete',
               queueId: item.id,
@@ -268,21 +399,67 @@ export default {
             const payloadResult = transaksiUpsertPayloadSchema.safeParse(item.payload);
             if (payloadResult.success) {
               const { items: rawItems, ...restPayload } = payloadResult.data;
-              const cleanItems =
-                rawItems && rawItems.length > 0 ? rawItems : undefined;
+              const cleanItems = rawItems && rawItems.length > 0 ? rawItems : undefined;
               const cloudRecord: CloudTransaksi = {
                 ...restPayload,
                 ...(cleanItems ? { items: cleanItems } : {}),
                 idTransaksi: item.entityId,
                 idWarung: session.idWarung,
               };
-              pendingBatchOps.push({
-                kind: 'set',
-                queueId: item.id,
-                ref: transaksiDocRef,
-                data: cloudRecord,
-                merge: false,
-              });
+
+              const nextBytes = estimateDocumentBytes(
+                cloudRecord as unknown as Record<string, unknown>,
+              );
+              const nextHasProof = Boolean(
+                cloudRecord.buktiBayarDataUrl && cloudRecord.buktiBayarDataUrl.length > 0,
+              );
+              const prevMeta = existingTransaksiMeta.get(item.entityId);
+              const isNewTransaksi = prevMeta === undefined;
+              const projectedBytes = currentEstimatedBytes - (prevMeta?.bytes ?? 0) + nextBytes;
+              const projectedBuktiCount =
+                currentBuktiCount - (prevMeta?.hasProof ? 1 : 0) + (nextHasProof ? 1 : 0);
+
+              if (
+                effectiveQuota &&
+                isNewTransaksi &&
+                existingTransaksiMeta.size + 1 > effectiveQuota.maxTransaksi
+              ) {
+                recordFailure(item.id, {
+                  reason: 'quota_exceeded',
+                  message: `Kuota transaksi maksimal (${effectiveQuota.maxTransaksi}) telah tercapai. Hubungi Admin Kasbonin.`,
+                  permanent: false,
+                });
+              } else if (
+                effectiveQuota &&
+                nextHasProof &&
+                projectedBuktiCount > effectiveQuota.maxBuktiBayar
+              ) {
+                recordFailure(item.id, {
+                  reason: 'quota_exceeded',
+                  message: `Kuota foto bukti pembayaran maksimal (${effectiveQuota.maxBuktiBayar}) telah tercapai.`,
+                  permanent: false,
+                });
+              } else if (effectiveQuota && projectedBytes > effectiveQuota.maxStorageBytes) {
+                recordFailure(item.id, {
+                  reason: 'quota_exceeded',
+                  message: 'Kuota penyimpanan warung penuh. Hubungi Admin Kasbonin.',
+                  permanent: false,
+                });
+              } else {
+                existingTransaksiMeta.set(item.entityId, {
+                  bytes: nextBytes,
+                  hasProof: nextHasProof,
+                });
+                currentEstimatedBytes = projectedBytes;
+                currentBuktiCount = projectedBuktiCount;
+                pendingBatchOps.push({
+                  kind: 'set',
+                  queueId: item.id,
+                  ref: transaksiDocRef,
+                  data: cloudRecord,
+                  merge: false,
+                });
+              }
             } else {
               recordFailure(item.id, {
                 reason: 'invalid_payload',
@@ -314,46 +491,24 @@ export default {
                 const nextKey = toNamaWarungKey(nextNama);
                 const updatedAt = payloadResult.data.updatedAt ?? new Date().toISOString();
 
-                const updatedDoc = await renameWarungAtomic(db, {
-                  idWarung: session.idWarung,
-                  nextNama,
-                  nextKey,
+                await warungRef.update({
+                  namaWarung: nextNama,
+                  namaWarungKey: nextKey,
                   updatedAt,
                 });
                 updatedNamaWarung = nextNama;
-                latestSessionVersion = resolveSessionVersion(updatedDoc.sessionVersion);
               }
             }
           } catch (itemError) {
-            if (itemError instanceof WarungNameConflictError) {
-              const candidateNama =
-                typeof item.payload?.namaWarung === 'string'
-                  ? item.payload.namaWarung.trim()
-                  : '';
-              failureInfo = {
-                reason: 'warung_name_conflict',
-                message: candidateNama
-                  ? `Nama warung "${candidateNama}" sudah digunakan akun lain.`
-                  : itemError.message,
-                permanent: true,
-              };
-            } else if (itemError instanceof WarungNotFoundError) {
-              return jsonWithCookie(
-                { error: itemError.message },
-                buildClearSessionCookie(req),
-                401,
-              );
-            } else {
-              console.error('[kasbonin-api] Sync warung item error:', {
-                entityId: item.entityId,
-                error: itemError,
-              });
-              failureInfo = {
-                reason: 'server_error',
-                message: 'Gagal menyinkronkan nama warung ke server.',
-                permanent: false,
-              };
-            }
+            console.error('[kasbonin-api] Sync warung item error:', {
+              entityId: item.entityId,
+              error: itemError,
+            });
+            failureInfo = {
+              reason: 'server_error',
+              message: 'Gagal menyinkronkan nama warung ke server.',
+              permanent: false,
+            };
           }
 
           if (failureInfo === null) {
@@ -378,16 +533,19 @@ export default {
         syncedAt: new Date().toISOString(),
       };
 
-      if (updatedNamaWarung !== null) {
-        const refreshedToken = await signSessionToken({
-          idWarung: session.idWarung,
-          namaWarung: updatedNamaWarung,
-          sessionVersion: latestSessionVersion,
-        });
-        return jsonWithCookie(responseBody, buildSessionCookie(refreshedToken, req), 200);
-      }
-
-      return jsonResponse(responseBody, { status: 200 });
+      const refreshedToken = await signWarungSessionToken({
+        idWarung: session.idWarung,
+        namaWarung:
+          updatedNamaWarung ??
+          (typeof warungData.namaWarung === 'string' ? warungData.namaWarung : session.namaWarung),
+        email: warungEmail,
+        sessionVersion: latestSessionVersion,
+      });
+      return jsonWithCookie(
+        responseBody,
+        buildSessionCookie(refreshedToken, req, WARUNG_SESSION_MAX_AGE_SECONDS),
+        200,
+      );
     } catch (error) {
       return handleUnexpectedError(error, 'Gagal menyinkronkan data warung.');
     }

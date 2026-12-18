@@ -1,11 +1,12 @@
 import {
+  WARUNG_SESSION_MAX_AGE_SECONDS,
   buildClearSessionCookie,
   buildSessionCookie,
   hashSecret,
   isSessionVersionValid,
   requireSession,
   resolveSessionVersion,
-  signSessionToken,
+  signWarungSessionToken,
   verifySecret,
 } from './_lib/auth.js';
 import { getFirestoreDb } from './_lib/firebase.js';
@@ -18,7 +19,7 @@ import {
 import { authPasswordSchema, parseJsonBody, type WarungDoc } from './_lib/validation.js';
 
 /**
- * POST /api/auth-password — Verifikasi password lama & simpan hash password baru (wajib online).
+ * POST /api/auth-password — Verifikasi password lama & simpan hash password baru (khusus Warung, wajib online).
  */
 export default {
   async fetch(req: Request): Promise<Response> {
@@ -29,6 +30,13 @@ export default {
     const session = await requireSession(req);
     if (!session) {
       return errorResponse('Sesi tidak aktif. Silakan masuk kembali.', 401);
+    }
+
+    if (session.role !== 'warung') {
+      return errorResponse(
+        'Password Admin hanya dapat diubah melalui pengaturan environment server.',
+        403,
+      );
     }
 
     const parsed = await parseJsonBody(req, authPasswordSchema);
@@ -58,6 +66,14 @@ export default {
         );
       }
 
+      if (data.isActive === false) {
+        return jsonWithCookie(
+          { error: 'Akun warung Anda sedang dinonaktifkan. Hubungi Admin Kasbonin.' },
+          buildClearSessionCookie(req),
+          403,
+        );
+      }
+
       if (!data.passwordHash || !(await verifySecret(parsed.data.passwordLama, data.passwordHash))) {
         return errorResponse('Password lama tidak sesuai.', 400);
       }
@@ -72,12 +88,17 @@ export default {
         updatedAt,
       });
 
-      const refreshedToken = await signSessionToken({
+      const refreshedToken = await signWarungSessionToken({
         idWarung: doc.id,
         namaWarung: typeof data.namaWarung === 'string' ? data.namaWarung : session.namaWarung,
+        email: typeof data.email === 'string' ? data.email : session.email,
         sessionVersion: nextSessionVersion,
       });
-      return jsonWithCookie({ ok: true }, buildSessionCookie(refreshedToken, req), 200);
+      return jsonWithCookie(
+        { ok: true },
+        buildSessionCookie(refreshedToken, req, WARUNG_SESSION_MAX_AGE_SECONDS),
+        200,
+      );
     } catch (error) {
       return handleUnexpectedError(error, 'Gagal memperbarui password.');
     }

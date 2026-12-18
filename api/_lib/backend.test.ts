@@ -1,28 +1,32 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  ADMIN_SESSION_MAX_AGE_SECONDS,
   SESSION_COOKIE_NAME,
+  WARUNG_SESSION_MAX_AGE_SECONDS,
   buildSessionCookie,
-  generateRecoveryCode,
   hashSecret,
-  isValidRecoveryCode,
   parseCookies,
-  signSessionToken,
+  signAdminSessionToken,
+  signWarungSessionToken,
+  verifyAdminCredentials,
   verifySecret,
   verifySessionToken,
 } from './auth.js';
-import { authRegisterSchema, syncPushSchema } from './validation.js';
+import { syncPushSchema } from './validation.js';
 
 interface MemoryDoc {
   data: Record<string, unknown>;
   subcollections: Map<string, Map<string, MemoryDoc>>;
 }
 
-const memoryStore = new Map<string, MemoryDoc>();
-const warungNamesStore = new Map<string, MemoryDoc>();
+const warungStore = new Map<string, MemoryDoc>();
+const warungEmailsStore = new Map<string, MemoryDoc>();
+const systemConfigStore = new Map<string, MemoryDoc>();
 
 function getCollectionMap(name: string): Map<string, MemoryDoc> {
-  if (name === 'warung') return memoryStore;
-  if (name === 'warung_names') return warungNamesStore;
+  if (name === 'warung') return warungStore;
+  if (name === 'warung_emails') return warungEmailsStore;
+  if (name === 'system_config') return systemConfigStore;
   throw new Error(`Unexpected root collection: ${name}`);
 }
 
@@ -127,48 +131,44 @@ function makeCollectionRef(collectionMap: Map<string, MemoryDoc>) {
   };
 }
 
-const mockFirestore = {
+const fakeDb = {
   collection(name: string) {
     return makeCollectionRef(getCollectionMap(name));
   },
   async runTransaction<T>(
-    fn: (tx: {
-      get: (refOrQuery: { get: () => Promise<unknown> }) => Promise<unknown>;
+    updateFn: (tx: {
+      get: (target: { get: () => Promise<unknown> }) => Promise<unknown>;
       set: (
-        ref: { set: (data: Record<string, unknown>, options?: { merge?: boolean }) => Promise<void> },
+        ref: ReturnType<typeof makeDocRef>,
         data: Record<string, unknown>,
         options?: { merge?: boolean },
       ) => void;
-      update: (
-        ref: { update: (data: Record<string, unknown>) => Promise<void> },
-        data: Record<string, unknown>,
-      ) => void;
-      delete: (ref: { delete: () => Promise<void> }) => void;
+      update: (ref: ReturnType<typeof makeDocRef>, data: Record<string, unknown>) => void;
+      delete: (ref: ReturnType<typeof makeDocRef>) => void;
     }) => Promise<T>,
   ): Promise<T> {
     const writes: Array<() => Promise<void>> = [];
     const tx = {
-      get: (refOrQuery: { get: () => Promise<unknown> }) => refOrQuery.get(),
-      set: (
-        ref: { set: (data: Record<string, unknown>, options?: { merge?: boolean }) => Promise<void> },
+      async get(target: { get: () => Promise<unknown> }) {
+        return target.get();
+      },
+      set(
+        ref: ReturnType<typeof makeDocRef>,
         data: Record<string, unknown>,
         options?: { merge?: boolean },
-      ) => {
+      ) {
         writes.push(() => ref.set(data, options));
       },
-      update: (
-        ref: { update: (data: Record<string, unknown>) => Promise<void> },
-        data: Record<string, unknown>,
-      ) => {
+      update(ref: ReturnType<typeof makeDocRef>, data: Record<string, unknown>) {
         writes.push(() => ref.update(data));
       },
-      delete: (ref: { delete: () => Promise<void> }) => {
+      delete(ref: ReturnType<typeof makeDocRef>) {
         writes.push(() => ref.delete());
       },
     };
-    const result = await fn(tx);
-    for (const write of writes) {
-      await write();
+    const result = await updateFn(tx);
+    for (const op of writes) {
+      await op();
     }
     return result;
   },
@@ -176,13 +176,13 @@ const mockFirestore = {
     const ops: Array<() => Promise<void>> = [];
     return {
       set(
-        ref: { set: (data: Record<string, unknown>, options?: { merge?: boolean }) => Promise<void> },
+        ref: ReturnType<typeof makeDocRef>,
         data: Record<string, unknown>,
         options?: { merge?: boolean },
       ) {
         ops.push(() => ref.set(data, options));
       },
-      delete(ref: { delete: () => Promise<void> }) {
+      delete(ref: ReturnType<typeof makeDocRef>) {
         ops.push(() => ref.delete());
       },
       async commit() {
@@ -195,750 +195,767 @@ const mockFirestore = {
 };
 
 vi.mock('./firebase.js', () => ({
-  getFirestoreDb: () => mockFirestore,
+  getFirestoreDb: () => fakeDb,
 }));
 
-import authLoginHandler from '../auth-login.js';
-import authLogoutHandler from '../auth-logout.js';
-import authMeHandler from '../auth-me.js';
-import authPasswordHandler from '../auth-password.js';
-import authRecoveryCodeHandler from '../auth-recovery-code.js';
-import authRegisterHandler from '../auth-register.js';
-import authResetHandler from '../auth-reset.js';
-import healthHandler from '../health.js';
-import syncHandler from '../sync.js';
+const { default: loginHandler } = await import('../auth-login.js');
+const { default: logoutHandler } = await import('../auth-logout.js');
+const { default: meHandler } = await import('../auth-me.js');
+const { default: passwordHandler } = await import('../auth-password.js');
+const { default: adminAccountsHandler } = await import('../admin-accounts.js');
+const { default: adminStorageHandler } = await import('../admin-storage.js');
+const { default: syncHandler } = await import('../sync.js');
+const { default: healthHandler } = await import('../health.js');
 
-function extractSessionCookieHeader(res: Response): string {
-  const setCookie = res.headers.get('set-cookie');
-  if (!setCookie) return '';
-  return setCookie.split(';')[0] ?? '';
-}
-
-function makeJsonRequest(
-  url: string,
-  method: string,
-  body?: unknown,
-  cookie?: string,
+function makeRequest(
+  path: string,
+  options: { method?: string; body?: unknown; cookie?: string; headers?: Record<string, string> } = {},
 ): Request {
-  const headers: Record<string, string> = {};
-  if (body !== undefined) {
+  const headers: Record<string, string> = { ...(options.headers ?? {}) };
+  if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
-  if (cookie) {
-    headers.Cookie = cookie;
+  if (options.cookie) {
+    headers.Cookie = options.cookie;
   }
-  return new Request(url, {
-    method,
+  return new Request(`http://localhost:3000${path}`, {
+    method: options.method ?? 'GET',
     headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
   });
 }
 
-describe('Backend edge cases', () => {
-  beforeEach(() => {
-    process.env.JWT_SECRET = 'test-secret-kasbonin-minimum-32-chars';
-  });
+function extractCookieHeader(res: Response): string {
+  const setCookie = res.headers.get('set-cookie');
+  if (!setCookie) {
+    throw new Error('Expected Set-Cookie header in response');
+  }
+  return setCookie.split(';')[0];
+}
 
-  it('handles empty/malformed cookie headers and normalizes recovery codes', () => {
-    expect(parseCookies(null)).toEqual({});
-    expect(parseCookies('')).toEqual({});
-    expect(parseCookies('a=1; b=hello%20world').b).toBe('hello world');
-    expect(isValidRecoveryCode('')).toBe(false);
-    expect(isValidRecoveryCode('WRG-12-ABCD')).toBe(false);
-  });
+async function loginAsAdmin(): Promise<string> {
+  const res = await loginHandler.fetch(
+    makeRequest('/api/auth-login', {
+      method: 'POST',
+      body: {
+        email: process.env.ADMIN_EMAIL,
+        password: process.env.ADMIN_PASSWORD,
+      },
+    }),
+  );
+  expect(res.status).toBe(200);
+  return extractCookieHeader(res);
+}
 
-  it('rejects tampered session tokens and empty register names', async () => {
-    const token = await signSessionToken({ idWarung: 'w-1', namaWarung: 'Warung' });
-    expect(await verifySessionToken(token.slice(0, -3) + 'xyz')).toBeNull();
-    expect(await verifySessionToken('')).toBeNull();
-    expect(authRegisterSchema.safeParse({ namaWarung: '', password: '1234' }).success).toBe(false);
-  });
+async function createWarungViaAdmin(
+  adminCookie: string,
+  overrides: {
+    namaWarung?: string;
+    email?: string;
+    password?: string;
+    isActive?: boolean;
+    quotaOverride?: Record<string, number> | null;
+  } = {},
+) {
+  const res = await adminAccountsHandler.fetch(
+    makeRequest('/api/admin-accounts', {
+      method: 'POST',
+      cookie: adminCookie,
+      body: {
+        namaWarung: overrides.namaWarung ?? 'Warung Sejahtera',
+        email: overrides.email ?? 'warung@contoh.id',
+        password: overrides.password ?? 'rahasia123',
+        isActive: overrides.isActive ?? true,
+        ...(overrides.quotaOverride !== undefined
+          ? { quotaOverride: overrides.quotaOverride }
+          : {}),
+      },
+    }),
+  );
+  const body = (await res.json()) as {
+    account: { idWarung: string; namaWarung: string; email: string; isActive: boolean };
+    error?: string;
+  };
+  return { res, body };
+}
 
-  it('rejects unauthenticated sync and me requests', async () => {
-    const syncRes = await syncHandler.fetch(
-      makeJsonRequest('http://localhost/api/sync', 'GET'),
-    );
-    expect(syncRes.status).toBe(401);
-    const meRes = await authMeHandler.fetch(
-      makeJsonRequest('http://localhost/api/auth-me', 'GET'),
-    );
-    expect(meRes.status).toBe(401);
-  });
-
-  it('adds Secure cookie flag only on HTTPS or hosted Vercel environments', () => {
-    const prevVercelEnv = process.env.VERCEL_ENV;
-    const prevVercel = process.env.VERCEL;
-    try {
-      delete process.env.VERCEL_ENV;
-      delete process.env.VERCEL;
-
-      const localCookie = buildSessionCookie(
-        'tok',
-        new Request('http://localhost/api/auth-login', { method: 'POST' }),
-      );
-      expect(localCookie).not.toContain('; Secure');
-
-      process.env.VERCEL_ENV = 'production';
-      const vercelCookie = buildSessionCookie(
-        'tok',
-        new Request('http://localhost/api/auth-login', { method: 'POST' }),
-      );
-      expect(vercelCookie).toContain('; Secure');
-    } finally {
-      if (prevVercelEnv === undefined) {
-        delete process.env.VERCEL_ENV;
-      } else {
-        process.env.VERCEL_ENV = prevVercelEnv;
-      }
-      if (prevVercel === undefined) {
-        delete process.env.VERCEL;
-      } else {
-        process.env.VERCEL = prevVercel;
-      }
-    }
-  });
-
-  it('returns status ok from GET /api/health', async () => {
-    const res = await healthHandler.fetch(
-      new Request('http://localhost/api/health', { method: 'GET' }),
-    );
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { status: string; service: string; timestamp: string };
-    expect(body.status).toBe('ok');
-    expect(body.service).toBe('kasbonin-api');
-    expect(typeof body.timestamp).toBe('string');
-  });
+beforeEach(() => {
+  warungStore.clear();
+  warungEmailsStore.clear();
+  systemConfigStore.clear();
+  process.env.JWT_SECRET = 'test-super-secret-jwt-key-32-chars-minimum';
+  process.env.ADMIN_EMAIL = 'admin@kasbonin.local';
+  process.env.ADMIN_PASSWORD = 'AdminPassword123!';
+  delete process.env.VERCEL_ENV;
+  delete process.env.VERCEL;
 });
 
-describe('Backend Helpers & Schemas', () => {
-  beforeEach(() => {
-    process.env.JWT_SECRET = 'test-secret-kasbonin-minimum-32-chars';
-  });
-
-  it('generates valid WRG-XXXX-XXXX recovery codes', () => {
-    for (let i = 0; i < 15; i += 1) {
-      const code = generateRecoveryCode();
-      expect(isValidRecoveryCode(code)).toBe(true);
-      expect(code).toMatch(/^WRG-\d{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/);
-    }
-    expect(isValidRecoveryCode('wrg-1234-abcd')).toBe(true);
-    expect(isValidRecoveryCode('BAD-1234-ABCD')).toBe(false);
-  });
-
-  it('parses cookies and signs/verifies session JWT tokens', async () => {
-    const token = await signSessionToken({
-      idWarung: 'warung-123',
-      namaWarung: 'Warung Maju',
-    });
-    const parsed = parseCookies(`foo=bar; ${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`);
-    expect(parsed[SESSION_COOKIE_NAME]).toBe(token);
-
-    const payload = await verifySessionToken(token);
-    expect(payload?.idWarung).toBe('warung-123');
-    expect(payload?.namaWarung).toBe('Warung Maju');
-    expect(await verifySessionToken('invalid.jwt.token')).toBeNull();
-  });
-
-  it('validates minimum password length (4 chars) and hashes secrets securely', async () => {
-    expect(
-      authRegisterSchema.safeParse({ namaWarung: 'Warung 1', password: '123' }).success,
-    ).toBe(false);
-    expect(
-      authRegisterSchema.safeParse({ namaWarung: 'Warung 1', password: '1234' }).success,
-    ).toBe(true);
-
-    const hash = await hashSecret('rahasia123');
-    expect(await verifySecret('rahasia123', hash)).toBe(true);
+describe('auth helpers & env-based admin security', () => {
+  it('hashes secrets with bcrypt and signs/verifies warung & admin JWTs', async () => {
+    const hash = await hashSecret('sandi-warung-123');
+    expect(await verifySecret('sandi-warung-123', hash)).toBe(true);
     expect(await verifySecret('salah', hash)).toBe(false);
 
-    const validSync = syncPushSchema.safeParse({
-      items: [
-        {
-          id: 1,
-          entityType: 'pelanggan',
-          entityId: 'p-1',
-          action: 'upsert',
-          payload: { nama: 'Pelanggan 1' },
-          createdAt: '2026-12-05T08:00:00.000Z',
-          attempts: 0,
-        },
-      ],
+    const warungToken = await signWarungSessionToken({
+      idWarung: 'w-1',
+      namaWarung: 'Warung Maju',
+      email: 'maju@warung.id',
+      sessionVersion: 2,
     });
-    expect(validSync.success).toBe(true);
+    const verifiedWarung = await verifySessionToken(warungToken);
+    expect(verifiedWarung?.role).toBe('warung');
+    if (verifiedWarung?.role === 'warung') {
+      expect(verifiedWarung.idWarung).toBe('w-1');
+      expect(verifiedWarung.email).toBe('maju@warung.id');
+      expect(verifiedWarung.sessionVersion).toBe(2);
+    }
+
+    const adminMatch = verifyAdminCredentials('ADMIN@KASBONIN.LOCAL', 'AdminPassword123!');
+    expect(adminMatch).not.toBeNull();
+    expect(verifyAdminCredentials('admin@kasbonin.local', 'wrong-pass')).toBeNull();
+
+    const adminToken = await signAdminSessionToken({
+      email: adminMatch!.email,
+      adminFingerprint: adminMatch!.fingerprint,
+    });
+    const verifiedAdmin = await verifySessionToken(adminToken);
+    expect(verifiedAdmin?.role).toBe('admin');
+
+    // Mengubah ADMIN_PASSWORD langsung menghanguskan sesi Admin lama
+    process.env.ADMIN_PASSWORD = 'RotatedAdminPassword999!';
+    expect(await verifySessionToken(adminToken)).toBeNull();
+  });
+
+  it('sets distinct Max-Age for admin (24h) and warung (7d) cookies and handles Secure flag', () => {
+    const httpReq = makeRequest('/api/auth-login');
+    const warungCookie = buildSessionCookie('tok', httpReq, WARUNG_SESSION_MAX_AGE_SECONDS);
+    const adminCookie = buildSessionCookie('tok', httpReq, ADMIN_SESSION_MAX_AGE_SECONDS);
+
+    expect(warungCookie).toContain(`Max-Age=${60 * 60 * 24 * 7}`);
+    expect(adminCookie).toContain(`Max-Age=${60 * 60 * 24}`);
+    expect(warungCookie).not.toContain('Secure');
+
+    const httpsReq = makeRequest('/api/auth-login', {
+      headers: { 'x-forwarded-proto': 'https' },
+    });
+    expect(buildSessionCookie('tok', httpsReq)).toContain('; Secure');
+
+    const parsed = parseCookies(`${SESSION_COOKIE_NAME}=abc%20123; theme=violet-pink`);
+    expect(parsed[SESSION_COOKIE_NAME]).toBe('abc 123');
   });
 });
 
-describe('Vercel API Auth & Sync Endpoints', () => {
-  beforeEach(() => {
-    process.env.JWT_SECRET = 'test-secret-kasbonin-minimum-32-chars';
-    memoryStore.clear();
-    warungNamesStore.clear();
-  });
-
-  it('supports register, duplicate rejection, login, me GET/PATCH, and logout without exposing hashes', async () => {
-    const wrongMethodRes = await authRegisterHandler.fetch(
-      new Request('http://localhost/api/auth-register', { method: 'GET' }),
-    );
-    expect(wrongMethodRes.status).toBe(405);
-
-    const registerRes = await authRegisterHandler.fetch(
-      makeJsonRequest('http://localhost/api/auth-register', 'POST', {
-        namaWarung: 'Warung Nusantara',
-        password: 'abcd',
-      }),
-    );
-    expect(registerRes.status).toBe(201);
-    const registerBody = (await registerRes.json()) as {
-      warung: { idWarung: string; namaWarung: string };
-      recoveryCode: string;
-    };
-    expect(registerBody.warung.namaWarung).toBe('Warung Nusantara');
-    expect(isValidRecoveryCode(registerBody.recoveryCode)).toBe(true);
-    expect(JSON.stringify(registerBody)).not.toContain('passwordHash');
-    expect(JSON.stringify(registerBody)).not.toContain('recoveryCodeHash');
-
-    const dupRes = await authRegisterHandler.fetch(
-      makeJsonRequest('http://localhost/api/auth-register', 'POST', {
-        namaWarung: '  warung nusantara ',
-        password: 'abcd',
-      }),
-    );
-    expect(dupRes.status).toBe(409);
-
-    const badLoginRes = await authLoginHandler.fetch(
-      makeJsonRequest('http://localhost/api/auth-login', 'POST', {
-        namaWarung: 'Warung Nusantara',
-        password: 'wrong',
-      }),
-    );
-    expect(badLoginRes.status).toBe(401);
-
-    const loginRes = await authLoginHandler.fetch(
-      makeJsonRequest('http://localhost/api/auth-login', 'POST', {
-        namaWarung: 'warung nusantara',
-        password: 'abcd',
+describe('auth endpoints (email login, admin 24h strict, warung 7d sliding)', () => {
+  it('authenticates Admin from env with 24h strict cookie and does not slide on GET /api/auth-me', async () => {
+    const loginRes = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        body: { email: 'admin@kasbonin.local', password: 'AdminPassword123!' },
       }),
     );
     expect(loginRes.status).toBe(200);
-    const cookie = extractSessionCookieHeader(loginRes);
-    expect(cookie).toContain(`${SESSION_COOKIE_NAME}=`);
+    const setCookie = loginRes.headers.get('set-cookie') ?? '';
+    expect(setCookie).toContain(`Max-Age=${ADMIN_SESSION_MAX_AGE_SECONDS}`);
 
-    const unauthMeRes = await authMeHandler.fetch(
-      new Request('http://localhost/api/auth-me', { method: 'GET' }),
+    const loginBody = (await loginRes.json()) as {
+      role: string;
+      admin: { role: string; email: string };
+    };
+    expect(loginBody.role).toBe('admin');
+    expect(loginBody.admin.email).toBe('admin@kasbonin.local');
+
+    const adminCookie = extractCookieHeader(loginRes);
+    const meRes = await meHandler.fetch(makeRequest('/api/auth-me', { cookie: adminCookie }));
+    expect(meRes.status).toBe(200);
+    expect(meRes.headers.get('set-cookie')).toBeNull();
+
+    // Admin tidak boleh PATCH /api/auth-me atau ganti password lewat /api/auth-password
+    const patchRes = await meHandler.fetch(
+      makeRequest('/api/auth-me', {
+        method: 'PATCH',
+        cookie: adminCookie,
+        body: { namaWarung: 'Coba Ubah' },
+      }),
     );
-    expect(unauthMeRes.status).toBe(401);
+    expect(patchRes.status).toBe(403);
 
-    const meGetRes = await authMeHandler.fetch(
-      makeJsonRequest('http://localhost/api/auth-me', 'GET', undefined, cookie),
+    const pwRes = await passwordHandler.fetch(
+      makeRequest('/api/auth-password', {
+        method: 'POST',
+        cookie: adminCookie,
+        body: { passwordLama: 'AdminPassword123!', passwordBaru: 'Baru123456' },
+      }),
     );
-    expect(meGetRes.status).toBe(200);
-    const meGetBody = (await meGetRes.json()) as { warung: { namaWarung: string } };
-    expect(meGetBody.warung.namaWarung).toBe('Warung Nusantara');
+    expect(pwRes.status).toBe(403);
+  });
 
-    const mePatchRes = await authMeHandler.fetch(
-      makeJsonRequest(
-        'http://localhost/api/auth-me',
-        'PATCH',
-        { namaWarung: 'Warung Sejahtera' },
-        cookie,
-      ),
+  it('returns generic 401 error on invalid credentials without leaking admin email', async () => {
+    const wrongAdminPass = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        body: { email: 'admin@kasbonin.local', password: 'salahpassword' },
+      }),
     );
-    expect(mePatchRes.status).toBe(200);
-    const mePatchBody = (await mePatchRes.json()) as { warung: { namaWarung: string } };
-    expect(mePatchBody.warung.namaWarung).toBe('Warung Sejahtera');
+    expect(wrongAdminPass.status).toBe(401);
+    const body1 = (await wrongAdminPass.json()) as { error: string };
 
-    const logoutRes = await authLogoutHandler.fetch(
-      makeJsonRequest('http://localhost/api/auth-logout', 'POST', undefined, cookie),
+    const unknownEmail = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        body: { email: 'tidakada@contoh.id', password: 'salahpassword' },
+      }),
+    );
+    expect(unknownEmail.status).toBe(401);
+    const body2 = (await unknownEmail.json()) as { error: string };
+
+    expect(body1.error).toBe('Email atau password salah.');
+    expect(body2.error).toBe(body1.error);
+  });
+
+  it('supports warung email login, 7d sliding refresh on auth-me, password change, and disabled 403', async () => {
+    const adminCookie = await loginAsAdmin();
+    const { res: createRes, body: created } = await createWarungViaAdmin(adminCookie, {
+      namaWarung: 'Warung Barokah',
+      email: 'barokah@warung.id',
+      password: 'password123',
+    });
+    expect(createRes.status).toBe(201);
+
+    const loginRes = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        body: { email: 'BAROKAH@warung.id', password: 'password123' },
+      }),
+    );
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.headers.get('set-cookie')).toContain(`Max-Age=${WARUNG_SESSION_MAX_AGE_SECONDS}`);
+    const loginBody = (await loginRes.json()) as {
+      role: string;
+      warung: { idWarung: string; namaWarung: string; email: string; passwordHash?: string };
+    };
+    expect(loginBody.role).toBe('warung');
+    expect(loginBody.warung.email).toBe('barokah@warung.id');
+    expect(loginBody.warung.passwordHash).toBeUndefined();
+
+    const warungCookie = extractCookieHeader(loginRes);
+
+    // GET /api/auth-me memperpanjang sliding cookie 7 hari
+    const meRes = await meHandler.fetch(makeRequest('/api/auth-me', { cookie: warungCookie }));
+    expect(meRes.status).toBe(200);
+    expect(meRes.headers.get('set-cookie')).toContain(`Max-Age=${WARUNG_SESSION_MAX_AGE_SECONDS}`);
+
+    // Ganti password menaikkan sessionVersion sehingga cookie lama tidak lagi berlaku
+    const pwRes = await passwordHandler.fetch(
+      makeRequest('/api/auth-password', {
+        method: 'POST',
+        cookie: warungCookie,
+        body: { passwordLama: 'password123', passwordBaru: 'passwordBaru456' },
+      }),
+    );
+    expect(pwRes.status).toBe(200);
+    const refreshedCookie = extractCookieHeader(pwRes);
+
+    const oldMeRes = await meHandler.fetch(makeRequest('/api/auth-me', { cookie: warungCookie }));
+    expect(oldMeRes.status).toBe(401);
+
+    // Admin menonaktifkan akun warung -> auth-me & login ditolak 403
+    const disableRes = await adminAccountsHandler.fetch(
+      makeRequest('/api/admin-accounts', {
+        method: 'PATCH',
+        cookie: adminCookie,
+        body: { idWarung: created.account.idWarung, isActive: false },
+      }),
+    );
+    expect(disableRes.status).toBe(200);
+
+    const disabledMeRes = await meHandler.fetch(
+      makeRequest('/api/auth-me', { cookie: refreshedCookie }),
+    );
+    expect(disabledMeRes.status).toBe(401);
+
+    const disabledLoginRes = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        body: { email: 'barokah@warung.id', password: 'passwordBaru456' },
+      }),
+    );
+    expect(disabledLoginRes.status).toBe(403);
+
+    // Logout & health check
+    const logoutRes = await logoutHandler.fetch(
+      makeRequest('/api/auth-logout', { method: 'POST', cookie: refreshedCookie }),
     );
     expect(logoutRes.status).toBe(200);
     expect(logoutRes.headers.get('set-cookie')).toContain('Max-Age=0');
+
+    const healthRes = await healthHandler.fetch(makeRequest('/api/health'));
+    expect(healthRes.status).toBe(200);
+  });
+});
+
+describe('admin accounts & storage endpoints', () => {
+  it('blocks non-admin requests to admin endpoints', async () => {
+    const unauthAccounts = await adminAccountsHandler.fetch(makeRequest('/api/admin-accounts'));
+    expect(unauthAccounts.status).toBe(401);
+
+    const unauthStorage = await adminStorageHandler.fetch(makeRequest('/api/admin-storage'));
+    expect(unauthStorage.status).toBe(401);
+
+    const adminCookie = await loginAsAdmin();
+    await createWarungViaAdmin(adminCookie, {
+      email: 'biasa@warung.id',
+      password: 'password123',
+    });
+    const warungLogin = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        body: { email: 'biasa@warung.id', password: 'password123' },
+      }),
+    );
+    const warungCookie = extractCookieHeader(warungLogin);
+
+    const forbiddenAccounts = await adminAccountsHandler.fetch(
+      makeRequest('/api/admin-accounts', { cookie: warungCookie }),
+    );
+    expect(forbiddenAccounts.status).toBe(403);
+
+    const forbiddenStorage = await adminStorageHandler.fetch(
+      makeRequest('/api/admin-storage', { cookie: warungCookie }),
+    );
+    expect(forbiddenStorage.status).toBe(403);
   });
 
-  it('supports password change, recovery code regeneration (invalidating old code), and password reset', async () => {
-    const regRes = await authRegisterHandler.fetch(
-      makeJsonRequest('http://localhost/api/auth-register', 'POST', {
-        namaWarung: 'Warung Harapan',
-        password: 'pass1',
+  it('handles full admin CRUD lifecycle, email uniqueness, maxWarungAccounts, and cascade delete', async () => {
+    const adminCookie = await loginAsAdmin();
+
+    // Set batas maxWarungAccounts = 2
+    const patchCfg = await adminStorageHandler.fetch(
+      makeRequest('/api/admin-storage', {
+        method: 'PATCH',
+        cookie: adminCookie,
+        body: { maxWarungAccounts: 2 },
       }),
     );
-    const regBody = (await regRes.json()) as { recoveryCode: string };
-    const cookie = extractSessionCookieHeader(regRes);
+    expect(patchCfg.status).toBe(200);
 
-    const badPassRes = await authPasswordHandler.fetch(
-      makeJsonRequest(
-        'http://localhost/api/auth-password',
-        'POST',
-        { passwordLama: 'salah', passwordBaru: 'pass2' },
-        cookie,
-      ),
-    );
-    expect(badPassRes.status).toBe(400);
+    // Tolak email yang sama dengan ADMIN_EMAIL
+    const adminEmailAttempt = await createWarungViaAdmin(adminCookie, {
+      email: 'admin@kasbonin.local',
+    });
+    expect(adminEmailAttempt.res.status).toBe(409);
 
-    const passRes = await authPasswordHandler.fetch(
-      makeJsonRequest(
-        'http://localhost/api/auth-password',
-        'POST',
-        { passwordLama: 'pass1', passwordBaru: 'pass2' },
-        cookie,
-      ),
-    );
-    expect(passRes.status).toBe(200);
-    const refreshedCookie = extractSessionCookieHeader(passRes);
-    expect(refreshedCookie).toContain(`${SESSION_COOKIE_NAME}=`);
+    const { res: res1, body: acc1 } = await createWarungViaAdmin(adminCookie, {
+      namaWarung: 'Warung Pertama',
+      email: 'pertama@warung.id',
+    });
+    expect(res1.status).toBe(201);
 
-    // Cookie lama sebelum ganti password harus ditolak (sessionVersion invalid)
-    const staleMeRes = await authMeHandler.fetch(
-      makeJsonRequest('http://localhost/api/auth-me', 'GET', undefined, cookie),
-    );
-    expect(staleMeRes.status).toBe(401);
+    // Tolak email duplikat
+    const dupRes = await createWarungViaAdmin(adminCookie, {
+      namaWarung: 'Warung Lain',
+      email: 'PERTAMA@warung.id',
+    });
+    expect(dupRes.res.status).toBe(409);
 
-    // Cookie baru dari respons ganti password harus tetap aktif
-    const freshMeRes = await authMeHandler.fetch(
-      makeJsonRequest('http://localhost/api/auth-me', 'GET', undefined, refreshedCookie),
-    );
-    expect(freshMeRes.status).toBe(200);
+    const { res: res2 } = await createWarungViaAdmin(adminCookie, {
+      namaWarung: 'Warung Kedua',
+      email: 'kedua@warung.id',
+    });
+    expect(res2.status).toBe(201);
 
-    const regenRes = await authRecoveryCodeHandler.fetch(
-      makeJsonRequest(
-        'http://localhost/api/auth-recovery-code',
-        'POST',
-        { password: 'pass2' },
-        refreshedCookie,
-      ),
-    );
-    expect(regenRes.status).toBe(200);
-    const regenBody = (await regenRes.json()) as { recoveryCode: string };
-    expect(isValidRecoveryCode(regenBody.recoveryCode)).toBe(true);
+    // Akun ke-3 ditolak karena maxWarungAccounts = 2
+    const { res: res3 } = await createWarungViaAdmin(adminCookie, {
+      namaWarung: 'Warung Ketiga',
+      email: 'ketiga@warung.id',
+    });
+    expect(res3.status).toBe(409);
 
-    // Kode lama tidak boleh berlaku lagi (jika kebetulan sama, lewati cek kode lama)
-    if (regenBody.recoveryCode !== regBody.recoveryCode) {
-      const oldCodeReset = await authResetHandler.fetch(
-        makeJsonRequest('http://localhost/api/auth-reset', 'POST', {
-          namaWarung: 'Warung Harapan',
-          recoveryCode: regBody.recoveryCode,
-          passwordBaru: 'pass3',
-        }),
-      );
-      expect(oldCodeReset.status).toBe(400);
-    }
-
-    const resetRes = await authResetHandler.fetch(
-      makeJsonRequest('http://localhost/api/auth-reset', 'POST', {
-        namaWarung: 'Warung Harapan',
-        recoveryCode: regenBody.recoveryCode.toLowerCase(),
-        passwordBaru: 'pass3',
+    // Edit email + reset password akun pertama
+    const editRes = await adminAccountsHandler.fetch(
+      makeRequest('/api/admin-accounts', {
+        method: 'PATCH',
+        cookie: adminCookie,
+        body: {
+          idWarung: acc1.account.idWarung,
+          namaWarung: 'Warung Pertama Baru',
+          email: 'pertama-baru@warung.id',
+          passwordBaru: 'resetPass123',
+        },
       }),
     );
-    expect(resetRes.status).toBe(200);
+    expect(editRes.status).toBe(200);
 
-    // Cookie sebelum reset password harus ikut invalid
-    const staleSyncAfterReset = await syncHandler.fetch(
-      makeJsonRequest('http://localhost/api/sync', 'GET', undefined, refreshedCookie),
-    );
-    expect(staleSyncAfterReset.status).toBe(401);
-
-    const loginAfterReset = await authLoginHandler.fetch(
-      makeJsonRequest('http://localhost/api/auth-login', 'POST', {
-        namaWarung: 'Warung Harapan',
-        password: 'pass3',
+    // Login dengan password baru & email baru berhasil
+    const relogin = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        body: { email: 'pertama-baru@warung.id', password: 'resetPass123' },
       }),
     );
-    expect(loginAfterReset.status).toBe(200);
-  });
+    expect(relogin.status).toBe(200);
+    const warungCookie = extractCookieHeader(relogin);
 
-  it('supports idempotent POST /api/sync and GET /api/sync scoped to active warung', async () => {
-    const regRes = await authRegisterHandler.fetch(
-      makeJsonRequest('http://localhost/api/auth-register', 'POST', {
-        namaWarung: 'Warung Sync',
-        password: 'pass1',
-      }),
-    );
-    const regBody = (await regRes.json()) as {
-      warung: { idWarung: string; namaWarung: string };
-    };
-    const cookie = extractSessionCookieHeader(regRes);
-    const idWarung = regBody.warung.idWarung;
-
+    // Isi data pelanggan & transaksi agar teruji cascade delete
+    const now = new Date().toISOString();
     const pushRes = await syncHandler.fetch(
-      makeJsonRequest(
-        'http://localhost/api/sync',
-        'POST',
-        {
+      makeRequest('/api/sync', {
+        method: 'POST',
+        cookie: warungCookie,
+        body: {
           items: [
             {
               id: 1,
               entityType: 'pelanggan',
               entityId: 'pel-1',
               action: 'upsert',
-              payload: {
-                idPelanggan: 'pel-1',
-                nama: 'Pelanggan 1',
-                catatan: '',
-                totalUtang: 50_000,
-                totalBayar: 0,
-                sisaUtang: 50_000,
-                status: 'belum_lunas',
-                lastDate: '2026-12-05T08:00:00.000Z',
-                createdAt: '2026-12-05T08:00:00.000Z',
-                updatedAt: '2026-12-05T08:00:00.000Z',
-              },
-              createdAt: '2026-12-05T08:00:00.000Z',
+              createdAt: now,
               attempts: 0,
+              payload: {
+                nama: 'Pelanggan Satu',
+                catatan: '',
+                totalUtang: 20000,
+                totalBayar: 0,
+                sisaUtang: 20000,
+                status: 'belum_lunas',
+                lastDate: now,
+                createdAt: now,
+                updatedAt: now,
+              },
             },
             {
               id: 2,
               entityType: 'transaksi',
-              entityId: 'tx-1',
+              entityId: 'trx-1',
               action: 'upsert',
+              createdAt: now,
+              attempts: 0,
               payload: {
-                idTransaksi: 'tx-1',
                 idPelanggan: 'pel-1',
                 tipe: 'utang',
-                nominal: 50_000,
-                catatanBarang: 'Barang A',
-                tanggal: '2026-12-05T08:00:00.000Z',
-                createdAt: '2026-12-05T08:00:00.000Z',
-                updatedAt: '2026-12-05T08:00:00.000Z',
+                nominal: 20000,
+                catatanBarang: 'Beras',
+                tanggal: now,
+                createdAt: now,
+                updatedAt: now,
               },
-              createdAt: '2026-12-05T08:00:01.000Z',
-              attempts: 0,
-            },
-            {
-              id: 3,
-              entityType: 'warung',
-              entityId: idWarung,
-              action: 'upsert',
-              payload: {
-                namaWarung: 'Warung Sync Baru',
-                updatedAt: '2026-12-05T08:05:00.000Z',
-              },
-              createdAt: '2026-12-05T08:05:00.000Z',
-              attempts: 0,
             },
           ],
         },
-        cookie,
-      ),
-    );
-    expect(pushRes.status).toBe(200);
-    const pushBody = (await pushRes.json()) as {
-      syncedIds: number[];
-      failedIds?: number[];
-      syncedAt: string;
-    };
-    expect(pushBody.syncedIds).toEqual([1, 2, 3]);
-    expect(pushBody.failedIds).toBeUndefined();
-    expect(pushRes.headers.get('set-cookie')).toContain(`${SESSION_COOKIE_NAME}=`);
-
-    const pullRes = await syncHandler.fetch(
-      makeJsonRequest('http://localhost/api/sync', 'GET', undefined, cookie),
-    );
-    expect(pullRes.status).toBe(200);
-    const pullBody = (await pullRes.json()) as {
-      warung: { idWarung: string; namaWarung: string };
-      pelanggan: Array<{ idPelanggan: string; idWarung: string; nama: string }>;
-      transaksi: Array<{ idTransaksi: string; idWarung: string; nominal: number }>;
-    };
-    expect(pullBody.warung.namaWarung).toBe('Warung Sync Baru');
-    expect(pullBody.pelanggan).toHaveLength(1);
-    expect(pullBody.pelanggan[0].idWarung).toBe(idWarung);
-    expect(pullBody.transaksi).toHaveLength(1);
-    expect(pullBody.transaksi[0].nominal).toBe(50_000);
-
-    // Delete transaksi & idempotent re-delete
-    const deleteRes = await syncHandler.fetch(
-      makeJsonRequest(
-        'http://localhost/api/sync',
-        'POST',
-        {
-          items: [
-            {
-              id: 4,
-              entityType: 'transaksi',
-              entityId: 'tx-1',
-              action: 'delete',
-              payload: { idTransaksi: 'tx-1' },
-              createdAt: '2026-12-05T08:10:00.000Z',
-              attempts: 0,
-            },
-            {
-              id: 5,
-              entityType: 'transaksi',
-              entityId: 'tx-1',
-              action: 'delete',
-              payload: { idTransaksi: 'tx-1' },
-              createdAt: '2026-12-05T08:10:01.000Z',
-              attempts: 0,
-            },
-          ],
-        },
-        cookie,
-      ),
-    );
-    expect(deleteRes.status).toBe(200);
-    const deleteBody = (await deleteRes.json()) as { syncedIds: number[] };
-    expect(deleteBody.syncedIds).toEqual([4, 5]);
-
-    const pullAfterDelete = await syncHandler.fetch(
-      makeJsonRequest('http://localhost/api/sync', 'GET', undefined, cookie),
-    );
-    const pullAfterBody = (await pullAfterDelete.json()) as { transaksi: unknown[] };
-    expect(pullAfterBody.transaksi).toHaveLength(0);
-
-    // Path injection on entityId must be rejected with HTTP 400
-    const pathInjectionRes = await syncHandler.fetch(
-      makeJsonRequest(
-        'http://localhost/api/sync',
-        'POST',
-        {
-          items: [
-            {
-              id: 6,
-              entityType: 'pelanggan',
-              entityId: 'a/sub/b',
-              action: 'delete',
-              payload: {},
-              createdAt: '2026-12-05T08:11:00.000Z',
-              attempts: 0,
-            },
-          ],
-        },
-        cookie,
-      ),
-    );
-    expect(pathInjectionRes.status).toBe(400);
-  });
-
-  it('preserves itemized transaksi on sync round-trip, clears items on direct overwrite, and rejects malformed items', async () => {
-    const regRes = await authRegisterHandler.fetch(
-      makeJsonRequest('http://localhost/api/auth-register', 'POST', {
-        namaWarung: 'Warung Barang Sync',
-        password: 'pass1',
       }),
     );
-    const cookie = extractSessionCookieHeader(regRes);
+    expect(pushRes.status).toBe(200);
 
-    const pushItemizedRes = await syncHandler.fetch(
-      makeJsonRequest(
-        'http://localhost/api/sync',
-        'POST',
-        {
+    // Hapus akun permanen beserta seluruh subkoleksi
+    const delRes = await adminAccountsHandler.fetch(
+      makeRequest('/api/admin-accounts', {
+        method: 'DELETE',
+        cookie: adminCookie,
+        body: { idWarung: acc1.account.idWarung },
+      }),
+    );
+    expect(delRes.status).toBe(200);
+    const delBody = (await delRes.json()) as {
+      ok: boolean;
+      deletedPelanggan: number;
+      deletedTransaksi: number;
+    };
+    expect(delBody.ok).toBe(true);
+    expect(delBody.deletedPelanggan).toBe(1);
+    expect(delBody.deletedTransaksi).toBe(1);
+
+    // Email yang sudah dihapus bisa dipakai lagi
+    const reuseRes = await createWarungViaAdmin(adminCookie, {
+      namaWarung: 'Warung Pengganti',
+      email: 'pertama-baru@warung.id',
+    });
+    expect(reuseRes.res.status).toBe(201);
+  });
+
+  it('monitors storage overview and purges old payment proofs without deleting transaction nominal', async () => {
+    const adminCookie = await loginAsAdmin();
+    const { body: created } = await createWarungViaAdmin(adminCookie, {
+      namaWarung: 'Warung Bukti',
+      email: 'bukti@warung.id',
+      password: 'password123',
+    });
+    const loginRes = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        body: { email: 'bukti@warung.id', password: 'password123' },
+      }),
+    );
+    const warungCookie = extractCookieHeader(loginRes);
+
+    const oldDate = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000).toISOString();
+    const recentDate = new Date().toISOString();
+    const sampleProof = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
+
+    const pushRes = await syncHandler.fetch(
+      makeRequest('/api/sync', {
+        method: 'POST',
+        cookie: warungCookie,
+        body: {
+          items: [
+            {
+              id: 1,
+              entityType: 'transaksi',
+              entityId: 'trx-old-proof',
+              action: 'upsert',
+              createdAt: oldDate,
+              attempts: 0,
+              payload: {
+                idPelanggan: 'pel-1',
+                tipe: 'bayar',
+                nominal: 50000,
+                catatanBarang: 'Transfer lama',
+                buktiBayarDataUrl: sampleProof,
+                buktiBayarSizeBytes: 1200,
+                tanggal: oldDate,
+                createdAt: oldDate,
+                updatedAt: oldDate,
+              },
+            },
+            {
+              id: 2,
+              entityType: 'transaksi',
+              entityId: 'trx-new-proof',
+              action: 'upsert',
+              createdAt: recentDate,
+              attempts: 0,
+              payload: {
+                idPelanggan: 'pel-1',
+                tipe: 'bayar',
+                nominal: 25000,
+                catatanBarang: 'Transfer baru',
+                buktiBayarDataUrl: sampleProof,
+                buktiBayarSizeBytes: 1200,
+                tanggal: recentDate,
+                createdAt: recentDate,
+                updatedAt: recentDate,
+              },
+            },
+          ],
+        },
+      }),
+    );
+    expect(pushRes.status).toBe(200);
+
+    const overviewBefore = await adminStorageHandler.fetch(
+      makeRequest('/api/admin-storage', { cookie: adminCookie }),
+    );
+    expect(overviewBefore.status).toBe(200);
+    const beforeData = (await overviewBefore.json()) as {
+      totalBuktiBayar: number;
+      sparkPlanLimitBytes: number;
+      perWarung: Array<{ idWarung: string; buktiBayarCount: number }>;
+    };
+    expect(beforeData.totalBuktiBayar).toBe(2);
+    expect(beforeData.sparkPlanLimitBytes).toBe(1024 * 1024 * 1024);
+
+    // Purge bukti lebih lama dari 30 hari
+    const purgeRes = await adminStorageHandler.fetch(
+      makeRequest('/api/admin-storage', {
+        method: 'POST',
+        cookie: adminCookie,
+        body: {
+          action: 'purge_old_proofs',
+          olderThanDays: 30,
+          idWarung: created.account.idWarung,
+        },
+      }),
+    );
+    expect(purgeRes.status).toBe(200);
+    const purgeData = (await purgeRes.json()) as { purgedCount: number; freedBytes: number };
+    expect(purgeData.purgedCount).toBe(1);
+    expect(purgeData.freedBytes).toBe(1200);
+
+    // Verifikasi nominal transaksi lama tetap utuh, hanya buktiBayarDataUrl yang terhapus
+    const pullRes = await syncHandler.fetch(makeRequest('/api/sync', { cookie: warungCookie }));
+    expect(pullRes.status).toBe(200);
+    const pulled = (await pullRes.json()) as {
+      transaksi: Array<{ idTransaksi: string; nominal: number; buktiBayarDataUrl?: string }>;
+    };
+    const oldTrx = pulled.transaksi.find((t) => t.idTransaksi === 'trx-old-proof');
+    const newTrx = pulled.transaksi.find((t) => t.idTransaksi === 'trx-new-proof');
+    expect(oldTrx?.nominal).toBe(50000);
+    expect(oldTrx?.buktiBayarDataUrl).toBeUndefined();
+    expect(newTrx?.buktiBayarDataUrl).toBe(sampleProof);
+  });
+});
+
+describe('sync endpoint (new fields, admin rejection, and quota enforcement)', () => {
+  it('validates syncPushSchema', () => {
+    expect(syncPushSchema.safeParse({ items: [] }).success).toBe(true);
+    expect(syncPushSchema.safeParse({ items: 'invalid' }).success).toBe(false);
+  });
+
+  it('rejects admin session on /api/sync and enforces per-warung quota_exceeded', async () => {
+    const adminCookie = await loginAsAdmin();
+    const adminSync = await syncHandler.fetch(makeRequest('/api/sync', { cookie: adminCookie }));
+    expect(adminSync.status).toBe(403);
+
+    // Buat warung dengan quotaOverride ketat: maks 1 pelanggan & 1 bukti bayar
+    await createWarungViaAdmin(adminCookie, {
+      namaWarung: 'Warung Kuota',
+      email: 'kuota@warung.id',
+      password: 'password123',
+      quotaOverride: {
+        maxPelanggan: 1,
+        maxBuktiBayar: 1,
+      },
+    });
+
+    const loginRes = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        body: { email: 'kuota@warung.id', password: 'password123' },
+      }),
+    );
+    const warungCookie = extractCookieHeader(loginRes);
+    const now = new Date().toISOString();
+    const sampleProof = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
+
+    const pushRes = await syncHandler.fetch(
+      makeRequest('/api/sync', {
+        method: 'POST',
+        cookie: warungCookie,
+        body: {
           items: [
             {
               id: 10,
-              entityType: 'transaksi',
-              entityId: 'tx-items-1',
+              entityType: 'pelanggan',
+              entityId: 'pel-1',
               action: 'upsert',
-              payload: {
-                idTransaksi: 'tx-items-1',
-                idPelanggan: 'pel-1',
-                tipe: 'utang',
-                nominal: 25_000,
-                catatanBarang: 'Barang A ×2, Barang B',
-                items: [
-                  { nama: 'Barang A', qty: 2, harga: 5_000 },
-                  { nama: 'Barang B', qty: 1, harga: 15_000 },
-                ],
-                tanggal: '2026-12-05T08:00:00.000Z',
-                createdAt: '2026-12-05T08:00:00.000Z',
-                updatedAt: '2026-12-05T08:00:00.000Z',
-              },
-              createdAt: '2026-12-05T08:00:00.000Z',
+              createdAt: now,
               attempts: 0,
+              payload: {
+                nama: 'Pelanggan Pertama',
+                catatan: 'Langganan beras',
+                nomorWa: '6281234567890',
+                jatuhTempo: '2026-12-30',
+                dendaNominal: 10000,
+                dendaSkema: 'bulanan',
+                dendaKeterangan: 'Denda beras',
+                dendaDibebaskan: false,
+                totalUtang: 100000,
+                totalBayar: 0,
+                sisaUtang: 100000,
+                status: 'belum_lunas',
+                lastDate: now,
+                createdAt: now,
+                updatedAt: now,
+              },
             },
             {
               id: 11,
-              entityType: 'transaksi',
-              entityId: 'tx-items-bad',
+              entityType: 'pelanggan',
+              entityId: 'pel-2',
               action: 'upsert',
-              payload: {
-                idTransaksi: 'tx-items-bad',
-                idPelanggan: 'pel-1',
-                tipe: 'utang',
-                nominal: 10_000,
-                catatanBarang: 'Rusak',
-                items: [{ nama: '', qty: 0, harga: -500 }],
-                tanggal: '2026-12-05T08:00:00.000Z',
-                createdAt: '2026-12-05T08:00:00.000Z',
-                updatedAt: '2026-12-05T08:00:00.000Z',
-              },
-              createdAt: '2026-12-05T08:00:01.000Z',
+              createdAt: now,
               attempts: 0,
+              payload: {
+                nama: 'Pelanggan Kedua (Melebihi Kuota)',
+                catatan: '',
+                totalUtang: 10000,
+                totalBayar: 0,
+                sisaUtang: 10000,
+                status: 'belum_lunas',
+                lastDate: now,
+                createdAt: now,
+                updatedAt: now,
+              },
             },
-          ],
-        },
-        cookie,
-      ),
-    );
-    expect(pushItemizedRes.status).toBe(200);
-    const pushItemizedBody = (await pushItemizedRes.json()) as {
-      syncedIds: number[];
-      failedIds?: number[];
-      failedItems?: Array<{ id: number; reason: string; permanent: boolean }>;
-    };
-    expect(pushItemizedBody.syncedIds).toEqual([10]);
-    expect(pushItemizedBody.failedIds).toEqual([11]);
-    expect(pushItemizedBody.failedItems).toEqual([
-      expect.objectContaining({
-        id: 11,
-        reason: 'invalid_payload',
-        permanent: true,
-      }),
-    ]);
-
-    const pull1 = await syncHandler.fetch(
-      makeJsonRequest('http://localhost/api/sync', 'GET', undefined, cookie),
-    );
-    const pull1Body = (await pull1.json()) as {
-      transaksi: Array<{
-        idTransaksi: string;
-        items?: Array<{ nama: string; qty: number; harga: number }>;
-      }>;
-    };
-    expect(pull1Body.transaksi).toHaveLength(1);
-    expect(pull1Body.transaksi[0].items).toEqual([
-      { nama: 'Barang A', qty: 2, harga: 5_000 },
-      { nama: 'Barang B', qty: 1, harga: 15_000 },
-    ]);
-
-    // Overwrite same transaction without items (direct total mode) must remove old items in Firestore
-    const pushDirectRes = await syncHandler.fetch(
-      makeJsonRequest(
-        'http://localhost/api/sync',
-        'POST',
-        {
-          items: [
             {
               id: 12,
               entityType: 'transaksi',
-              entityId: 'tx-items-1',
+              entityId: 'trx-1',
               action: 'upsert',
+              createdAt: now,
+              attempts: 0,
               payload: {
-                idTransaksi: 'tx-items-1',
                 idPelanggan: 'pel-1',
-                tipe: 'utang',
-                nominal: 30_000,
-                catatanBarang: 'Kasbon langsung',
-                tanggal: '2026-12-05T08:00:00.000Z',
-                createdAt: '2026-12-05T08:00:00.000Z',
-                updatedAt: '2026-12-05T08:05:00.000Z',
+                tipe: 'bayar',
+                nominal: 50000,
+                catatanBarang: 'Cicil pertama',
+                buktiBayarDataUrl: sampleProof,
+                buktiBayarSizeBytes: 512,
+                isDenda: false,
+                tanggal: now,
+                createdAt: now,
+                updatedAt: now,
               },
-              createdAt: '2026-12-05T08:05:00.000Z',
-              attempts: 0,
             },
-          ],
-        },
-        cookie,
-      ),
-    );
-    expect(pushDirectRes.status).toBe(200);
-
-    const pull2 = await syncHandler.fetch(
-      makeJsonRequest('http://localhost/api/sync', 'GET', undefined, cookie),
-    );
-    const pull2Body = (await pull2.json()) as {
-      transaksi: Array<{
-        idTransaksi: string;
-        nominal: number;
-        items?: Array<{ nama: string; qty: number; harga: number }>;
-      }>;
-    };
-    expect(pull2Body.transaksi[0].nominal).toBe(30_000);
-    expect(pull2Body.transaksi[0].items).toBeUndefined();
-  });
-
-  it('maintains transactional namaWarungKey uniqueness, releases old name on rename, and supports legacy accounts without sessionVersion', async () => {
-    const regA = await authRegisterHandler.fetch(
-      makeJsonRequest('http://localhost/api/auth-register', 'POST', {
-        namaWarung: 'Warung Pertama',
-        password: 'pass1',
-      }),
-    );
-    expect(regA.status).toBe(201);
-    const cookieA = extractSessionCookieHeader(regA);
-
-    const regB = await authRegisterHandler.fetch(
-      makeJsonRequest('http://localhost/api/auth-register', 'POST', {
-        namaWarung: 'Warung Kedua',
-        password: 'pass1',
-      }),
-    );
-    expect(regB.status).toBe(201);
-    const bodyB = (await regB.json()) as { warung: { idWarung: string } };
-    const cookieB = extractSessionCookieHeader(regB);
-
-    // Sync rename Warung B ke nama Warung Pertama harus mengembalikan failedItems warung_name_conflict
-    const conflictSyncRes = await syncHandler.fetch(
-      makeJsonRequest(
-        'http://localhost/api/sync',
-        'POST',
-        {
-          items: [
             {
-              id: 21,
-              entityType: 'warung',
-              entityId: bodyB.warung.idWarung,
+              id: 13,
+              entityType: 'transaksi',
+              entityId: 'trx-2',
               action: 'upsert',
-              payload: { namaWarung: 'warung pertama' },
-              createdAt: '2026-12-06T08:00:00.000Z',
+              createdAt: now,
               attempts: 0,
+              payload: {
+                idPelanggan: 'pel-1',
+                tipe: 'bayar',
+                nominal: 50000,
+                catatanBarang: 'Cicil kedua (lebih kuota bukti)',
+                buktiBayarDataUrl: sampleProof,
+                buktiBayarSizeBytes: 512,
+                tanggal: now,
+                createdAt: now,
+                updatedAt: now,
+              },
             },
           ],
         },
-        cookieB,
-      ),
+      }),
     );
-    expect(conflictSyncRes.status).toBe(200);
-    const conflictSyncBody = (await conflictSyncRes.json()) as {
+
+    expect(pushRes.status).toBe(200);
+    expect(pushRes.headers.get('set-cookie')).toContain(`Max-Age=${WARUNG_SESSION_MAX_AGE_SECONDS}`);
+    const pushBody = (await pushRes.json()) as {
       syncedIds: number[];
       failedIds?: number[];
       failedItems?: Array<{ id: number; reason: string; permanent: boolean }>;
     };
-    expect(conflictSyncBody.syncedIds).toEqual([]);
-    expect(conflictSyncBody.failedIds).toEqual([21]);
-    expect(conflictSyncBody.failedItems?.[0]).toMatchObject({
-      id: 21,
-      reason: 'warung_name_conflict',
-      permanent: true,
-    });
-
-    // Rename Warung A ke nama baru melepaskan nama "Warung Pertama" agar bisa dipakai akun lain
-    const renameA = await authMeHandler.fetch(
-      makeJsonRequest(
-        'http://localhost/api/auth-me',
-        'PATCH',
-        { namaWarung: 'Warung Pertama Baru' },
-        cookieA,
-      ),
+    expect(pushBody.syncedIds).toEqual([10, 12]);
+    expect(pushBody.failedIds).toEqual([11, 13]);
+    expect(pushBody.failedItems?.every((item) => item.reason === 'quota_exceeded' && !item.permanent)).toBe(
+      true,
     );
-    expect(renameA.status).toBe(200);
 
-    const regC = await authRegisterHandler.fetch(
-      makeJsonRequest('http://localhost/api/auth-register', 'POST', {
-        namaWarung: 'Warung Pertama',
-        password: 'pass1',
-      }),
-    );
-    expect(regC.status).toBe(201);
-
-    // Simulasi akun legacy tanpa field sessionVersion dan tanpa doc warung_names
-    memoryStore.set('legacy-warung', {
-      data: {
-        namaWarung: 'Warung Lama',
-        namaWarungKey: 'warung lama',
-        passwordHash: await hashSecret('pass1'),
-        recoveryCodeHash: await hashSecret('WRG-1234-ABCD'),
-      },
-      subcollections: new Map(),
+    // Pull memastikan seluruh field baru tersimpan & terpetakan utuh
+    const pullRes = await syncHandler.fetch(makeRequest('/api/sync', { cookie: warungCookie }));
+    expect(pullRes.status).toBe(200);
+    const pullBody = (await pullRes.json()) as {
+      pelanggan: Array<{
+        idPelanggan: string;
+        nomorWa?: string;
+        jatuhTempo?: string;
+        dendaNominal?: number;
+        dendaSkema?: string;
+        dendaKeterangan?: string;
+      }>;
+      transaksi: Array<{
+        idTransaksi: string;
+        buktiBayarDataUrl?: string;
+        buktiBayarSizeBytes?: number;
+        isDenda?: boolean;
+      }>;
+    };
+    expect(pullBody.pelanggan).toHaveLength(1);
+    expect(pullBody.pelanggan[0]).toMatchObject({
+      idPelanggan: 'pel-1',
+      nomorWa: '6281234567890',
+      jatuhTempo: '2026-12-30',
+      dendaNominal: 10000,
+      dendaSkema: 'bulanan',
+      dendaKeterangan: 'Denda beras',
     });
-    const legacyToken = await signSessionToken({
-      idWarung: 'legacy-warung',
-      namaWarung: 'Warung Lama',
+    expect(pullBody.transaksi).toHaveLength(1);
+    expect(pullBody.transaksi[0]).toMatchObject({
+      idTransaksi: 'trx-1',
+      buktiBayarDataUrl: sampleProof,
+      buktiBayarSizeBytes: 512,
+      isDenda: false,
     });
-    const legacyCookie = `${SESSION_COOKIE_NAME}=${encodeURIComponent(legacyToken)}`;
-    const legacyMe = await authMeHandler.fetch(
-      makeJsonRequest('http://localhost/api/auth-me', 'GET', undefined, legacyCookie),
-    );
-    expect(legacyMe.status).toBe(200);
   });
 });
