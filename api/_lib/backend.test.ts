@@ -1292,6 +1292,20 @@ describe('telegram webhook approve/reject callback', () => {
     const approvedId = regApproveBody.warung.idWarung;
     fetchMock.mockClear();
 
+    // Cek status invalid UUID -> 400
+    const invalidCheckRes = await registerHandler.fetch(
+      makeRequest('/api/auth-register?checkId=not-a-uuid'),
+    );
+    expect(invalidCheckRes.status).toBe(400);
+
+    // Cek status sebelum disetujui -> pending, no-store, tanpa PII
+    const pendingCheckRes = await registerHandler.fetch(
+      makeRequest(`/api/auth-register?checkId=${approvedId}`),
+    );
+    expect(pendingCheckRes.status).toBe(200);
+    expect(pendingCheckRes.headers.get('cache-control')).toBe('no-store');
+    expect(await pendingCheckRes.json()).toEqual({ status: 'pending' });
+
     const approveWebhookRes = await telegramWebhookHandler.fetch(
       makeRequest('/api/telegram-webhook', {
         method: 'POST',
@@ -1327,7 +1341,13 @@ describe('telegram webhook approve/reject callback', () => {
     expect(editPayload.text).toContain('Pendaftaran Disetujui');
     expect(editPayload.reply_markup?.inline_keyboard[0][0].url).toContain('https://wa.me/6281349281791');
 
-    // Setelah disetujui, login berhasil 200
+    // Setelah disetujui, cek status menjadi active & login berhasil 200
+    const activeCheckRes = await registerHandler.fetch(
+      makeRequest(`/api/auth-register?checkId=${approvedId}`),
+    );
+    expect(activeCheckRes.status).toBe(200);
+    expect(await activeCheckRes.json()).toEqual({ status: 'active' });
+
     const loginAfterApprove = await loginHandler.fetch(
       makeRequest('/api/auth-login', {
         method: 'POST',
@@ -1396,6 +1416,13 @@ describe('telegram webhook approve/reject callback', () => {
       idWarung: rejectedId,
     });
     expect(warungStore.has(rejectedId)).toBe(false);
+
+    // Setelah ditolak & dihapus, cek status menjadi rejected
+    const rejectedCheckRes = await registerHandler.fetch(
+      makeRequest(`/api/auth-register?checkId=${rejectedId}`),
+    );
+    expect(rejectedCheckRes.status).toBe(200);
+    expect(await rejectedCheckRes.json()).toEqual({ status: 'rejected' });
 
     // Nomor HP yang ditolak bisa dipakai daftar lagi
     const reRegisterRes = await registerHandler.fetch(

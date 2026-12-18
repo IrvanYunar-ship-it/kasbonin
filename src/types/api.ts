@@ -47,6 +47,12 @@ export interface AuthRegisterStatusResponse {
   quotaFull: boolean;
 }
 
+export type RegistrationCheckStatus = 'pending' | 'active' | 'disabled' | 'rejected';
+
+export interface AuthRegisterCheckResponse {
+  status: RegistrationCheckStatus;
+}
+
 export interface AuthRegisterRequest {
   namaWarung: string;
   nomorWa: string;

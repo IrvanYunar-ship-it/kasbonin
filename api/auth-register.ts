@@ -22,6 +22,7 @@ import { notifyAdminWarungRegistered } from './_lib/telegram.js';
 import {
   authRegisterSchema,
   parseJsonBody,
+  resolveAccountStatus,
   toWarungProfile,
   type WarungDoc,
 } from './_lib/validation.js';
@@ -40,6 +41,7 @@ export function resetRegisterRateLimitForTests(): void {
 }
 
 const PUBLIC_REGISTER_STATUS_CACHE = 'public, s-maxage=30, stale-while-revalidate=60';
+const UUID_V4_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * GET /api/auth-register — Status publik ringan pendaftaran mandiri (tanpa membocorkan info sensitif).
@@ -62,6 +64,27 @@ export default {
       const config = await getStorageQuotaConfig(db);
 
       if (req.method === 'GET') {
+        const checkId = new URL(req.url).searchParams.get('checkId')?.trim() ?? '';
+        if (checkId) {
+          if (!UUID_V4_PATTERN.test(checkId)) {
+            return errorResponse('Parameter checkId tidak valid.', 400);
+          }
+
+          const snap = await db.collection('warung').doc(checkId).get();
+          if (!snap.exists) {
+            return jsonResponse(
+              { status: 'rejected' },
+              { status: 200, headers: { 'Cache-Control': 'no-store' } },
+            );
+          }
+
+          const status = resolveAccountStatus(snap.data() as Partial<WarungDoc>);
+          return jsonResponse(
+            { status },
+            { status: 200, headers: { 'Cache-Control': 'no-store' } },
+          );
+        }
+
         if (!config.allowSelfRegister) {
           return jsonResponse(
             { allowSelfRegister: false, quotaFull: false },

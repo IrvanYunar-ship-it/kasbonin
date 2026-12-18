@@ -7,6 +7,7 @@ import type {
   AuthLogoutResponse,
   AuthPasswordRequest,
   AuthPasswordResponse,
+  AuthRegisterCheckResponse,
   AuthRegisterRequest,
   AuthRegisterResponse,
   AuthRegisterStatusResponse,
@@ -77,6 +78,15 @@ export async function loginAccount(payload: AuthLoginRequest): Promise<AuthLogin
 
 export async function fetchRegisterStatus(): Promise<AuthRegisterStatusResponse> {
   return requestAuthJson<AuthRegisterStatusResponse>('/api/auth-register', 'GET');
+}
+
+export async function checkRegistrationStatus(
+  idWarung: string,
+): Promise<AuthRegisterCheckResponse> {
+  return requestAuthJson<AuthRegisterCheckResponse>(
+    `/api/auth-register?checkId=${encodeURIComponent(idWarung)}`,
+    'GET',
+  );
 }
 
 export async function registerWarung(

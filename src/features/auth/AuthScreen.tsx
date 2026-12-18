@@ -1,5 +1,14 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { AlertCircle, ArrowLeft, Clock, CloudOff, Info, WifiOff } from 'lucide-react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  Clock,
+  CloudOff,
+  Info,
+  WifiOff,
+  XCircle,
+} from 'lucide-react';
 import { AppShell } from '../../components/layout';
 import { AppLogo, ClayButton, ClayCard, ClayInput, IconButton } from '../../components/ui';
 import { useOnlineStatus, useToast } from '../../hooks';
@@ -7,6 +16,7 @@ import { normalisasiNomorWa } from '../../services/saldo';
 import type { AuthLoginResponse, AuthRegisterStatusResponse } from '../../types/api';
 import {
   AuthApiError,
+  checkRegistrationStatus,
   fetchRegisterStatus,
   loginAccount,
   registerWarung,
@@ -17,6 +27,50 @@ import {
   type AuthFormValues,
   type AuthTab,
 } from './validation';
+
+const PENDING_REGISTRATION_STORAGE_KEY = 'kasbonin:pending-registration';
+const REGISTRATION_POLL_INTERVAL_MS = 8000;
+
+interface PendingRegistrationState {
+  idWarung: string;
+  nomorWa: string;
+}
+
+type RegistrationBannerStatus = 'pending' | 'approved' | 'rejected' | null;
+
+function readPendingRegistration(): PendingRegistrationState | null {
+  try {
+    const raw = window.sessionStorage.getItem(PENDING_REGISTRATION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PendingRegistrationState>;
+    if (
+      typeof parsed.idWarung === 'string' &&
+      parsed.idWarung.trim().length > 0 &&
+      typeof parsed.nomorWa === 'string'
+    ) {
+      return { idWarung: parsed.idWarung.trim(), nomorWa: parsed.nomorWa };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writePendingRegistration(value: PendingRegistrationState): void {
+  try {
+    window.sessionStorage.setItem(PENDING_REGISTRATION_STORAGE_KEY, JSON.stringify(value));
+  } catch {
+    // Abaikan jika sessionStorage tidak tersedia
+  }
+}
+
+function clearPendingRegistration(): void {
+  try {
+    window.sessionStorage.removeItem(PENDING_REGISTRATION_STORAGE_KEY);
+  } catch {
+    // Abaikan jika sessionStorage tidak tersedia
+  }
+}
 
 export interface AuthScreenProps {
   initialTab?: AuthTab;
@@ -32,8 +86,17 @@ export function AuthScreen({
   const { isOnline, pendingCount } = useOnlineStatus();
   const { showToast } = useToast();
 
+  const [pendingRegistration, setPendingRegistration] = useState<PendingRegistrationState | null>(
+    () => readPendingRegistration(),
+  );
+  const [registrationBannerStatus, setRegistrationBannerStatus] =
+    useState<RegistrationBannerStatus>(() => (readPendingRegistration() ? 'pending' : null));
+  const [isCheckingRegistration, setIsCheckingRegistration] = useState(false);
+
   const [tab, setTab] = useState<AuthTab>(initialTab);
-  const [identifier, setIdentifier] = useState(initialIdentifier);
+  const [identifier, setIdentifier] = useState(
+    () => initialIdentifier || readPendingRegistration()?.nomorWa || '',
+  );
   const [namaWarung, setNamaWarung] = useState('');
   const [nomorWa, setNomorWa] = useState('');
   const [password, setPassword] = useState('');
@@ -47,6 +110,85 @@ export function AuthScreen({
 
   const [registerStatus, setRegisterStatus] = useState<AuthRegisterStatusResponse | null>(null);
   const [isCheckingRegisterStatus, setIsCheckingRegisterStatus] = useState(false);
+
+  const checkPendingStatus = useCallback(
+    async (manual: boolean) => {
+      if (!pendingRegistration || !isOnline) {
+        return;
+      }
+
+      if (manual) {
+        setIsCheckingRegistration(true);
+      }
+
+      try {
+        const res = await checkRegistrationStatus(pendingRegistration.idWarung);
+        if (res.status === 'active') {
+          clearPendingRegistration();
+          setPendingRegistration(null);
+          setRegistrationBannerStatus('approved');
+          setPendingNotice(null);
+          showToast({
+            message: 'Akun disetujui! Silakan masuk sekarang.',
+            tone: 'success',
+          });
+        } else if (res.status === 'rejected') {
+          clearPendingRegistration();
+          setPendingRegistration(null);
+          setRegistrationBannerStatus('rejected');
+          setPendingNotice(null);
+          showToast({
+            message: 'Pendaftaran tidak disetujui oleh Admin.',
+            tone: 'danger',
+          });
+        } else if (manual) {
+          showToast({
+            message: 'Masih menunggu persetujuan Admin.',
+            tone: 'info',
+          });
+        }
+      } catch {
+        if (manual) {
+          showToast({
+            message: 'Gagal mengecek status. Coba lagi sebentar.',
+            tone: 'danger',
+          });
+        }
+      } finally {
+        if (manual) {
+          setIsCheckingRegistration(false);
+        }
+      }
+    },
+    [pendingRegistration, isOnline, showToast],
+  );
+
+  useEffect(() => {
+    if (
+      tab !== 'login' ||
+      !pendingRegistration ||
+      registrationBannerStatus !== 'pending' ||
+      !isOnline
+    ) {
+      return;
+    }
+
+    const intervalId = window.setInterval(() => {
+      void checkPendingStatus(false);
+    }, REGISTRATION_POLL_INTERVAL_MS);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void checkPendingStatus(false);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [tab, pendingRegistration, registrationBannerStatus, isOnline, checkPendingStatus]);
 
   useEffect(() => {
     if (tab !== 'register' || !isOnline) {
@@ -77,6 +219,12 @@ export function AuthScreen({
 
   const handleSwitchMode = (nextTab: AuthTab) => {
     if (nextTab === tab) return;
+    if (
+      nextTab === 'register' &&
+      (registrationBannerStatus === 'approved' || registrationBannerStatus === 'rejected')
+    ) {
+      setRegistrationBannerStatus(null);
+    }
     setTab(nextTab);
     setErrors({});
     setServerError(null);
@@ -133,26 +281,34 @@ export function AuthScreen({
             tone: 'success',
           });
         }
+        clearPendingRegistration();
+        setPendingRegistration(null);
+        setRegistrationBannerStatus(null);
         await onLoginSuccess(result);
       } else {
+        const submittedWa = nomorWa.trim();
         const result = await registerWarung({
           namaWarung: namaWarung.trim(),
-          nomorWa: normalisasiNomorWa(nomorWa.trim()),
+          nomorWa: normalisasiNomorWa(submittedWa),
           password,
           website,
         });
         if (result.status === 'pending' || result.warung.accountStatus === 'pending') {
-          setIdentifier(nomorWa.trim());
+          const nextPending: PendingRegistrationState = {
+            idWarung: result.warung.idWarung,
+            nomorWa: submittedWa,
+          };
+          writePendingRegistration(nextPending);
+          setPendingRegistration(nextPending);
+          setRegistrationBannerStatus('pending');
+          setIdentifier(submittedWa);
           setNamaWarung('');
           setNomorWa('');
           setPassword('');
           setConfirmPassword('');
           setErrors({});
           setServerError(null);
-          setPendingNotice(
-            result.message ||
-              'Pendaftaran berhasil dikirim. Akun Anda menunggu persetujuan Admin sebelum dapat masuk.',
-          );
+          setPendingNotice(null);
           setTab('login');
           showToast({
             message: 'Pendaftaran dikirim · Menunggu persetujuan Admin',
@@ -291,7 +447,101 @@ export function AuthScreen({
                   disabled={isSubmitting}
                 />
 
-                {pendingNotice ? (
+                {registrationBannerStatus === 'pending' ? (
+                  <div
+                    role="status"
+                    className="rounded-[10px] px-3 py-2.5 flex items-start justify-between gap-2 text-xs leading-snug"
+                    style={{
+                      background: 'var(--bg-subtle)',
+                      border: '1px solid var(--border-strong)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    <div className="flex items-start gap-2 min-w-0">
+                      <Clock
+                        className="w-4 h-4 shrink-0 mt-0.5"
+                        style={{ color: 'var(--primary)' }}
+                      />
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="font-bold">Menunggu persetujuan Admin</div>
+                        <div style={{ color: 'var(--text-secondary)' }}>
+                          Status dicek otomatis. Anda bisa masuk begitu disetujui.
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void checkPendingStatus(true)}
+                      disabled={isCheckingRegistration || !isOnline}
+                      className="shrink-0 bg-transparent border-0 p-0 text-xs font-bold underline underline-offset-2 cursor-pointer disabled:opacity-50"
+                      style={{ color: 'var(--primary)' }}
+                    >
+                      {isCheckingRegistration ? 'Mengecek...' : 'Cek'}
+                    </button>
+                  </div>
+                ) : null}
+
+                {registrationBannerStatus === 'approved' ? (
+                  <div
+                    role="status"
+                    className="rounded-[10px] px-3 py-2.5 flex items-start gap-2 text-xs leading-snug"
+                    style={{
+                      background: 'var(--paid-tint)',
+                      border: '1px solid var(--paid-border)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    <CheckCircle2
+                      className="w-4 h-4 shrink-0 mt-0.5"
+                      style={{ color: 'var(--paid)' }}
+                    />
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="font-bold" style={{ color: 'var(--paid)' }}>
+                        Akun sudah disetujui
+                      </div>
+                      <div style={{ color: 'var(--text-secondary)' }}>
+                        Silakan masukkan password untuk mulai menggunakan Kasbonin.
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+
+                {registrationBannerStatus === 'rejected' ? (
+                  <div
+                    role="status"
+                    className="rounded-[10px] px-3 py-2.5 flex items-start justify-between gap-2 text-xs leading-snug"
+                    style={{
+                      background: 'var(--debt-tint)',
+                      border: '1px solid var(--debt-border)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    <div className="flex items-start gap-2 min-w-0">
+                      <XCircle
+                        className="w-4 h-4 shrink-0 mt-0.5"
+                        style={{ color: 'var(--debt)' }}
+                      />
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="font-bold" style={{ color: 'var(--debt)' }}>
+                          Pendaftaran tidak disetujui
+                        </div>
+                        <div style={{ color: 'var(--text-secondary)' }}>
+                          Silakan daftar ulang dengan data warung yang benar.
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchMode('register')}
+                      className="shrink-0 bg-transparent border-0 p-0 text-xs font-bold underline underline-offset-2 cursor-pointer"
+                      style={{ color: 'var(--debt)' }}
+                    >
+                      Daftar Ulang
+                    </button>
+                  </div>
+                ) : null}
+
+                {!registrationBannerStatus && pendingNotice ? (
                   <div
                     role="status"
                     className="rounded-[10px] px-3 py-2.5 flex items-start gap-2 text-xs font-semibold leading-snug"
