@@ -355,6 +355,7 @@ export function BerandaScreen({
           />
         ) : undefined
       }
+      floatingNav={!selectionMode}
       bottomBar={
         selectionMode ? (
           <FixedBottomBar>

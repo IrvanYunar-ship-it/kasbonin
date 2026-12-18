@@ -207,6 +207,7 @@ export function RekapMingguanScreen({
           }
         />
       }
+      floatingNav
       bottomBar={bottomNav}
       overlay={
         <BottomSheet

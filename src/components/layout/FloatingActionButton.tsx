@@ -24,8 +24,8 @@ export function FloatingActionButton({
         onClick();
       }}
       aria-label={ariaLabel ?? label}
-      className={`clay-press h-12 rounded-full inline-flex items-center justify-center font-bold text-sm border-0 cursor-pointer transition-all duration-200 ${
-        compact ? 'w-12 px-0 gap-0' : 'px-4 gap-2'
+      className={`clay-press h-[52px] rounded-full inline-flex items-center justify-center font-bold text-sm border-0 cursor-pointer transition-all duration-200 ${
+        compact ? 'w-[52px] px-0 gap-0' : 'px-4 gap-1.5'
       }`}
       style={{
         background: 'var(--brand-grad)',

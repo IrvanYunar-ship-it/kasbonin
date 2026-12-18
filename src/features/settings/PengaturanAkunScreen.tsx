@@ -305,6 +305,7 @@ export function PengaturanAkunScreen({
           subtitle="Profil warung, tampilan & sinkronisasi"
         />
       }
+      floatingNav
       bottomBar={bottomNav}
       overlay={
         <>

@@ -69,10 +69,11 @@ export function BottomNavBar({
   return (
     <nav
       aria-label="Navigasi utama"
-      className="sticky bottom-0 z-30 mt-auto grid grid-cols-3 px-2 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:pb-2.5 backdrop-blur-md"
+      className="grid grid-cols-3 gap-1 p-1.5 rounded-full backdrop-blur-xl"
       style={{
         background: 'var(--clay-bottom-bar-bg)',
-        borderTop: '1px solid var(--border)',
+        border: '1px solid var(--border)',
+        boxShadow: 'var(--dock-shadow)',
       }}
     >
       {NAV_TABS.map((tab) => {
@@ -88,22 +89,18 @@ export function BottomNavBar({
             aria-label={
               showAlertDot ? `${tab.label} (ada sinkronisasi perlu dicek)` : tab.label
             }
-            className="clay-press flex flex-col items-center justify-center gap-0.5 py-1 rounded-[12px] border-0 bg-transparent cursor-pointer transition-colors"
+            className="clay-press relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-full border-0 cursor-pointer transition-colors"
             style={{
+              background: isActive ? 'var(--primary-tint)' : 'transparent',
               color: isActive ? 'var(--primary)' : 'var(--text-muted)',
             }}
           >
-            <span
-              className="relative px-4 py-1 rounded-full inline-flex items-center justify-center transition-colors"
-              style={{
-                background: isActive ? 'var(--primary-tint)' : 'transparent',
-              }}
-            >
+            <span className="relative inline-flex items-center justify-center">
               {tab.renderIcon(isActive)}
               {showAlertDot ? (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0.5 right-2.5 w-2 h-2 rounded-full"
+                  className="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full"
                   style={{
                     background: 'var(--debt)',
                     boxShadow: '0 0 0 2px var(--bg-card)',
@@ -111,7 +108,7 @@ export function BottomNavBar({
                 />
               ) : null}
             </span>
-            <span className={`text-[11px] leading-tight ${isActive ? 'font-extrabold' : 'font-semibold'}`}>
+            <span className={`text-[11px] leading-none ${isActive ? 'font-extrabold' : 'font-semibold'}`}>
               {tab.label}
             </span>
           </button>
