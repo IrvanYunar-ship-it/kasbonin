@@ -27,6 +27,7 @@ export interface StorageQuotaConfig {
   warningThresholdPercent: number;
   allowSelfRegister: boolean;
   maxPendingAccounts: number;
+  adminWhatsapp?: string;
   updatedAt?: string;
 }
 
@@ -34,6 +35,7 @@ export interface AdminWarungSummary {
   idWarung: string;
   namaWarung: string;
   email: string;
+  nomorWa?: string;
   isActive: boolean;
   accountStatus: WarungAccountStatus;
   approvedAt?: string;
@@ -156,26 +158,41 @@ export async function getStorageQuotaConfig(db: Firestore): Promise<StorageQuota
       DEFAULT_STORAGE_QUOTA_CONFIG.maxPendingAccounts,
       1,
     ),
+    ...(typeof raw.adminWhatsapp === 'string' && raw.adminWhatsapp.trim().length > 0
+      ? { adminWhatsapp: raw.adminWhatsapp.trim() }
+      : {}),
     ...(typeof raw.updatedAt === 'string' ? { updatedAt: raw.updatedAt } : {}),
   };
 }
 
 export async function saveStorageQuotaConfig(
   db: Firestore,
-  patch: Partial<Omit<StorageQuotaConfig, 'updatedAt'>>,
+  patch: Partial<Omit<StorageQuotaConfig, 'updatedAt' | 'adminWhatsapp'>> & {
+    adminWhatsapp?: string | null;
+  },
 ): Promise<StorageQuotaConfig> {
   const current = await getStorageQuotaConfig(db);
   const updatedAt = new Date().toISOString();
+  const { adminWhatsapp: rawAdminWa, ...restPatch } = patch;
   const nextConfig: StorageQuotaConfig = {
     ...current,
-    ...patch,
+    ...restPatch,
     updatedAt,
   };
+
+  if (rawAdminWa !== undefined) {
+    const trimmed = typeof rawAdminWa === 'string' ? rawAdminWa.trim() : '';
+    if (trimmed.length > 0) {
+      nextConfig.adminWhatsapp = trimmed;
+    } else {
+      delete nextConfig.adminWhatsapp;
+    }
+  }
 
   await db
     .collection(SYSTEM_CONFIG_COLLECTION)
     .doc(STORAGE_QUOTA_DOC_ID)
-    .set(nextConfig, { merge: true });
+    .set(nextConfig);
 
   return nextConfig;
 }
@@ -234,6 +251,9 @@ export async function computeWarungSummary(
     idWarung,
     namaWarung: typeof warungData.namaWarung === 'string' ? warungData.namaWarung : '',
     email: typeof warungData.email === 'string' ? warungData.email : '',
+    ...(typeof warungData.nomorWa === 'string' && warungData.nomorWa.trim().length > 0
+      ? { nomorWa: warungData.nomorWa }
+      : {}),
     isActive: accountStatus === 'active',
     accountStatus,
     ...(typeof warungData.approvedAt === 'string' ? { approvedAt: warungData.approvedAt } : {}),

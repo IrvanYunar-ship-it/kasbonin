@@ -159,6 +159,7 @@ export default {
           namaWarungKey: toNamaWarungKey(namaWarung),
           email,
           emailKey: toEmailKey(email),
+          ...(parsed.data.nomorWa ? { nomorWa: parsed.data.nomorWa } : {}),
           passwordHash,
           isActive: parsed.data.isActive,
           accountStatus: parsed.data.isActive ? 'active' : 'disabled',
@@ -188,7 +189,7 @@ export default {
           return parsed.response;
         }
 
-        const { idWarung, action, namaWarung, email, isActive, passwordBaru, quotaOverride } =
+        const { idWarung, action, namaWarung, email, nomorWa, isActive, passwordBaru, quotaOverride } =
           parsed.data;
         const warungRef = db.collection('warung').doc(idWarung);
         const existingSnap = await warungRef.get();
@@ -205,6 +206,10 @@ export default {
           const normalized = normalizeNamaWarung(namaWarung);
           updates.namaWarung = normalized;
           updates.namaWarungKey = toNamaWarungKey(normalized);
+        }
+
+        if (nomorWa !== undefined) {
+          updates.nomorWa = nomorWa ?? '';
         }
 
         let nextEmail: string | undefined;

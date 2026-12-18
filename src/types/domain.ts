@@ -23,6 +23,7 @@ export interface WarungSession {
   idWarung: string;
   namaWarung: string;
   email?: string;
+  nomorWa?: string;
   isActive?: boolean;
   accountStatus?: WarungAccountStatus;
   loggedInAt: string;

@@ -982,6 +982,7 @@ describe('controlled self-registration & admin approval workflow (Poin 3b)', () 
         body: {
           namaWarung: 'Bot Spam',
           email: 'bot@spam.id',
+          nomorWa: '081234567890',
           password: 'password123',
           website: 'https://spam.example',
         },
@@ -998,6 +999,7 @@ describe('controlled self-registration & admin approval workflow (Poin 3b)', () 
         body: {
           namaWarung: 'Warung Baru Mandiri',
           email: 'mandiri1@warung.id',
+          nomorWa: '0812-3456-7891',
           password: 'password123',
         },
       }),
@@ -1016,6 +1018,7 @@ describe('controlled self-registration & admin approval workflow (Poin 3b)', () 
         body: {
           namaWarung: 'Warung Cepat',
           email: 'cepat@warung.id',
+          nomorWa: '081234567892',
           password: 'password123',
         },
       }),
@@ -1063,6 +1066,7 @@ describe('controlled self-registration & admin approval workflow (Poin 3b)', () 
         body: {
           namaWarung: 'Warung Pending Kedua',
           email: 'mandiri2@warung.id',
+          nomorWa: '081234567893',
           password: 'password123',
         },
       }),
@@ -1081,6 +1085,7 @@ describe('controlled self-registration & admin approval workflow (Poin 3b)', () 
         body: {
           namaWarung: 'Warung Pending Ketiga',
           email: 'mandiri3@warung.id',
+          nomorWa: '081234567894',
           password: 'password123',
         },
       }),
@@ -1143,6 +1148,7 @@ describe('controlled self-registration & admin approval workflow (Poin 3b)', () 
         body: {
           namaWarung: 'Warung Daftar Ulang',
           email: 'mandiri2@warung.id',
+          nomorWa: '081234567895',
           password: 'password123',
         },
       }),
@@ -1169,11 +1175,200 @@ describe('controlled self-registration & admin approval workflow (Poin 3b)', () 
         body: {
           namaWarung: 'Warung Ditolak',
           email: 'ditolak@warung.id',
+          nomorWa: '081234567896',
           password: 'password123',
         },
       }),
     );
     expect(closedPost.status).toBe(403);
     expect(((await closedPost.json()) as { code?: string }).code).toBe('registration_closed');
+  });
+});
+
+describe('private 2-way WhatsApp & secure self-update email/WA (Poin 3c)', () => {
+  it('enforces nomorWa on register, keeps adminWhatsapp private, and secures PATCH /api/auth-me email/WA updates', async () => {
+    const adminCookie = await loginAsAdmin();
+
+    // 1. Register tanpa nomorWa ditolak 400
+    const missingWaRes = await registerHandler.fetch(
+      makeRequest('/api/auth-register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '198.51.100.1' },
+        body: {
+          namaWarung: 'Tanpa WA',
+          email: 'tanpawa@warung.id',
+          password: 'password123',
+        },
+      }),
+    );
+    expect(missingWaRes.status).toBe(400);
+
+    // 2. Admin menyimpan adminWhatsapp di system_config/storage_quota
+    const setAdminWa = await adminStorageHandler.fetch(
+      makeRequest('/api/admin-storage', {
+        method: 'PATCH',
+        cookie: adminCookie,
+        body: { adminWhatsapp: '0811-2233-4455' },
+      }),
+    );
+    expect(setAdminWa.status).toBe(200);
+    const setAdminWaBody = (await setAdminWa.json()) as { config: { adminWhatsapp?: string } };
+    expect(setAdminWaBody.config.adminWhatsapp).toBe('6281122334455');
+
+    // 3. GET /api/auth-register (publik) TIDAK PERNAH membocorkan adminWhatsapp
+    const pubStatus = await registerHandler.fetch(makeRequest('/api/auth-register'));
+    const pubBody = (await pubStatus.json()) as Record<string, unknown>;
+    expect(pubBody.adminWhatsapp).toBeUndefined();
+
+    // 4. Register valid menormalisasi nomorWa 08... -> 628...
+    const regOk = await registerHandler.fetch(
+      makeRequest('/api/auth-register', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '198.51.100.2' },
+        body: {
+          namaWarung: 'Warung WA',
+          email: 'wa1@warung.id',
+          nomorWa: '+62 812-9988-7766',
+          password: 'password123',
+        },
+      }),
+    );
+    expect(regOk.status).toBe(201);
+
+    // Admin melihat nomorWa di daftar akun & menyetujuinya
+    const listRes = await adminAccountsHandler.fetch(
+      makeRequest('/api/admin-accounts', { cookie: adminCookie }),
+    );
+    const listBody = (await listRes.json()) as {
+      accounts: Array<{ idWarung: string; email: string; nomorWa?: string }>;
+    };
+    const warung1 = listBody.accounts.find((a) => a.email === 'wa1@warung.id')!;
+    expect(warung1.nomorWa).toBe('6281299887766');
+
+    await adminAccountsHandler.fetch(
+      makeRequest('/api/admin-accounts', {
+        method: 'PATCH',
+        cookie: adminCookie,
+        body: { idWarung: warung1.idWarung, action: 'approve' },
+      }),
+    );
+
+    // Buat akun kedua untuk uji konflik duplikat email
+    await createWarungViaAdmin(adminCookie, {
+      namaWarung: 'Warung Lain',
+      email: 'lain@warung.id',
+      password: 'password123',
+    });
+
+    // Login warung1
+    const loginRes = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        body: { email: 'wa1@warung.id', password: 'password123' },
+      }),
+    );
+    expect(loginRes.status).toBe(200);
+    const warungCookie = extractCookieHeader(loginRes);
+
+    // 5. GET /api/auth-me warung aktif menyertakan adminWhatsapp & nomorWa
+    const meWithAdminWa = await meHandler.fetch(
+      makeRequest('/api/auth-me', { cookie: warungCookie }),
+    );
+    expect(meWithAdminWa.status).toBe(200);
+    const meBody = (await meWithAdminWa.json()) as {
+      warung: { nomorWa?: string };
+      adminWhatsapp?: string;
+    };
+    expect(meBody.adminWhatsapp).toBe('6281122334455');
+    expect(meBody.warung.nomorWa).toBe('6281299887766');
+
+    // 6. PATCH /api/auth-me ubah namaWarung saja tidak butuh passwordSaatIni
+    const renameRes = await meHandler.fetch(
+      makeRequest('/api/auth-me', {
+        method: 'PATCH',
+        cookie: warungCookie,
+        body: { namaWarung: 'Warung WA Jaya' },
+      }),
+    );
+    expect(renameRes.status).toBe(200);
+
+    // 7. PATCH /api/auth-me ubah email/WA tanpa passwordSaatIni atau password salah ditolak 400
+    const noPassEmail = await meHandler.fetch(
+      makeRequest('/api/auth-me', {
+        method: 'PATCH',
+        cookie: warungCookie,
+        body: { email: 'wa1-baru@warung.id' },
+      }),
+    );
+    expect(noPassEmail.status).toBe(400);
+
+    const wrongPassWa = await meHandler.fetch(
+      makeRequest('/api/auth-me', {
+        method: 'PATCH',
+        cookie: warungCookie,
+        body: { nomorWa: '081300001111', passwordSaatIni: 'salahpassword' },
+      }),
+    );
+    expect(wrongPassWa.status).toBe(400);
+
+    // 8. Tolak ubah email ke ADMIN_EMAIL atau email akun lain (409)
+    const adminEmailConflict = await meHandler.fetch(
+      makeRequest('/api/auth-me', {
+        method: 'PATCH',
+        cookie: warungCookie,
+        body: { email: 'admin@kasbonin.local', passwordSaatIni: 'password123' },
+      }),
+    );
+    expect(adminEmailConflict.status).toBe(409);
+
+    const dupEmailConflict = await meHandler.fetch(
+      makeRequest('/api/auth-me', {
+        method: 'PATCH',
+        cookie: warungCookie,
+        body: { email: 'lain@warung.id', passwordSaatIni: 'password123' },
+      }),
+    );
+    expect(dupEmailConflict.status).toBe(409);
+
+    // 9. Ubah email + nomorWa dengan passwordSaatIni benar -> sukses, sessionVersion naik, cookie lama hangus!
+    const updateEmailRes = await meHandler.fetch(
+      makeRequest('/api/auth-me', {
+        method: 'PATCH',
+        cookie: warungCookie,
+        body: {
+          email: 'wa1-baru@warung.id',
+          nomorWa: '0813-0000-1111',
+          passwordSaatIni: 'password123',
+        },
+      }),
+    );
+    expect(updateEmailRes.status).toBe(200);
+    const updatedBody = (await updateEmailRes.json()) as {
+      warung: { email?: string; nomorWa?: string };
+    };
+    expect(updatedBody.warung.email).toBe('wa1-baru@warung.id');
+    expect(updatedBody.warung.nomorWa).toBe('6281300001111');
+    const newCookie = extractCookieHeader(updateEmailRes);
+
+    // Cookie lama ditolak 401 (sesi HP lain terputus)
+    const oldSessionCheck = await meHandler.fetch(
+      makeRequest('/api/auth-me', { cookie: warungCookie }),
+    );
+    expect(oldSessionCheck.status).toBe(401);
+
+    // Admin mengosongkan adminWhatsapp -> GET /api/auth-me dengan cookie baru tidak lagi menyertakannya
+    await adminStorageHandler.fetch(
+      makeRequest('/api/admin-storage', {
+        method: 'PATCH',
+        cookie: adminCookie,
+        body: { adminWhatsapp: '' },
+      }),
+    );
+    const newSessionCheck = await meHandler.fetch(
+      makeRequest('/api/auth-me', { cookie: newCookie }),
+    );
+    expect(newSessionCheck.status).toBe(200);
+    const newMeBody = (await newSessionCheck.json()) as { adminWhatsapp?: string };
+    expect(newMeBody.adminWhatsapp).toBeUndefined();
   });
 });

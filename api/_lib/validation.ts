@@ -15,6 +15,7 @@ export interface WarungDoc {
   namaWarungKey: string;
   email?: string;
   emailKey?: string;
+  nomorWa?: string;
   passwordHash: string;
   isActive?: boolean;
   accountStatus?: WarungAccountStatus;
@@ -58,6 +59,7 @@ export interface WarungProfile {
   idWarung: string;
   namaWarung: string;
   email?: string;
+  nomorWa?: string;
   isActive?: boolean;
   accountStatus?: WarungAccountStatus;
   approvedAt?: string;
@@ -125,6 +127,9 @@ export function toWarungProfile(idWarung: string, data: Partial<WarungDoc>): War
   if (typeof data.email === 'string' && data.email.trim().length > 0) {
     profile.email = data.email;
   }
+  if (typeof data.nomorWa === 'string' && data.nomorWa.trim().length > 0) {
+    profile.nomorWa = data.nomorWa;
+  }
   if (typeof data.approvedAt === 'string') {
     profile.approvedAt = data.approvedAt;
   }
@@ -161,6 +166,37 @@ export const currentPasswordSchema = z
   .min(1, 'Password wajib diisi.')
   .max(128, 'Password terlalu panjang.');
 
+export function normalizeNomorWa(raw: string): string {
+  const digits = raw.replace(/[^\d]/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) {
+    return `62${digits.slice(1)}`;
+  }
+  if (digits.startsWith('8')) {
+    return `62${digits}`;
+  }
+  return digits;
+}
+
+export const nomorWaRequiredSchema = z
+  .string()
+  .trim()
+  .min(1, 'Nomor WhatsApp wajib diisi.')
+  .transform(normalizeNomorWa)
+  .refine(
+    (val) => /^\d{9,15}$/.test(val),
+    'Format nomor WhatsApp tidak valid (9–15 digit, contoh: 081234567890).',
+  );
+
+export const nomorWaOptionalSchema = z
+  .string()
+  .trim()
+  .transform((val) => (val === '' ? '' : normalizeNomorWa(val)))
+  .refine(
+    (val) => val === '' || /^\d{9,15}$/.test(val),
+    'Format nomor WhatsApp tidak valid (9–15 digit, contoh: 081234567890).',
+  );
+
 export const authLoginSchema = z.object({
   email: emailSchema,
   password: currentPasswordSchema,
@@ -169,13 +205,23 @@ export const authLoginSchema = z.object({
 export const authRegisterSchema = z.object({
   namaWarung: namaWarungSchema,
   email: emailSchema,
+  nomorWa: nomorWaRequiredSchema,
   password: passwordSchema,
   website: z.string().max(200).optional(),
 });
 
-export const authMePatchSchema = z.object({
-  namaWarung: namaWarungSchema,
-});
+export const authMePatchSchema = z
+  .object({
+    namaWarung: namaWarungSchema.optional(),
+    email: emailSchema.optional(),
+    nomorWa: nomorWaOptionalSchema.optional(),
+    passwordSaatIni: currentPasswordSchema.optional(),
+  })
+  .refine(
+    (data) =>
+      data.namaWarung !== undefined || data.email !== undefined || data.nomorWa !== undefined,
+    'Minimal satu data profil (nama warung, email, atau nomor WhatsApp) wajib diisi.',
+  );
 
 export const authPasswordSchema = z.object({
   passwordLama: currentPasswordSchema,
@@ -204,6 +250,7 @@ export const warungQuotaOverrideSchema = z
 export const adminCreateWarungSchema = z.object({
   namaWarung: namaWarungSchema,
   email: emailSchema,
+  nomorWa: nomorWaOptionalSchema.optional(),
   password: passwordSchema,
   isActive: z.boolean().optional().default(true),
   quotaOverride: warungQuotaOverrideSchema.nullable().optional(),
@@ -214,6 +261,7 @@ export const adminUpdateWarungSchema = z.object({
   action: z.literal('approve').optional(),
   namaWarung: namaWarungSchema.optional(),
   email: emailSchema.optional(),
+  nomorWa: nomorWaOptionalSchema.nullable().optional(),
   isActive: z.boolean().optional(),
   passwordBaru: passwordSchema.optional(),
   quotaOverride: warungQuotaOverrideSchema.nullable().optional(),
@@ -238,6 +286,7 @@ export const adminStoragePatchSchema = z.object({
   warningThresholdPercent: z.number().int().min(50).max(95).optional(),
   allowSelfRegister: z.boolean().optional(),
   maxPendingAccounts: z.number().int().min(1).max(500).optional(),
+  adminWhatsapp: nomorWaOptionalSchema.nullable().optional(),
 });
 
 export const adminPurgeProofsSchema = z.object({

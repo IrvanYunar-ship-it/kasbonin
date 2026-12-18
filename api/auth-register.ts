@@ -167,6 +167,7 @@ export default {
         namaWarungKey: toNamaWarungKey(namaWarung),
         email,
         emailKey: toEmailKey(email),
+        nomorWa: parsed.data.nomorWa,
         passwordHash,
         isActive: false,
         accountStatus: 'pending',

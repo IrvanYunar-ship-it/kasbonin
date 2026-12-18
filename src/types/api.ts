@@ -29,6 +29,7 @@ export interface WarungProfile {
   idWarung: string;
   namaWarung: string;
   email?: string;
+  nomorWa?: string;
   isActive?: boolean;
   accountStatus?: WarungAccountStatus;
   approvedAt?: string;
@@ -49,6 +50,7 @@ export interface AuthRegisterStatusResponse {
 export interface AuthRegisterRequest {
   namaWarung: string;
   email: string;
+  nomorWa: string;
   password: string;
   website?: string;
 }
@@ -78,10 +80,14 @@ export interface AuthMeGetResponse {
   role: UserRole;
   warung?: WarungProfile;
   admin?: AdminProfile;
+  adminWhatsapp?: string;
 }
 
 export interface AuthMePatchRequest {
-  namaWarung: string;
+  namaWarung?: string;
+  email?: string;
+  nomorWa?: string;
+  passwordSaatIni?: string;
 }
 
 export interface AuthMePatchResponse {
@@ -121,6 +127,7 @@ export interface StorageQuotaConfig {
   warningThresholdPercent: number;
   allowSelfRegister: boolean;
   maxPendingAccounts: number;
+  adminWhatsapp?: string;
   updatedAt?: string;
 }
 
@@ -128,6 +135,7 @@ export interface AdminWarungSummary {
   idWarung: string;
   namaWarung: string;
   email: string;
+  nomorWa?: string;
   isActive: boolean;
   accountStatus: WarungAccountStatus;
   approvedAt?: string;
@@ -174,6 +182,7 @@ export interface AdminAccountsListResponse {
 export interface AdminCreateWarungRequest {
   namaWarung: string;
   email: string;
+  nomorWa?: string;
   password: string;
   isActive?: boolean;
   quotaOverride?: WarungQuotaOverride | null;
@@ -188,6 +197,7 @@ export interface AdminUpdateWarungRequest {
   action?: 'approve';
   namaWarung?: string;
   email?: string;
+  nomorWa?: string | null;
   isActive?: boolean;
   passwordBaru?: string;
   quotaOverride?: WarungQuotaOverride | null;
@@ -219,6 +229,7 @@ export interface AdminStoragePatchRequest {
   warningThresholdPercent?: number;
   allowSelfRegister?: boolean;
   maxPendingAccounts?: number;
+  adminWhatsapp?: string | null;
 }
 
 export interface AdminStoragePatchResponse {
