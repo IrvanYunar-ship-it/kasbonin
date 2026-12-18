@@ -101,82 +101,82 @@
 
 [data-theme="berry-velvet"] {
   color-scheme: dark;
-  --bg-outer: #0E0916;
-  --bg-app: #120C1C;
-  --bg-sidebar: #181024;
-  --bg-card: #1D152B;
-  --bg-subtle: #281E3B;
-  --bg-muted: #281E3B;
-  --bg-hover: #241A36;
-  --surface-white: #1D152B;
-  --clay-card-bg: #1D152B;
+  --bg-outer: #09090B;
+  --bg-app: #09090B;
+  --bg-sidebar: #0E0E11;
+  --bg-card: #121216;
+  --bg-subtle: #18181D;
+  --bg-muted: #18181D;
+  --bg-hover: #1E1E24;
+  --surface-white: #121216;
+  --clay-card-bg: #121216;
 
-  --border: #33244A;
-  --border-strong: #463266;
-  --border-clay: #33244A;
-  --border-input: #33244A;
+  --border: #24242B;
+  --border-strong: #32323C;
+  --border-clay: #24242B;
+  --border-input: #27272F;
 
-  --receipt-bg: #1D142B;
-  --receipt-border: #523D70;
-  --receipt-divider: #9A85B8;
-  --backdrop: rgba(8, 4, 14, 0.72);
-  --toast-bg: #2E2042;
-  --toast-text: #F5F0FA;
+  --receipt-bg: #121216;
+  --receipt-border: #32323C;
+  --receipt-divider: #71717A;
+  --backdrop: rgba(0, 0, 0, 0.72);
+  --toast-bg: #18181D;
+  --toast-text: #F4F4F5;
   --toast-success: #34D399;
   --toast-danger: #FB7185;
   --toast-info: #D8B4FE;
   --toast-shadow: 0 12px 26px rgba(0, 0, 0, 0.45);
 
-  --text-primary: #F5F0FA;
-  --text-secondary: #C9BADF;
-  --text-muted: #AA9BC2;
+  --text-primary: #F4F4F5;
+  --text-secondary: #A1A1AA;
+  --text-muted: #71717A;
   --text-on-brand: #FFFFFF;
   --text-on-brand-soft: rgba(255, 255, 255, 0.92);
 
   --primary: #D946EF;
   --primary-pink: #F472B6;
-  --primary-tint: rgba(162, 28, 175, 0.24);
-  --primary-ring: rgba(217, 70, 239, 0.34);
+  --primary-tint: rgba(217, 70, 239, 0.14);
+  --primary-ring: rgba(217, 70, 239, 0.28);
   --brand-start: #A21CAF;
   --brand-end: #DB2777;
   --brand-grad: linear-gradient(135deg, #A21CAF 0%, #DB2777 100%);
-  --brand-grad-soft: linear-gradient(135deg, rgba(162, 28, 175, 0.22) 0%, rgba(219, 39, 119, 0.18) 100%);
+  --brand-grad-soft: linear-gradient(135deg, rgba(162, 28, 175, 0.16) 0%, rgba(219, 39, 119, 0.14) 100%);
   --chip-active-bg: #A21CAF;
   --chip-active-text: #FFFFFF;
 
   /* Semantic Dark Mode: Rose-Red, Soft Emerald & Warm Amber */
   --debt: #FB7185;
   --debt-grad: linear-gradient(135deg, #FDA4AF 0%, #F43F5E 100%);
-  --debt-tint: rgba(244, 63, 94, 0.14);
-  --debt-border: rgba(251, 113, 133, 0.3);
-  --debt-ring: rgba(251, 113, 133, 0.32);
+  --debt-tint: rgba(244, 63, 94, 0.12);
+  --debt-border: rgba(251, 113, 133, 0.28);
+  --debt-ring: rgba(251, 113, 133, 0.28);
 
   --paid: #34D399;
   --paid-grad: linear-gradient(135deg, #34D399 0%, #10B981 100%);
-  --paid-tint: rgba(16, 185, 129, 0.14);
-  --paid-border: rgba(52, 211, 153, 0.3);
+  --paid-tint: rgba(16, 185, 129, 0.12);
+  --paid-border: rgba(52, 211, 153, 0.28);
 
   --warn: #FBBF24;
-  --warn-tint: rgba(245, 158, 11, 0.14);
-  --warn-border: rgba(251, 191, 36, 0.3);
+  --warn-tint: rgba(245, 158, 11, 0.12);
+  --warn-border: rgba(251, 191, 36, 0.28);
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.32);
-  --clay-bottom-bar-bg: rgba(18, 12, 28, 0.95);
-  --clay-shell-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
-  --clay-sheet-shadow: 0 -10px 28px rgba(0, 0, 0, 0.45);
-  --clay-popover-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  --clay-bottom-bar-bg: rgba(9, 9, 11, 0.92);
+  --clay-shell-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --clay-sheet-shadow: 0 -10px 28px rgba(0, 0, 0, 0.5);
+  --clay-popover-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
 
-  --clay-card-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
-  --clay-hero-shadow: 0 8px 18px rgba(219, 39, 119, 0.26);
-  --paid-hero-shadow: 0 8px 18px rgba(16, 185, 129, 0.22);
+  --clay-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --clay-hero-shadow: 0 6px 16px rgba(162, 28, 175, 0.22);
+  --paid-hero-shadow: 0 6px 16px rgba(16, 185, 129, 0.2);
 
-  --clay-btn-shadow: 0 6px 14px rgba(219, 39, 119, 0.24);
-  --clay-btn-secondary-bg: #1D152B;
+  --clay-btn-shadow: 0 2px 8px rgba(162, 28, 175, 0.22);
+  --clay-btn-secondary-bg: #18181D;
   --clay-btn-secondary-shadow: 0 1px 2px rgba(0, 0, 0, 0.32);
-  --clay-btn-danger-shadow: 0 6px 14px rgba(244, 63, 94, 0.24);
-  --clay-btn-paid-shadow: 0 6px 14px rgba(16, 185, 129, 0.22);
+  --clay-btn-danger-shadow: 0 2px 8px rgba(244, 63, 94, 0.2);
+  --clay-btn-paid-shadow: 0 2px 8px rgba(16, 185, 129, 0.2);
 
-  --clay-input-shadow: 0 1px 2px rgba(0, 0, 0, 0.26);
+  --clay-input-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
   --clay-avatar-shadow: none;
 
   --on-dark-pill-bg: rgba(255, 255, 255, 0.18);

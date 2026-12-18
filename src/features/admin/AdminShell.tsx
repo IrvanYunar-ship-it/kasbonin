@@ -50,25 +50,17 @@ export function AdminShell({
 
   return (
     <div
-      className="min-h-dvh w-full sm:py-6 sm:px-4 md:px-6"
-      style={{ background: 'var(--bg-outer)', color: 'var(--text-primary)' }}
+      className="min-h-dvh w-full grid grid-cols-1 md:grid-cols-[248px_1fr]"
+      style={{ background: 'var(--bg-app)', color: 'var(--text-primary)' }}
     >
-      <div
-        className="mx-auto w-full max-w-[1040px] min-h-dvh sm:min-h-[calc(100dvh-3rem)] sm:rounded-[18px] overflow-hidden grid grid-cols-1 md:grid-cols-[220px_1fr]"
+      {/* SIDEBAR (Mobile top bar + Desktop sticky full-height sidebar) */}
+      <aside
+        className="border-b md:border-b-0 md:border-r md:sticky md:top-0 md:h-dvh md:overflow-y-auto flex flex-col justify-between p-3.5 md:p-4"
         style={{
-          background: 'var(--bg-app)',
-          border: '1px solid var(--border)',
-          boxShadow: 'var(--clay-card-shadow)',
+          background: 'var(--bg-sidebar)',
+          borderColor: 'var(--border)',
         }}
       >
-        {/* SIDEBAR (Mobile top bar + Desktop left sidebar) */}
-        <aside
-          className="border-b md:border-b-0 md:border-r flex flex-col justify-between p-3.5 md:p-4"
-          style={{
-            background: 'var(--bg-sidebar)',
-            borderColor: 'var(--border)',
-          }}
-        >
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2 px-0.5">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -251,18 +243,18 @@ export function AdminShell({
         </aside>
 
         {/* MAIN AREA */}
-        <div className="flex flex-col min-w-0">
+        <div className="flex flex-col min-w-0 min-h-0">
           <header
-            className="h-13 px-4 sm:px-5 border-b flex items-center justify-between gap-3 shrink-0"
+            className="sticky top-0 z-20 h-14 px-4 sm:px-6 lg:px-8 border-b flex items-center justify-between gap-3 shrink-0 backdrop-blur-md"
             style={{
-              background: 'var(--bg-card)',
+              background: 'var(--clay-bottom-bar-bg)',
               borderColor: 'var(--border)',
             }}
           >
             <div className="flex items-center gap-2 text-xs min-w-0">
               <span style={{ color: 'var(--text-muted)' }}>Admin</span>
               <span style={{ color: 'var(--border-strong)' }}>/</span>
-              <span className="font-extrabold truncate">
+              <span className="font-extrabold text-sm truncate">
                 {activeTab === 'accounts' ? 'Akun Warung' : 'Penyimpanan DB'}
               </span>
             </div>
@@ -304,9 +296,10 @@ export function AdminShell({
             </div>
           </header>
 
-          <main className="p-4 sm:p-5 flex-1 min-w-0">{children}</main>
+          <main className="p-4 sm:p-6 lg:px-8 lg:py-6 flex-1 min-w-0">
+            <div className="mx-auto w-full max-w-[1200px]">{children}</div>
+          </main>
         </div>
-      </div>
     </div>
   );
 }

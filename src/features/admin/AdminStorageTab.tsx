@@ -276,7 +276,8 @@ export function AdminStorageTab({
         ) : null}
       </ClayCard>
 
-      {/* 2. Kontrol Pendaftaran & Bantuan */}
+      {/* 2 & 3. Kontrol Pendaftaran & Bantuan + Batas Kuota Global (2 kolom di Desktop) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
       <ClayCard padding="md">
         <form onSubmit={(e) => void handleSaveRegAndWa(e)} className="space-y-3.5">
           <div>
@@ -382,7 +383,7 @@ export function AdminStorageTab({
             </p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 gap-2.5">
             <ClayInput
               label="Maks Akun Warung"
               type="number"
@@ -475,6 +476,7 @@ export function AdminStorageTab({
           </div>
         </form>
       </ClayCard>
+      </div>
     </div>
   );
 }

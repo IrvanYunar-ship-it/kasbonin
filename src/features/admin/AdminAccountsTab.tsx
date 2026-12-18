@@ -301,8 +301,8 @@ export function AdminAccountsTab({
       ) : null}
 
       {/* Search & 1-Click Filter Pills */}
-      <div className="space-y-2.5">
-        <div className="relative">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+        <div className="relative w-full lg:max-w-xs">
           <Search
             className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
             style={{ color: 'var(--text-muted)' }}
@@ -316,7 +316,7 @@ export function AdminAccountsTab({
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {filterPills.map((pill) => {
               const active = filter === pill.key;
