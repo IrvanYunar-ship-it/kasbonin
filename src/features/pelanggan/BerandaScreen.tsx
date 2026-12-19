@@ -555,7 +555,7 @@ export function BerandaScreen({
                           ? 'offline'
                           : summary.countBelumLunas === 0 && pelangganList.length > 0
                             ? 'celebrate'
-                            : 'default'
+                            : 'peek'
                       }
                       size="xs"
                     />

@@ -246,9 +246,8 @@ export function PratinjauNotaScreen({
       <article className="receipt-paper relative overflow-hidden flex flex-col gap-3">
         <header className="text-center pb-2.5 flex flex-col items-center" style={{ borderBottom: '1px solid var(--receipt-divider)' }}>
           <KasboninMascot
-            mood={pelanggan.sisaUtang <= 0 ? 'celebrate' : 'default'}
+            mood="monochrome"
             size="xs"
-            monochrome
             className="mb-1 opacity-85"
           />
           <h2

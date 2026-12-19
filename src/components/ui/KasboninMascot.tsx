@@ -1,9 +1,11 @@
-import alertMascot from '../../assets/mascot/alert.png';
-import celebrateMascot from '../../assets/mascot/celebrate.png';
-import defaultMascot from '../../assets/mascot/default.png';
-import offlineMascot from '../../assets/mascot/offline.png';
+import alertMascot from '../../assets/mascot/alert.webp';
+import celebrateMascot from '../../assets/mascot/celebrate.webp';
+import defaultMascot from '../../assets/mascot/default.webp';
+import monochromeMascot from '../../assets/mascot/monochrome.webp';
+import offlineMascot from '../../assets/mascot/offline.webp';
+import peekMascot from '../../assets/mascot/peek.webp';
 
-export type MascotMood = 'default' | 'celebrate' | 'offline' | 'alert';
+export type MascotMood = 'default' | 'peek' | 'celebrate' | 'offline' | 'alert' | 'monochrome';
 export type MascotSize = 'xs' | 'sm' | 'md' | 'lg';
 
 export interface KasboninMascotProps {
@@ -15,32 +17,38 @@ export interface KasboninMascotProps {
 }
 
 const SIZE_CLASS: Record<MascotSize, string> = {
-  xs: 'w-7 h-7',
-  sm: 'w-10 h-10',
-  md: 'w-14 h-14',
-  lg: 'w-20 h-20',
+  xs: 'w-9 h-9',
+  sm: 'w-12 h-12',
+  md: 'w-16 h-16',
+  lg: 'w-24 h-24',
 };
 
 const MASCOT_SRC: Record<MascotMood, string> = {
   default: defaultMascot,
+  peek: peekMascot,
   celebrate: celebrateMascot,
   offline: offlineMascot,
   alert: alertMascot,
+  monochrome: monochromeMascot,
 };
 
 const RIG_CLASS: Record<MascotMood, string> = {
   default: 'mascot-rig-default',
+  peek: 'mascot-rig-default',
   celebrate: 'mascot-rig-celebrate',
   offline: 'mascot-rig-offline',
   alert: 'mascot-rig-alert',
+  monochrome: '',
 };
 
 /**
- * Maskot Kucing Warung Putih modular dengan 4 ekspresi dan animasi rigging CSS:
- * - `default`: Senyum ramah (Header / Login / Tentang Aplikasi)
+ * Maskot Kucing Warung Putih modular dengan 6 ekspresi dan animasi rigging CSS:
+ * - `default`: Senyum ramah di balik mesin kasir (Header / Login / Tentang Aplikasi)
+ * - `peek`: Mengintip dari balik kartu/hero (Beranda)
  * - `celebrate`: Mata ceria + lencana centang hijau (Lunas / Empty state positif)
  * - `offline`: Tidur tenang + Zzz (Status offline / pending)
  * - `alert`: Kaget lucu + lencana tanda seru merah (Konfirmasi hapus / Guarded Delete)
+ * - `monochrome`: Cap struk abu-tinta untuk nota
  */
 export function KasboninMascot({
   mood = 'default',
