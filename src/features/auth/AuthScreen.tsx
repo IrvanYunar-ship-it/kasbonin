@@ -559,7 +559,7 @@ export function AuthScreen({
                     />
                     <span>
                       {isOnline
-                        ? 'Memeriksa status secara otomatis...'
+                        ? 'Memeriksa status...'
                         : 'Offline · Akan memeriksa otomatis saat terhubung'}
                     </span>
                   </div>

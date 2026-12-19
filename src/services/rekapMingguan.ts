@@ -400,22 +400,22 @@ interface RekapCanvasThemeColors {
 
 function readRekapThemeColors(): RekapCanvasThemeColors {
   const defaults: RekapCanvasThemeColors = {
-    bgApp: '#F8F6FB',
+    bgApp: '#FFFBF2',
     surfaceWhite: '#FFFFFF',
-    textPrimary: '#1F152E',
-    textSecondary: '#5B4E6E',
-    textMuted: '#7C6E90',
-    borderInput: '#EAE3F4',
+    textPrimary: '#1F2937',
+    textSecondary: '#4B5563',
+    textMuted: '#6B7280',
+    borderInput: '#DFD7C0',
     debt: '#E11D48',
-    debtTint: '#FFF1F2',
-    debtBorder: '#FECDD3',
-    paid: '#059669',
-    paidTint: '#ECFDF5',
-    paidBorder: '#A7F3D0',
-    primary: '#6D28D9',
-    primaryPink: '#DB2777',
-    brandStart: '#A21CAF',
-    brandEnd: '#DB2777',
+    debtTint: '#FFE4E6',
+    debtBorder: '#FDA4AF',
+    paid: '#15803D',
+    paidTint: '#DCFCE7',
+    paidBorder: '#86EFAC',
+    primary: '#15803D',
+    primaryPink: '#F59E0B',
+    brandStart: '#16A34A',
+    brandEnd: '#15803D',
   };
 
   if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') {
@@ -514,7 +514,7 @@ export function renderRekapCanvas(
 
   // Kartu utama
   ctx.save();
-  ctx.shadowColor = 'rgba(36, 22, 52, 0.12)';
+  ctx.shadowColor = 'rgba(31, 41, 55, 0.12)';
   ctx.shadowBlur = 18;
   ctx.shadowOffsetY = 8;
   ctx.beginPath();

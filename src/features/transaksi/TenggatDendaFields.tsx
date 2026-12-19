@@ -129,7 +129,7 @@ export function TenggatDendaFields({
 
           <ClayInput
             label="Keterangan Denda (Opsional)"
-            placeholder="Misal: Denda beras"
+            placeholder="Catatan denda"
             value={dendaKeterangan}
             onChange={(event) => onChangeDendaKeterangan(event.target.value)}
             disabled={disabled}

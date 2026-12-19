@@ -249,8 +249,8 @@ export function AdminShell({
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label={isDark ? 'Aktifkan Mode Terang' : 'Aktifkan Mode Gelap'}
-              title={isDark ? 'Mode Terang' : 'Mode Gelap'}
+              aria-label={isDark ? 'Ganti ke tema Light' : 'Ganti ke tema Dark'}
+              title={isDark ? 'Tema Light' : 'Tema Dark'}
               className="clay-press w-8 h-8 rounded-[9px] inline-flex items-center justify-center cursor-pointer"
               style={{
                 background: 'var(--bg-card)',
@@ -280,7 +280,7 @@ export function AdminShell({
           </div>
         </header>
 
-        <main className="p-3.5 sm:p-6 lg:px-8 lg:py-6 pb-24 md:pb-8 flex-1 min-w-0">
+        <main className="p-3.5 sm:p-6 lg:px-8 lg:py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8 flex-1 min-w-0">
           <div className="mx-auto w-full max-w-[1040px]">{children}</div>
         </main>
       </div>
@@ -288,7 +288,7 @@ export function AdminShell({
       {/* MOBILE BOTTOM NAV (2 Tab: Akun · Storage) */}
       <nav
         aria-label="Navigasi Panel Admin Mobile"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t grid grid-cols-2 h-16 px-2 backdrop-blur-md"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t grid grid-cols-2 min-h-[calc(4rem+env(safe-area-inset-bottom))] px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
         style={{
           background: 'var(--clay-bottom-bar-bg)',
           borderColor: 'var(--border)',
@@ -307,7 +307,7 @@ export function AdminShell({
               type="button"
               onClick={() => onSelectTab(key)}
               aria-current={active ? 'page' : undefined}
-              className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold cursor-pointer bg-transparent border-0 relative"
+              className="min-h-16 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold cursor-pointer bg-transparent border-0 relative"
               style={{
                 color: active ? 'var(--primary)' : 'var(--text-muted)',
               }}

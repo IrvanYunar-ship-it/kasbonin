@@ -1,5 +1,5 @@
 /**
- * Custom React hooks lintas fitur (tema Soft Clay, status koneksi online/offline, toast, sesi warung).
+ * Custom React hooks lintas fitur (tema Light/Dark, status koneksi online/offline, toast, sesi warung).
  * Mengekspor hooks bersama yang dipakai oleh fitur.
  */
 export { triggerHaptic } from './haptic';

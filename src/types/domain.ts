@@ -1,4 +1,4 @@
-export type ThemeName = 'kakeibo-light' | 'kakeibo-dark';
+export type ThemeName = 'light' | 'dark';
 
 export type SyncStatus = 'pending' | 'synced' | 'failed';
 

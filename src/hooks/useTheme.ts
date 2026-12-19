@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ThemeName } from '../types/domain';
 
-export const DEFAULT_THEME: ThemeName = 'kakeibo-light';
+export const DEFAULT_THEME: ThemeName = 'light';
 
 const THEME_STORAGE_KEY = 'kasbonin:theme:v2';
 
 const THEME_COLORS: Record<ThemeName, string> = {
-  'kakeibo-light': '#FFFBF2',
-  'kakeibo-dark': '#171513',
+  light: '#FFFBF2',
+  dark: '#171513',
 };
 
 const themeListeners = new Set<(theme: ThemeName) => void>();
 
 export function normalizeTheme(value: string | null): ThemeName {
-  if (value === 'kakeibo-dark' || value === 'berry-velvet') {
-    return 'kakeibo-dark';
+  if (value === 'dark' || value === 'kakeibo-dark' || value === 'berry-velvet') {
+    return 'dark';
   }
   return DEFAULT_THEME;
 }
@@ -32,20 +32,11 @@ function applyThemeToDom(nextTheme: ThemeName): void {
 export interface ThemeOption {
   id: ThemeName;
   label: string;
-  description: string;
 }
 
 export const THEME_OPTIONS: readonly ThemeOption[] = [
-  {
-    id: 'kakeibo-light',
-    label: 'Mode Terang',
-    description: 'Kertas krem hangat, Butter & Matcha',
-  },
-  {
-    id: 'kakeibo-dark',
-    label: 'Mode Gelap',
-    description: 'Arang hangat (Warm Charcoal) nyaman di mata',
-  },
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
 ];
 
 function readStoredTheme(): ThemeName {
@@ -53,11 +44,7 @@ function readStoredTheme(): ThemeName {
   try {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
     const normalized = normalizeTheme(stored);
-    if (
-      stored &&
-      stored !== 'kakeibo-light' &&
-      stored !== 'kakeibo-dark'
-    ) {
+    if (stored && stored !== 'light' && stored !== 'dark') {
       window.localStorage.setItem(THEME_STORAGE_KEY, normalized);
     }
     return normalized;
@@ -113,12 +100,12 @@ export function useTheme() {
   }, []);
 
   const toggleTheme = useCallback(() => {
-    setTheme(theme === 'kakeibo-dark' ? 'kakeibo-light' : 'kakeibo-dark');
+    setTheme(theme === 'dark' ? 'light' : 'dark');
   }, [setTheme, theme]);
 
   return {
     theme,
-    isDark: theme === 'kakeibo-dark',
+    isDark: theme === 'dark',
     setTheme,
     toggleTheme,
     themes: THEME_OPTIONS,

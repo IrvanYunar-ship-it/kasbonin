@@ -21,7 +21,11 @@ export function AppShell({
   flushMain = false,
   contentClassName = '',
 }: AppShellProps) {
-  const mainBottomPad = floatingNav ? 'pb-24' : 'pb-6';
+  const mainBottomPad = floatingNav
+    ? 'pb-[calc(6.25rem+env(safe-area-inset-bottom))] sm:pb-4'
+    : bottomBar
+      ? 'pb-[calc(5.75rem+env(safe-area-inset-bottom))] sm:pb-6'
+      : 'pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-6';
   const mainBaseClass = flushMain
     ? `flex-1 flex flex-col ${mainBottomPad}`
     : `flex-1 flex flex-col px-4 pt-3 ${mainBottomPad}`;
@@ -40,8 +44,13 @@ export function AppShell({
 
         {floatingNav ? (
           bottomBar || floatingAction ? (
-            <div className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] sm:bottom-3 z-30 h-0 overflow-visible pointer-events-none px-3">
-              <div className="-translate-y-full flex items-center gap-2.5">
+            <div
+              className="fixed bottom-0 inset-x-0 sm:sticky sm:bottom-0 sm:inset-x-auto sm:mt-auto z-30 pointer-events-none px-3 pt-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3"
+              style={{
+                background: 'linear-gradient(to top, var(--bg-app) 58%, transparent 100%)',
+              }}
+            >
+              <div className="flex items-center gap-2.5">
                 {bottomBar ? <div className="flex-1 min-w-0 pointer-events-auto">{bottomBar}</div> : null}
                 {floatingAction ? <div className="shrink-0 pointer-events-auto">{floatingAction}</div> : null}
               </div>
@@ -50,7 +59,7 @@ export function AppShell({
         ) : (
           <>
             {floatingAction ? (
-              <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] sm:bottom-[4.75rem] z-30 h-0 overflow-visible pointer-events-none flex justify-end px-4">
+              <div className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 sm:sticky sm:bottom-[4.75rem] sm:right-auto z-30 h-0 overflow-visible pointer-events-none flex justify-end sm:px-4">
                 <div className="-translate-y-full pointer-events-auto">{floatingAction}</div>
               </div>
             ) : null}

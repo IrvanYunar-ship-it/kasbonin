@@ -630,7 +630,7 @@ export function AdminAccountInspector({
                     className="clay-press h-9 px-3 rounded-[9px] text-xs font-bold inline-flex items-center gap-1.5 no-underline flex-1 justify-center"
                     style={{
                       background: 'var(--paid)',
-                      color: '#FFFFFF',
+                      color: 'var(--text-on-brand)',
                     }}
                   >
                     <MessageCircle className="w-3.5 h-3.5" />

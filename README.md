@@ -8,9 +8,9 @@ Dibuat untuk tugas mata kuliah Rekayasa Perangkat Lunak (RPL) — Kelompok 2.
 
 - **Catat & bayar kasbon**: Input rincian barang atau total langsung, bayar cicilan, hingga pelunasan penuh.
 - **Data pelanggan**: Pencarian, filter status (Lunas / Belum Lunas), pengurutan, serta konfirmasi aman saat menghapus pelanggan yang masih memiliki tanggungan.
-- **Nota & rekap mingguan**: Salin teks struk atau simpan sebagai gambar PNG untuk dikirim ke WhatsApp, dilengkapi rekap kas masuk dan keluar mingguan.
-- **Offline-first & PWA**: Dapat dipasang di perangkat, berjalan tanpa internet, dan mendukung 3 pilihan tema tampilan.
-- **Akun warung**: Daftar, masuk, serta kode pemulihan (`WRG-XXXX-XXXX`) untuk reset password.
+- **Nota & rekap mingguan**: Salin teks struk atau unduh sebagai PDF untuk dikirim ke WhatsApp, dilengkapi rekap kas masuk dan keluar mingguan.
+- **Offline-first & PWA**: Dapat dipasang di perangkat, berjalan tanpa internet, serta mendukung tema **Light** dan **Dark**.
+- **Akun warung & Panel Admin**: Pendaftaran warung dengan persetujuan Admin serta pemantauan akun & kuota penyimpanan.
 
 ## Tech Stack
 

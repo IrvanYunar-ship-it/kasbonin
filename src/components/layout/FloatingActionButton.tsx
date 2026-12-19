@@ -29,7 +29,7 @@ export function FloatingActionButton({
       }`}
       style={{
         background: 'var(--brand-butter)',
-        color: '#1F2937',
+        color: 'var(--on-butter)',
         border: '2px solid var(--border-craft)',
         boxShadow: 'var(--craft-fab-shadow)',
       }}

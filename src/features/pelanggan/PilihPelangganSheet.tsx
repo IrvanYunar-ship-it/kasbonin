@@ -91,7 +91,7 @@ export function PilihPelangganSheet({
     }
     const trimmedWa = nomorWaBaru.trim();
     if (trimmedWa && !isValidNomorWa(trimmedWa)) {
-      setNomorWaError('Format nomor WhatsApp tidak valid (9–15 digit, contoh: 081234567890).');
+      setNomorWaError('Format nomor WhatsApp tidak valid (9–15 digit, diawali 08 atau 62).');
       return;
     }
     setNamaError(undefined);
@@ -292,7 +292,7 @@ export function PilihPelangganSheet({
             type="tel"
             inputMode="tel"
             label="Nomor WhatsApp (Opsional)"
-            placeholder="081234567890"
+            placeholder="0812xxxxxxxx"
             value={nomorWaBaru}
             onChange={(event) => {
               setNomorWaBaru(event.target.value);

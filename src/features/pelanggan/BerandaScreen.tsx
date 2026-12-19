@@ -390,12 +390,12 @@ export function BerandaScreen({
             guarded={
               deleteSummary.requiresGuard
                 ? {
-                    warningTitle: 'Kasbon Belum Lunas',
-                    totalSisaKasbon: deleteSummary.totalSisaKasbon,
-                    checkboxLabel: `Saya paham sisa kasbon ${formatRupiah(
-                      deleteSummary.totalSisaKasbon,
-                    )} ikut terhapus`,
-                  }
+                  warningTitle: 'Kasbon Belum Lunas',
+                  totalSisaKasbon: deleteSummary.totalSisaKasbon,
+                  checkboxLabel: `Saya paham sisa kasbon ${formatRupiah(
+                    deleteSummary.totalSisaKasbon,
+                  )} ikut terhapus`,
+                }
                 : undefined
             }
             onConfirm={handleConfirmBulkDelete}
@@ -637,13 +637,10 @@ export function BerandaScreen({
       ) : null}
 
       <div
-        className={`px-4 flex flex-col gap-3.5 pt-1 ${
-          !isLoadingPelanggan && pelangganList.length === 0
+        className={`px-4 flex flex-col gap-3.5 pt-1 ${!isLoadingPelanggan && pelangganList.length === 0
             ? 'flex-1 justify-center'
-            : !selectionMode && pelangganList.length > 0
-              ? 'pb-20'
-              : ''
-        }`.trim()}
+            : ''
+          }`.trim()}
       >
         {isLoadingPelanggan ? (
           <div className="flex flex-col gap-3">

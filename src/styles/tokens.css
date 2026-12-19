@@ -1,5 +1,5 @@
 :root,
-[data-theme="kakeibo-light"] {
+[data-theme="light"] {
   color-scheme: light;
   --bg-outer: #F3ECE0;
   --bg-app: #FFFBF2;
@@ -50,6 +50,7 @@
   /* Kakeibo Butter Hero Tokens */
   --brand-butter: #FEF08A;
   --brand-butter-deep: #FDE047;
+  --on-butter: #1F2937;
   --hero-bg: #FEF08A;
   --hero-text: #1F2937;
   --hero-text-soft: #4B5563;
@@ -116,7 +117,7 @@
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-[data-theme="kakeibo-dark"] {
+[data-theme="dark"] {
   color-scheme: dark;
   --bg-outer: #100E0D;
   --bg-app: #171513;
@@ -164,6 +165,7 @@
 
   --brand-butter: #FDE047;
   --brand-butter-deep: #FACC15;
+  --on-butter: #171513;
   --hero-bg: #2A2416;
   --hero-text: #FEF9C3;
   --hero-text-soft: #D6CEB8;
@@ -288,7 +290,6 @@
   .bottom-bar,
   .print-hide,
   .toast,
-  .drawer-backdrop,
   .modal-backdrop {
     display: none !important;
   }

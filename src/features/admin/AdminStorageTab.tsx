@@ -96,7 +96,7 @@ export function AdminStorageTab({
 
     const trimmedWa = adminWhatsapp.trim();
     if (trimmedWa && !isValidNomorWa(trimmedWa)) {
-      setRegError('Format nomor WhatsApp Admin tidak valid (9–15 digit, contoh: 081234567890).');
+      setRegError('Format nomor WhatsApp Admin tidak valid (9–15 digit, diawali 08 atau 62).');
       return;
     }
 

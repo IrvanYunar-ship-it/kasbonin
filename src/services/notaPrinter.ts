@@ -122,22 +122,22 @@ interface NotaCanvasThemeColors {
 
 function readNotaThemeColors(): NotaCanvasThemeColors {
   const defaults: NotaCanvasThemeColors = {
-    bgApp: '#F8F6FB',
+    bgApp: '#FFFBF2',
     receiptBg: '#FFFFFF',
-    receiptBorder: '#C4B5FD',
-    receiptDivider: '#241634',
-    textPrimary: '#1F152E',
-    textSecondary: '#5B4E6E',
-    textMuted: '#7C6E90',
-    borderInput: '#EAE3F4',
+    receiptBorder: '#C7BFAE',
+    receiptDivider: '#1F2937',
+    textPrimary: '#1F2937',
+    textSecondary: '#4B5563',
+    textMuted: '#6B7280',
+    borderInput: '#DFD7C0',
     debt: '#E11D48',
-    debtTint: '#FFF1F2',
-    paid: '#059669',
-    paidTint: '#ECFDF5',
-    primary: '#6D28D9',
-    primaryPink: '#DB2777',
-    brandStart: '#6D28D9',
-    brandEnd: '#DB2777',
+    debtTint: '#FFE4E6',
+    paid: '#15803D',
+    paidTint: '#DCFCE7',
+    primary: '#15803D',
+    primaryPink: '#F59E0B',
+    brandStart: '#16A34A',
+    brandEnd: '#15803D',
   };
 
   if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') {
@@ -502,7 +502,7 @@ export class NotaPrinter {
 
     // Kartu struk putih dengan bayangan halus & aksen gradien atas
     ctx.save();
-    ctx.shadowColor = 'rgba(36, 22, 52, 0.12)';
+    ctx.shadowColor = 'rgba(31, 41, 55, 0.12)';
     ctx.shadowBlur = 18;
     ctx.shadowOffsetY = 8;
     ctx.beginPath();

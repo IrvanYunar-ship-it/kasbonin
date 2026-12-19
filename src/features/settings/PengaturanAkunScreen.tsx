@@ -603,7 +603,7 @@ export function PengaturanAkunScreen({
         </ClayCard>
       </section>
 
-      {/* APLIKASI: MODE TERANG/GELAP + PWA */}
+      {/* APLIKASI: TEMA DARK/LIGHT + PWA */}
       <section className="flex flex-col gap-2">
         <h2
           className="m-0 px-1 text-xs font-extrabold uppercase tracking-wider"
@@ -628,13 +628,13 @@ export function PengaturanAkunScreen({
                   className="text-sm font-bold tracking-tight"
                   style={{ color: 'var(--text-primary)' }}
                 >
-                  Mode Gelap
+                  Tema Tampilan
                 </div>
                 <div
                   className="text-xs truncate mt-0.5"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  {isDark ? 'Berry Velvet (Gelap)' : 'Violet Pink (Terang)'}
+                  {isDark ? 'Dark' : 'Light'}
                 </div>
               </div>
             </div>
@@ -643,11 +643,11 @@ export function PengaturanAkunScreen({
               type="button"
               role="switch"
               aria-checked={isDark}
-              aria-label="Aktifkan Mode Gelap"
+              aria-label="Ganti tema ke Dark atau Light"
               onClick={() => {
                 toggleTheme();
                 showToast({
-                  message: isDark ? 'Mode Terang diaktifkan' : 'Mode Gelap diaktifkan',
+                  message: isDark ? 'Tema Light diaktifkan' : 'Tema Dark diaktifkan',
                   tone: 'success',
                 });
               }}
@@ -663,7 +663,7 @@ export function PengaturanAkunScreen({
                   isDark ? 'translate-x-5' : 'translate-x-0.5'
                 }`}
                 style={{
-                  background: '#FFFFFF',
+                  background: 'var(--surface-white)',
                   boxShadow: 'var(--shadow-sm)',
                 }}
               />

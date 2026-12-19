@@ -155,7 +155,7 @@ function sanitizeOptionalNomorWa(raw?: string | null): string | undefined {
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
   if (!isValidNomorWa(trimmed)) {
-    throw new Error('Format nomor WhatsApp tidak valid (9–15 digit, contoh: 081234567890).');
+    throw new Error('Format nomor WhatsApp tidak valid (9–15 digit, diawali 08 atau 62).');
   }
   return normalisasiNomorWa(trimmed);
 }

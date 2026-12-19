@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id" data-theme="kakeibo-light">
+<html lang="id" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -13,8 +13,8 @@
       (function () {
         try {
           var t = localStorage.getItem('kasbonin:theme:v2');
-          if (t === 'kakeibo-dark' || t === 'berry-velvet') {
-            document.documentElement.setAttribute('data-theme', 'kakeibo-dark');
+          if (t === 'dark' || t === 'kakeibo-dark' || t === 'berry-velvet') {
+            document.documentElement.setAttribute('data-theme', 'dark');
             var meta = document.querySelector('meta[name="theme-color"]');
             if (meta) meta.setAttribute('content', '#171513');
           }

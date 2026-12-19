@@ -1,5 +1,5 @@
 /**
- * Komponen UI reusable Soft Clay (Button, Card, Modal/BottomSheet, Input, Badge, Toast).
+ * Komponen UI reusable (Button, Card, Modal/BottomSheet, Input, Badge, Toast).
  * Mengekspor antarmuka publik komponen UI lintas fitur.
  */
 export {
