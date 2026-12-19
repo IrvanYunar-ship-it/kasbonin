@@ -44,7 +44,7 @@ export function KasbonModeTabs({
                 onChange(tab.id);
               }
             }}
-            className="clay-press min-h-[40px] rounded-[12px] px-2 py-2 text-xs font-extrabold whitespace-nowrap cursor-pointer transition disabled:opacity-55"
+            className="clay-press min-h-[40px] rounded-[12px] px-2 py-2 text-xs font-semibold whitespace-nowrap cursor-pointer transition disabled:opacity-55"
             style={
               active
                 ? {

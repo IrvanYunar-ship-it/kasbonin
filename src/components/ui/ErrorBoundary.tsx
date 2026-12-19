@@ -78,7 +78,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           </span>
 
           <div className="flex flex-col gap-1">
-            <h1 className="m-0 text-base font-extrabold tracking-tight">
+            <h1 className="m-0 text-base font-semibold tracking-tight">
               {this.state.isChunkError
                 ? 'Pembaruan Aplikasi Tersedia'
                 : 'Terjadi Gangguan Tampilan'}

@@ -503,7 +503,7 @@ export function BerandaScreen({
               <AppLogo size="sm" className="!w-9 !h-9 !rounded-[11px]" />
               <div className="min-w-0">
                 <h1
-                  className="m-0 text-base font-extrabold tracking-tight truncate"
+                  className="m-0 text-base font-semibold tracking-tight truncate"
                   style={{ color: 'var(--text-primary)' }}
                 >
                   {session.namaWarung}
@@ -534,14 +534,13 @@ export function BerandaScreen({
                 className="relative rounded-[18px] p-4 flex flex-col gap-3 overflow-hidden"
                 style={{
                   background: 'var(--hero-bg)',
-                  border: '2px solid var(--border-craft)',
                   boxShadow: 'var(--clay-hero-shadow)',
                   color: 'var(--hero-text)',
                 }}
               >
                 <div className="relative flex items-center justify-between gap-2">
                   <span
-                    className="inline-flex items-center gap-1.5 text-xs font-extrabold"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold"
                     style={{ color: 'var(--hero-text-soft)' }}
                   >
                     <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
@@ -583,7 +582,7 @@ export function BerandaScreen({
                     >
                       {totalKasbonParts.prefix}
                     </span>
-                    <span className="text-[28px] font-extrabold tracking-tight leading-none">
+                    <span className="text-[28px] font-bold tracking-tight leading-none">
                       {hideNominal ? '••••••' : totalKasbonParts.angka}
                     </span>
                   </div>
@@ -610,7 +609,7 @@ export function BerandaScreen({
                     <ArrowDownLeft className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--paid)' }} />
                     <span className="truncate">Uang Masuk</span>
                     <strong
-                      className="font-extrabold tabular whitespace-nowrap"
+                      className="font-bold tabular whitespace-nowrap"
                       style={{ color: 'var(--hero-text)' }}
                     >
                       {hideNominal ? 'Rp ••••••' : formatRupiah(summary.uangMasuk)}
@@ -769,7 +768,7 @@ export function BerandaScreen({
                   <section className="flex flex-col gap-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <h2
-                        className="tabular m-0 text-xs font-extrabold tracking-tight"
+                        className="tabular m-0 text-xs font-semibold tracking-tight"
                         style={{ color: 'var(--text-primary)' }}
                       >
                         {`Belum Lunas (${filtered.belumLunas.length})`}
@@ -815,7 +814,7 @@ export function BerandaScreen({
                 {showBelumAdaKasbonSection ? (
                   <section className="flex flex-col gap-2.5">
                     <h2
-                      className="tabular m-0 text-xs font-extrabold tracking-tight"
+                      className="tabular m-0 text-xs font-semibold tracking-tight"
                       style={{ color: 'var(--text-primary)' }}
                     >
                       {`Belum Ada Kasbon (${filtered.belumAdaKasbon.length})`}
@@ -844,7 +843,7 @@ export function BerandaScreen({
                       <>
                         <div className="flex items-center justify-between gap-2">
                           <h2
-                            className="tabular m-0 text-xs font-extrabold tracking-tight"
+                            className="tabular m-0 text-xs font-semibold tracking-tight"
                             style={{ color: 'var(--text-primary)' }}
                           >
                             {`Lunas (${filtered.lunas.length})`}

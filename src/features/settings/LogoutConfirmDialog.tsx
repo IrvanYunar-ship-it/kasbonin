@@ -60,7 +60,7 @@ export function LogoutConfirmDialog({
             }}
           >
             <div
-              className="flex items-center gap-1.5 text-xs font-extrabold"
+              className="flex items-center gap-1.5 text-xs font-semibold"
               style={{ color: 'var(--debt)' }}
             >
               <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -68,7 +68,7 @@ export function LogoutConfirmDialog({
             </div>
             <p className="m-0 text-xs leading-relaxed" style={{ color: 'var(--text-primary)' }}>
               Masih ada{' '}
-              <strong className="tabular font-extrabold" style={{ color: 'var(--debt)' }}>
+              <strong className="tabular font-bold" style={{ color: 'var(--debt)' }}>
                 {pendingCount}
               </strong>{' '}
               perubahan lokal yang belum tersinkron ke cloud. Sebaiknya sinkronkan terlebih dahulu saat online agar aman di perangkat lain.

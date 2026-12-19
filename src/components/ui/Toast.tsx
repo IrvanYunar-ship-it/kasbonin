@@ -53,7 +53,7 @@ export function Toast({ toast, onDismiss }: ToastProps) {
               onDismiss(toast.id);
               void action?.();
             }}
-            className="clay-press inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-full text-xs font-extrabold cursor-pointer"
+            className="clay-press inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-full text-xs font-semibold cursor-pointer"
             style={{
               background: 'var(--brand-grad)',
               color: 'var(--text-on-brand)',

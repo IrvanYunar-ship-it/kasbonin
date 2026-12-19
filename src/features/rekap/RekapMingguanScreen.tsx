@@ -289,7 +289,7 @@ export function RekapMingguanScreen({
 
           <div className="min-w-0 flex-1 text-center">
             <div
-              className="text-sm font-extrabold tracking-tight truncate"
+              className="text-sm font-semibold tracking-tight truncate"
               style={{ color: 'var(--text-primary)' }}
             >
               {rekap.range.labelUtama}
@@ -359,7 +359,7 @@ export function RekapMingguanScreen({
                 <span className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
                   {totalUtangParts.prefix}
                 </span>
-                <span className="text-[22px] font-extrabold tracking-tight leading-none truncate">
+                <span className="text-[22px] font-bold tracking-tight leading-none truncate">
                   {totalUtangParts.angka}
                 </span>
               </div>
@@ -383,7 +383,7 @@ export function RekapMingguanScreen({
                 <span className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
                   {totalBayarParts.prefix}
                 </span>
-                <span className="text-[22px] font-extrabold tracking-tight leading-none truncate">
+                <span className="text-[22px] font-bold tracking-tight leading-none truncate">
                   {totalBayarParts.angka}
                 </span>
               </div>
@@ -434,7 +434,7 @@ export function RekapMingguanScreen({
 
                 <div className="min-w-0">
                   <div
-                    className="text-xs font-extrabold truncate"
+                    className="text-xs font-semibold truncate"
                     style={{
                       color:
                         rekap.statusArusKas === 'surplus'
@@ -512,7 +512,7 @@ export function RekapMingguanScreen({
           <section aria-label="Aktivitas minggu ini" className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between gap-2 px-0.5">
               <h2
-                className="m-0 text-sm font-extrabold tracking-tight truncate"
+                className="m-0 text-sm font-semibold tracking-tight truncate"
                 style={{ color: 'var(--text-primary)' }}
               >
                 {filteredDay

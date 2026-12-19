@@ -26,7 +26,7 @@ const VARIANT_STYLE: Record<ClayCardVariant, CSSProperties> = {
   },
   hero: {
     background: 'var(--hero-bg)',
-    border: '2px solid var(--border-craft)',
+    border: 'none',
     boxShadow: 'var(--clay-hero-shadow)',
     color: 'var(--hero-text)',
   },

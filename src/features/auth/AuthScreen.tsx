@@ -337,7 +337,7 @@ export function AuthScreen({
           });
         } else if (result.role === 'admin') {
           showToast({
-            message: 'Masuk ke Panel Admin Kasbonin',
+            message: 'Login ke Panel Admin Kasbonin',
             tone: 'success',
           });
         }
@@ -448,7 +448,7 @@ export function AuthScreen({
             }}
           >
             <WifiOff className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Mode offline · Masuk &amp; daftar butuh internet</span>
+            <span className="truncate">Mode offline · Login &amp; daftar butuh internet</span>
           </div>
         ) : null}
 
@@ -475,7 +475,7 @@ export function AuthScreen({
             <header className="flex items-center gap-2.5 px-0.5">
               <AppLogo size="sm" />
               <span
-                className="text-base font-extrabold tracking-tight"
+                className="text-base font-semibold tracking-tight"
                 style={{ color: 'var(--text-primary)' }}
               >
                 Kasbonin
@@ -498,7 +498,7 @@ export function AuthScreen({
                     </div>
                     <div className="min-w-0 space-y-1">
                       <h1
-                        className="m-0 text-base font-extrabold tracking-tight leading-snug"
+                        className="m-0 text-base font-semibold tracking-tight leading-snug"
                         style={{ color: 'var(--text-primary)' }}
                       >
                         Menunggu persetujuan Admin
@@ -579,7 +579,7 @@ export function AuthScreen({
                     </div>
                     <div className="min-w-0 space-y-1">
                       <h1
-                        className="m-0 text-base font-extrabold tracking-tight leading-snug"
+                        className="m-0 text-base font-semibold tracking-tight leading-snug"
                         style={{ color: 'var(--paid)' }}
                       >
                         Akun disetujui
@@ -589,8 +589,8 @@ export function AuthScreen({
                         style={{ color: 'var(--text-secondary)' }}
                       >
                         {isAutoLoggingIn
-                          ? 'Sedang masuk ke beranda...'
-                          : 'Akun warung Anda sudah aktif. Silakan masuk dengan password Anda.'}
+                          ? 'Sedang login ke beranda...'
+                          : 'Akun warung Anda sudah aktif. Silakan login dengan password Anda.'}
                       </p>
                     </div>
                   </div>
@@ -603,7 +603,7 @@ export function AuthScreen({
                       fullWidth
                       onClick={() => handleExitWaitingToLogin(pendingRegistration?.nomorWa)}
                     >
-                      Lanjut ke Masuk
+                      Lanjut ke Login
                     </ClayButton>
                   ) : null}
                 </>
@@ -622,7 +622,7 @@ export function AuthScreen({
                     </div>
                     <div className="min-w-0 space-y-1">
                       <h1
-                        className="m-0 text-base font-extrabold tracking-tight leading-snug"
+                        className="m-0 text-base font-semibold tracking-tight leading-snug"
                         style={{ color: 'var(--debt)' }}
                       >
                         Pendaftaran tidak disetujui
@@ -653,7 +653,7 @@ export function AuthScreen({
                       fullWidth
                       onClick={() => handleExitWaitingToLogin()}
                     >
-                      Kembali ke Masuk
+                      Kembali ke Login
                     </ClayButton>
                   </div>
                 </>
@@ -668,19 +668,19 @@ export function AuthScreen({
                   className="bg-transparent border-0 p-1 text-xs font-semibold cursor-pointer underline-offset-4 hover:underline"
                   style={{ color: 'var(--text-muted)' }}
                 >
-                  Masuk dengan akun lain
+                  Login dengan akun lain
                 </button>
               </div>
             ) : null}
           </div>
         ) : tab === 'login' ? (
-          /* ================= LAYAR MASUK (DEFAULT, FOKUS & BERSIH) ================= */
+          /* ================= LAYAR LOGIN (DEFAULT, FOKUS & BERSIH) ================= */
           <div className="flex flex-col gap-5">
             <header className="flex flex-col gap-3 px-0.5">
               <div className="flex items-center gap-2.5">
                 <AppLogo size="sm" />
                 <span
-                  className="text-base font-extrabold tracking-tight"
+                  className="text-base font-semibold tracking-tight"
                   style={{ color: 'var(--text-primary)' }}
                 >
                   Kasbonin
@@ -689,10 +689,10 @@ export function AuthScreen({
 
               <div>
                 <h1
-                  className="m-0 text-[22px] font-extrabold tracking-tight leading-tight"
+                  className="m-0 text-[22px] font-semibold tracking-tight leading-tight"
                   style={{ color: 'var(--text-primary)' }}
                 >
-                  Masuk
+                  Login
                 </h1>
                 <p
                   className="m-0 mt-1 text-xs leading-relaxed"
@@ -774,7 +774,7 @@ export function AuthScreen({
                   loading={isSubmitting}
                   className="mt-1"
                 >
-                  Masuk
+                  Login
                 </ClayButton>
               </form>
 
@@ -794,7 +794,7 @@ export function AuthScreen({
               <button
                 type="button"
                 onClick={() => handleSwitchMode('register')}
-                className="bg-transparent border-0 p-1 font-extrabold cursor-pointer underline-offset-4 hover:underline"
+                className="bg-transparent border-0 p-1 font-semibold cursor-pointer underline-offset-4 hover:underline"
                 style={{ color: 'var(--primary)' }}
               >
                 Daftar Warung
@@ -806,7 +806,7 @@ export function AuthScreen({
           <div className="flex flex-col gap-4">
             <header className="flex items-start gap-3">
               <IconButton
-                aria-label="Kembali ke Masuk"
+                aria-label="Kembali ke Login"
                 onClick={() => handleSwitchMode('login')}
               >
                 <ArrowLeft className="w-4 h-4" />
@@ -814,7 +814,7 @@ export function AuthScreen({
 
               <div className="min-w-0 pt-0.5">
                 <h1
-                  className="m-0 text-lg font-extrabold tracking-tight leading-tight"
+                  className="m-0 text-lg font-semibold tracking-tight leading-tight"
                   style={{ color: 'var(--text-primary)' }}
                 >
                   Daftar Akun Warung
@@ -846,7 +846,7 @@ export function AuthScreen({
                   </div>
                   <div className="space-y-1">
                     <div
-                      className="text-sm font-extrabold"
+                      className="text-sm font-semibold"
                       style={{ color: 'var(--text-primary)' }}
                     >
                       {!registerStatus.allowSelfRegister
@@ -869,7 +869,7 @@ export function AuthScreen({
                     fullWidth
                     onClick={() => handleSwitchMode('login')}
                   >
-                    Kembali ke Masuk
+                    Kembali ke Login
                   </ClayButton>
                 </div>
               ) : (
@@ -995,10 +995,10 @@ export function AuthScreen({
                 <button
                   type="button"
                   onClick={() => handleSwitchMode('login')}
-                  className="bg-transparent border-0 p-1 font-extrabold cursor-pointer underline-offset-4 hover:underline"
+                  className="bg-transparent border-0 p-1 font-semibold cursor-pointer underline-offset-4 hover:underline"
                   style={{ color: 'var(--primary)' }}
                 >
-                  Masuk
+                  Login
                 </button>
               </div>
             ) : null}

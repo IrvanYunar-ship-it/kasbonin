@@ -24,7 +24,7 @@ const VARIANT_STYLE: Record<ClayButtonVariant, CSSProperties> = {
   primary: {
     background: 'var(--brand-grad)',
     color: 'var(--text-on-brand)',
-    border: '2px solid var(--border-craft)',
+    border: 'none',
     boxShadow: 'var(--clay-btn-shadow)',
   },
   secondary: {
@@ -36,7 +36,7 @@ const VARIANT_STYLE: Record<ClayButtonVariant, CSSProperties> = {
   danger: {
     background: 'var(--debt-grad)',
     color: 'var(--text-on-brand)',
-    border: '2px solid var(--border-craft)',
+    border: 'none',
     boxShadow: 'var(--clay-btn-danger-shadow)',
   },
   debt: {
@@ -48,7 +48,7 @@ const VARIANT_STYLE: Record<ClayButtonVariant, CSSProperties> = {
   paid: {
     background: 'var(--paid-grad)',
     color: 'var(--text-on-brand)',
-    border: '2px solid var(--border-craft)',
+    border: 'none',
     boxShadow: 'var(--clay-btn-paid-shadow)',
   },
   ghost: {

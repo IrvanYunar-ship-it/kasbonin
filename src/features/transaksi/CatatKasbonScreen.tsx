@@ -402,7 +402,7 @@ export function CatatKasbonScreen({
             Sisa Kasbon
           </div>
           <div
-            className="text-sm font-extrabold tabular"
+            className="text-sm font-bold tabular"
             style={{ color: contextSisaUtang > 0 ? 'var(--debt)' : 'var(--paid)' }}
           >
             {formatRupiah(contextSisaUtang)}

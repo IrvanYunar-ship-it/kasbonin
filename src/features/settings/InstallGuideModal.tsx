@@ -134,7 +134,7 @@ export function InstallGuideModal({
               </span>
               <div className="min-w-0 flex-1">
                 <div
-                  className="text-xs font-extrabold tracking-tight"
+                  className="text-xs font-semibold tracking-tight"
                   style={{ color: 'var(--text-primary)' }}
                 >
                   {`${step.number}. ${step.title}`}

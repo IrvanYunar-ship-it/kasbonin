@@ -328,7 +328,7 @@ export function PengaturanAkunScreen({
       {/* PROFIL WARUNG */}
       <section className="flex flex-col gap-2">
         <h2
-          className="m-0 px-1 text-xs font-extrabold uppercase tracking-wider"
+          className="m-0 px-1 text-xs font-semibold uppercase tracking-wider"
           style={{ color: 'var(--text-secondary)' }}
         >
           Profil Warung
@@ -432,7 +432,7 @@ export function PengaturanAkunScreen({
       {/* DATA & SINKRONISASI */}
       <section className="flex flex-col gap-2">
         <h2
-          className="m-0 px-1 text-xs font-extrabold uppercase tracking-wider"
+          className="m-0 px-1 text-xs font-semibold uppercase tracking-wider"
           style={{ color: 'var(--text-secondary)' }}
         >
           Data &amp; Sinkronisasi
@@ -483,7 +483,7 @@ export function PengaturanAkunScreen({
             >
               <div className="flex items-center justify-between gap-2">
                 <div
-                  className="flex items-center gap-1.5 text-xs font-extrabold"
+                  className="flex items-center gap-1.5 text-xs font-semibold"
                   style={{ color: 'var(--debt)' }}
                 >
                   <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -566,7 +566,7 @@ export function PengaturanAkunScreen({
       {/* KEAMANAN */}
       <section className="flex flex-col gap-2">
         <h2
-          className="m-0 px-1 text-xs font-extrabold uppercase tracking-wider"
+          className="m-0 px-1 text-xs font-semibold uppercase tracking-wider"
           style={{ color: 'var(--text-secondary)' }}
         >
           Keamanan
@@ -606,7 +606,7 @@ export function PengaturanAkunScreen({
       {/* APLIKASI: TEMA DARK/LIGHT + PWA */}
       <section className="flex flex-col gap-2">
         <h2
-          className="m-0 px-1 text-xs font-extrabold uppercase tracking-wider"
+          className="m-0 px-1 text-xs font-semibold uppercase tracking-wider"
           style={{ color: 'var(--text-secondary)' }}
         >
           Aplikasi
@@ -776,7 +776,7 @@ export function PengaturanAkunScreen({
       {adminHelpUrl ? (
         <section className="flex flex-col gap-2">
           <h2
-            className="m-0 px-1 text-xs font-extrabold uppercase tracking-wider"
+            className="m-0 px-1 text-xs font-semibold uppercase tracking-wider"
             style={{ color: 'var(--text-secondary)' }}
           >
             Bantuan Admin

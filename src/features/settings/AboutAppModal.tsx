@@ -25,7 +25,7 @@ export function AboutAppModal({ open, onClose }: AboutAppModalProps) {
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h2
-                className="m-0 text-base font-extrabold tracking-tight"
+                className="m-0 text-base font-semibold tracking-tight"
                 style={{ color: 'var(--text-primary)' }}
               >
                 Kasbonin
@@ -40,7 +40,7 @@ export function AboutAppModal({ open, onClose }: AboutAppModalProps) {
 
         <ClayCard variant="subtle" padding="sm" className="flex flex-col gap-2.5">
           <div
-            className="text-[11px] font-extrabold uppercase tracking-wider"
+            className="text-[11px] font-semibold uppercase tracking-wider"
             style={{ color: 'var(--text-secondary)' }}
           >
             Tim Pengembang · Kelompok 2 RPL

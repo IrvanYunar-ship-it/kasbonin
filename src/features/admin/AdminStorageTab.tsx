@@ -179,7 +179,7 @@ export function AdminStorageTab({
             <div className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
               Total Pemakaian Database
             </div>
-            <div className="tabular text-2xl font-extrabold mt-0.5">
+            <div className="tabular text-2xl font-bold mt-0.5">
               {formatStorageBytes(overview.totalEstimatedBytes)}{' '}
               <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
                 / {formatStorageBytes(overview.sparkPlanLimitBytes)}
@@ -273,7 +273,7 @@ export function AdminStorageTab({
       <ClayCard padding="md" className="h-full flex flex-col">
         <form onSubmit={(e) => void handleSaveRegAndWa(e)} className="flex-1 flex flex-col gap-3.5">
           <div>
-            <h3 className="m-0 text-sm font-extrabold tracking-tight">
+            <h3 className="m-0 text-sm font-semibold tracking-tight">
               Pendaftaran &amp; Bantuan
             </h3>
           </div>
@@ -355,7 +355,7 @@ export function AdminStorageTab({
       <ClayCard padding="md" className="h-full flex flex-col">
         <form onSubmit={(e) => void handleSaveQuota(e)} className="flex-1 flex flex-col gap-3.5">
           <div>
-            <h3 className="m-0 text-sm font-extrabold tracking-tight">
+            <h3 className="m-0 text-sm font-semibold tracking-tight">
               Kuota Default per Warung
             </h3>
             <p className="m-0 mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>

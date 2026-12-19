@@ -72,7 +72,7 @@ export function BottomNavBar({
       className="grid grid-cols-3 gap-1 p-1.5 rounded-[18px] backdrop-blur-xl"
       style={{
         background: 'var(--clay-bottom-bar-bg)',
-        border: '2px solid var(--border-craft)',
+        border: '1px solid var(--border)',
         boxShadow: 'var(--dock-shadow)',
       }}
     >
@@ -109,7 +109,7 @@ export function BottomNavBar({
                 />
               ) : null}
             </span>
-            <span className={`text-[11px] leading-none ${isActive ? 'font-extrabold' : 'font-semibold'}`}>
+            <span className={`text-[11px] leading-none ${isActive ? 'font-bold' : 'font-semibold'}`}>
               {tab.label}
             </span>
           </button>

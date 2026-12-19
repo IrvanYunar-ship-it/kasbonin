@@ -897,14 +897,14 @@ export function DetailPelangganScreen({
                 background: 'var(--paid-grad)',
                 boxShadow: 'var(--paid-hero-shadow)',
                 color: 'var(--text-on-brand)',
-                border: '2px solid var(--border-craft)',
+                border: 'none',
               }
             : undefined
         }
       >
         <div className="flex items-center justify-between gap-2">
           <span
-            className="text-xs font-extrabold"
+            className="text-xs font-semibold"
             style={{
               color: hasTransactions && isLunas ? 'var(--text-on-brand-soft)' : 'var(--hero-text-soft)',
             }}
@@ -959,7 +959,7 @@ export function DetailPelangganScreen({
             >
               {sisaParts.prefix}
             </span>
-            <span className="text-[32px] font-extrabold tracking-tight leading-none">
+            <span className="text-[32px] font-bold tracking-tight leading-none">
               {sisaParts.angka}
             </span>
           </div>
@@ -1016,7 +1016,7 @@ export function DetailPelangganScreen({
               <div className="min-w-0">
                 <div className="text-[11px] font-semibold">Total Kasbon</div>
                 <div
-                  className="font-extrabold truncate"
+                  className="font-bold truncate"
                   style={{ color: hasTransactions && isLunas ? 'var(--text-on-brand)' : 'var(--hero-text)' }}
                 >
                   {formatRupiah(saldoSummary.totalUtang)}
@@ -1025,7 +1025,7 @@ export function DetailPelangganScreen({
               <div className="min-w-0 text-right">
                 <div className="text-[11px] font-semibold">Total Bayar</div>
                 <div
-                  className="font-extrabold truncate"
+                  className="font-bold truncate"
                   style={{ color: hasTransactions && isLunas ? 'var(--text-on-brand)' : 'var(--hero-text)' }}
                 >
                   {formatRupiah(saldoSummary.totalBayar)}
@@ -1117,7 +1117,7 @@ export function DetailPelangganScreen({
       <section className="flex flex-col gap-2.5">
         <div className="flex items-center justify-between gap-2">
           <h2
-            className="tabular m-0 text-sm font-extrabold tracking-tight"
+            className="tabular m-0 text-sm font-semibold tracking-tight"
             style={{ color: 'var(--text-primary)' }}
           >
             {`Riwayat Transaksi (${transaksiList.length})`}

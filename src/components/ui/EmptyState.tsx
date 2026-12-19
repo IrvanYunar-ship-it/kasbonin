@@ -28,15 +28,15 @@ export function EmptyState({
         style={{
           background: 'var(--brand-butter)',
           color: 'var(--on-butter)',
-          border: '2px solid var(--border-craft)',
-          boxShadow: '0 2px 0 var(--border-craft)',
+          border: 'none',
+          boxShadow: 'none',
         }}
       >
         {icon}
       </div>
 
       <div className="flex flex-col gap-1 max-w-[260px]">
-        <h3 className="m-0 text-sm font-extrabold" style={{ color: 'var(--text-primary)' }}>
+        <h3 className="m-0 text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
           {title}
         </h3>
         <p

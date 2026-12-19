@@ -47,7 +47,7 @@ export function TopBar({
       <div className="flex items-center gap-2.5 min-w-0">
         {leftAction ? <div className="shrink-0 flex items-center">{leftAction}</div> : null}
         <div className="min-w-0">
-          <h1 className="m-0 text-base font-extrabold tracking-tight truncate">{title}</h1>
+          <h1 className="m-0 text-base font-bold tracking-tight truncate">{title}</h1>
           {subtitle ? (
             <p
               className="m-0 text-xs font-medium truncate"

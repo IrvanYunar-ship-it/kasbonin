@@ -277,7 +277,7 @@ export function BayarCicilScreen({
           />
           <div className="min-w-0">
             <div
-              className="text-sm font-extrabold truncate"
+              className="text-sm font-semibold truncate"
               style={{ color: 'var(--text-primary)' }}
             >
               {pelanggan.nama}
@@ -293,7 +293,7 @@ export function BayarCicilScreen({
             {tenggat && tenggat.dendaAktif > 0 ? 'Total Tagihan' : 'Sisa Kasbon'}
           </div>
           <div
-            className="text-sm font-extrabold tabular"
+            className="text-sm font-bold tabular"
             style={{ color: maxBayar > 0 ? 'var(--debt)' : 'var(--paid)' }}
           >
             {formatRupiah(maxBayar)}
@@ -365,7 +365,7 @@ export function BayarCicilScreen({
                   }}
                 >
                   <span className="font-medium">Sisa tagihan setelah bayar</span>
-                  <strong className="font-extrabold tabular" style={{ color: 'var(--text-primary)' }}>
+                  <strong className="font-bold tabular" style={{ color: 'var(--text-primary)' }}>
                     {formatRupiah(Math.max(0, maxBayar - nominal))}
                   </strong>
                 </div>

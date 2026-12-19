@@ -484,7 +484,7 @@ export function AdminAccountInspector({
         >
           <div className="min-w-0">
             <div className="md:hidden w-10 h-1 rounded-full mx-auto mb-3" style={{ background: 'var(--border-strong)' }} />
-            <h2 className="m-0 text-base font-extrabold tracking-tight truncate">
+            <h2 className="m-0 text-base font-semibold tracking-tight truncate">
               {account.namaWarung}
             </h2>
             <p className="tabular m-0 mt-0.5 text-xs truncate" style={{ color: 'var(--text-muted)' }}>
@@ -518,7 +518,7 @@ export function AdminAccountInspector({
               <div className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
                 Pelanggan
               </div>
-              <div className="tabular text-xs font-extrabold mt-0.5">
+              <div className="tabular text-xs font-semibold mt-0.5">
                 {`${account.pelangganCount} / ${account.effectiveQuota.maxPelanggan}`}
               </div>
             </div>
@@ -526,7 +526,7 @@ export function AdminAccountInspector({
               <div className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
                 Transaksi
               </div>
-              <div className="tabular text-xs font-extrabold mt-0.5">
+              <div className="tabular text-xs font-semibold mt-0.5">
                 {`${account.transaksiCount} / ${account.effectiveQuota.maxTransaksi}`}
               </div>
             </div>
@@ -534,7 +534,7 @@ export function AdminAccountInspector({
               <div className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
                 Foto Bukti
               </div>
-              <div className="tabular text-xs font-extrabold mt-0.5">
+              <div className="tabular text-xs font-semibold mt-0.5">
                 {`${account.buktiBayarCount} / ${account.effectiveQuota.maxBuktiBayar}`}
               </div>
             </div>
@@ -542,7 +542,7 @@ export function AdminAccountInspector({
               <div className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
                 Pemakaian
               </div>
-              <div className="tabular text-xs font-extrabold mt-0.5">
+              <div className="tabular text-xs font-semibold mt-0.5">
                 {`${formatStorageBytes(account.estimatedBytes)} / ${formatStorageBytes(account.effectiveQuota.maxStorageBytes)}`}
               </div>
             </div>
@@ -557,7 +557,7 @@ export function AdminAccountInspector({
                 border: '1px solid var(--warn-border)',
               }}
             >
-              <div className="text-xs font-extrabold" style={{ color: 'var(--warn)' }}>
+              <div className="text-xs font-semibold" style={{ color: 'var(--warn)' }}>
                 Menunggu Konfirmasi Admin
               </div>
               <p className="m-0 text-[11px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
@@ -599,7 +599,7 @@ export function AdminAccountInspector({
               }}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-extrabold" style={{ color: 'var(--paid)' }}>
+                <span className="text-xs font-semibold" style={{ color: 'var(--paid)' }}>
                   {waHandover.kind === 'approved'
                     ? 'Akun Disetujui · Siap Dikabari'
                     : 'Password Direset · Kirim ke Warung'}
@@ -679,7 +679,7 @@ export function AdminAccountInspector({
           {/* Form Edit Profil & Kuota */}
           <form onSubmit={(e) => void handleSaveProfile(e)} className="space-y-3">
             <div
-              className="text-[11px] font-extrabold uppercase tracking-wider"
+              className="text-[11px] font-semibold uppercase tracking-wider"
               style={{ color: 'var(--text-muted)' }}
             >
               Profil &amp; Akses
@@ -814,7 +814,7 @@ export function AdminAccountInspector({
             className="pt-4 border-t space-y-3"
             style={{ borderColor: 'var(--border)' }}
           >
-            <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
               <KeyRound className="w-3.5 h-3.5" />
               <span>Reset Password Warung</span>
             </div>
@@ -853,7 +853,7 @@ export function AdminAccountInspector({
                 border: '1px solid var(--debt-border)',
               }}
             >
-              <div className="flex items-center gap-1.5 text-xs font-extrabold" style={{ color: 'var(--debt)' }}>
+              <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: 'var(--debt)' }}>
                 <ShieldAlert className="w-4 h-4 shrink-0" />
                 <span>Hapus Akun Permanen</span>
               </div>

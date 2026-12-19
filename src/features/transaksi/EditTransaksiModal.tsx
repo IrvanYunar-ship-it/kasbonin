@@ -244,7 +244,7 @@ export function EditTransaksiModal({
     >
       <div className="flex flex-col gap-3.5">
         <div
-          className="inline-flex items-center gap-1.5 self-start rounded-full px-3 py-1 text-xs font-extrabold"
+          className="inline-flex items-center gap-1.5 self-start rounded-full px-3 py-1 text-xs font-semibold"
           style={{
             background: isUtang ? 'var(--debt-tint)' : 'var(--paid-tint)',
             color: isUtang ? 'var(--debt)' : 'var(--paid)',

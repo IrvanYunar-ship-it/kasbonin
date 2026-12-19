@@ -72,7 +72,7 @@ export function WeeklyBarChart({
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
         <h2
-          className="m-0 text-sm font-extrabold tracking-tight"
+          className="m-0 text-sm font-semibold tracking-tight"
           style={{ color: 'var(--text-primary)' }}
         >
           Grafik 7 Hari
@@ -283,7 +283,7 @@ export function WeeklyBarChart({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
               <span
-                className="text-xs font-extrabold tabular truncate"
+                className="text-xs font-bold tabular truncate"
                 style={{ color: 'var(--text-primary)' }}
               >
                 {`${selectedDay.labelHariLengkap}, ${selectedDay.labelTanggal}`}

@@ -97,7 +97,7 @@ export function ConfirmDialog({
               }}
             >
               <div
-                className="flex items-center gap-1.5 text-xs font-extrabold"
+                className="flex items-center gap-1.5 text-xs font-semibold"
                 style={{ color: 'var(--debt)' }}
               >
                 <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -105,7 +105,7 @@ export function ConfirmDialog({
               </div>
               <div className="text-xs leading-relaxed" style={{ color: 'var(--text-primary)' }}>
                 Total sisa kasbon yang akan hilang:{' '}
-                <strong className="tabular font-extrabold" style={{ color: 'var(--debt)' }}>
+                <strong className="tabular font-semibold" style={{ color: 'var(--debt)' }}>
                   {formatRupiah(guarded.totalSisaKasbon)}
                 </strong>
               </div>

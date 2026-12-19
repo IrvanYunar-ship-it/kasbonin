@@ -103,7 +103,7 @@ export function Modal({
               <div className="min-w-0">
                 {title ? (
                   <h2
-                    className="m-0 text-base font-extrabold tracking-tight"
+                    className="m-0 text-base font-semibold tracking-tight"
                     style={{ color: 'var(--text-primary)' }}
                   >
                     {title}
@@ -230,7 +230,7 @@ export function BottomSheet({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2
-                  className="m-0 text-base font-extrabold tracking-tight"
+                  className="m-0 text-base font-semibold tracking-tight"
                   style={{ color: 'var(--text-primary)' }}
                 >
                   {title}

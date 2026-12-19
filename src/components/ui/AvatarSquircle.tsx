@@ -76,7 +76,7 @@ export function AvatarSquircle({
   return (
     <div
       aria-hidden="true"
-      className={`inline-flex items-center justify-center font-extrabold shrink-0 select-none ${SIZE_CLASS[size]} ${className}`.trim()}
+      className={`inline-flex items-center justify-center font-semibold shrink-0 select-none ${SIZE_CLASS[size]} ${className}`.trim()}
       style={{
         ...TONE_STYLE[resolvedTone],
         border: '1px solid var(--border)',

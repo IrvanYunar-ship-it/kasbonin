@@ -53,24 +53,8 @@ a:focus-visible,
   display: none;
 }
 
-@keyframes kasbonin-shimmer {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
-}
-
 .clay-skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--bg-subtle) 25%,
-    var(--surface-white) 50%,
-    var(--bg-subtle) 75%
-  );
-  background-size: 200% 100%;
-  animation: kasbonin-shimmer 1.4s ease-in-out infinite;
+  background: var(--bg-subtle);
 }
 
 .app-shell-frame {
@@ -104,33 +88,27 @@ a:focus-visible,
 @keyframes kasbonin-sheet-up {
   from {
     opacity: 0;
-    transform: translateY(24px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
 @keyframes kasbonin-toast-in {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.97);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
   }
 }
 
 @keyframes kasbonin-screen-enter {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 

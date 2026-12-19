@@ -99,7 +99,7 @@ export function KasbonItemListEditor({
             Total Kasbon
           </div>
           <div
-            className="text-lg font-extrabold tabular mt-0.5 truncate"
+            className="text-lg font-semibold tabular mt-0.5 truncate"
             style={{ color: totalNominal > 0 ? 'var(--debt)' : 'var(--text-muted)' }}
           >
             {formatRupiah(totalNominal)}
@@ -138,7 +138,7 @@ export function KasbonItemListEditor({
               }
             >
               <div className="flex items-center justify-between gap-2 min-h-[40px]">
-                <span className="text-xs font-extrabold" style={{ color: 'var(--text-secondary)' }}>
+                <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
                   {`Barang ${index + 1}`}
                 </span>
 
@@ -253,7 +253,7 @@ export function KasbonItemListEditor({
                           onClearItemError?.(item.id, 'qty');
                         }
                       }}
-                      className="w-10 text-center text-sm font-extrabold tabular border-0 bg-transparent focus:outline-none"
+                      className="w-10 text-center text-sm font-semibold tabular border-0 bg-transparent focus:outline-none"
                       style={{ color: 'var(--text-primary)' }}
                     />
 
@@ -285,7 +285,7 @@ export function KasbonItemListEditor({
                     Subtotal
                   </div>
                   <div
-                    className="text-sm font-extrabold tabular"
+                    className="text-sm font-semibold tabular"
                     style={{ color: subtotal > 0 ? 'var(--debt)' : 'var(--text-muted)' }}
                   >
                     {formatRupiah(subtotal)}

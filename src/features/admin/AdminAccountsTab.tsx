@@ -176,7 +176,7 @@ export function AdminAccountsTab({
             <div className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
               Slot Warung
             </div>
-            <div className="tabular text-base font-extrabold mt-0.5">
+            <div className="tabular text-base font-semibold mt-0.5">
               {counts.total}{' '}
               <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
                 / {maxWarungAccounts}
@@ -188,7 +188,7 @@ export function AdminAccountsTab({
             <div className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
               Aktif
             </div>
-            <div className="tabular text-base font-extrabold mt-0.5" style={{ color: 'var(--paid)' }}>
+            <div className="tabular text-base font-semibold mt-0.5" style={{ color: 'var(--paid)' }}>
               {counts.active}
             </div>
           </div>
@@ -197,21 +197,21 @@ export function AdminAccountsTab({
             <div className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
               Pelanggan
             </div>
-            <div className="tabular text-base font-extrabold mt-0.5">{totals.pelanggan}</div>
+            <div className="tabular text-base font-semibold mt-0.5">{totals.pelanggan}</div>
           </div>
 
           <div className="px-3.5 py-2.5" style={{ borderColor: 'var(--border)' }}>
             <div className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
               Transaksi
             </div>
-            <div className="tabular text-base font-extrabold mt-0.5">{totals.transaksi}</div>
+            <div className="tabular text-base font-semibold mt-0.5">{totals.transaksi}</div>
           </div>
 
           <div className="px-3.5 py-2.5 col-span-2 sm:col-span-1" style={{ borderColor: 'var(--border)' }}>
             <div className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
               Foto Bukti
             </div>
-            <div className="tabular text-base font-extrabold mt-0.5">{totals.buktiBayar}</div>
+            <div className="tabular text-base font-semibold mt-0.5">{totals.buktiBayar}</div>
           </div>
         </div>
       </ClayCard>
@@ -227,7 +227,7 @@ export function AdminAccountsTab({
           }}
         >
           <div className="min-w-0 flex-1">
-            <div className="text-xs font-extrabold" style={{ color: 'var(--paid)' }}>
+            <div className="text-xs font-semibold" style={{ color: 'var(--paid)' }}>
               {`Akun "${approvedWaBanner.namaWarung}" sudah disetujui aktif`}
             </div>
             <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>

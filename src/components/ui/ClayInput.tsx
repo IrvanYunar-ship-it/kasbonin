@@ -188,7 +188,7 @@ export function ClayInput(props: ClayInputProps) {
         {isCurrency ? (
           <span
             className={`absolute left-3.5 select-none pointer-events-none ${
-              isLargeCurrency ? 'text-sm font-bold' : 'text-sm font-extrabold'
+              isLargeCurrency ? 'text-sm font-bold' : 'text-sm font-semibold'
             }`}
             style={{ color: isLargeCurrency ? 'var(--text-muted)' : 'var(--text-secondary)' }}
           >
@@ -214,7 +214,7 @@ export function ClayInput(props: ClayInputProps) {
           maxLength={isCurrency ? (inputProps.maxLength ?? 18) : inputProps.maxLength}
           className={`clay-input w-full px-3.5 ${
             isLargeCurrency
-              ? 'min-h-[56px] text-[22px] font-extrabold tracking-tight'
+              ? 'min-h-[56px] text-[22px] font-semibold tracking-tight'
               : isCurrency
                 ? 'text-[15px] sm:text-sm font-bold'
                 : 'text-sm font-semibold'

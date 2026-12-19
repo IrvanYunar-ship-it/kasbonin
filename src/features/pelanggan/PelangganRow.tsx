@@ -115,7 +115,7 @@ export const PelangganRow = memo(function PelangganRow({
         {displayStatus === 'belum_lunas' ? (
           <div className="flex flex-col items-end">
             <span
-              className="inline-flex items-center gap-0.5 text-sm font-extrabold tabular whitespace-nowrap"
+              className="inline-flex items-center gap-0.5 text-sm font-semibold tabular whitespace-nowrap"
               style={{ color: 'var(--debt)' }}
             >
               <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />

@@ -71,7 +71,7 @@ export function AdminShell({
           <div className="flex items-center gap-2.5 px-1">
             <AppLogo size="sm" className="!w-8 !h-8 !rounded-[10px]" />
             <div className="min-w-0">
-              <div className="text-[13px] font-extrabold leading-tight truncate">Kasbonin</div>
+              <div className="text-[13px] font-semibold leading-tight truncate">Kasbonin</div>
               <div className="text-[11px] font-medium truncate" style={{ color: 'var(--text-muted)' }}>
                 Panel Admin
               </div>
@@ -111,7 +111,7 @@ export function AdminShell({
                 </span>
                 {pendingCount > 0 ? (
                   <span
-                    className="tabular px-1.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0"
+                    className="tabular px-1.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0"
                     style={{
                       background: 'var(--warn-tint)',
                       color: 'var(--warn)',
@@ -166,7 +166,7 @@ export function AdminShell({
                 <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
                   Kuota Penyimpanan
                 </span>
-                <span className="tabular font-extrabold" style={{ color: quotaColor }}>
+                <span className="tabular font-bold" style={{ color: quotaColor }}>
                   {formatUsagePercent(storageUsage.usagePercent)}
                 </span>
               </div>
@@ -186,7 +186,7 @@ export function AdminShell({
           ) : null}
 
           <div className="px-2 text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
-            Masuk sebagai{' '}
+            Login sebagai{' '}
             <strong
               className="font-bold"
               style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}
@@ -225,7 +225,7 @@ export function AdminShell({
             <span className="hidden md:inline text-xs" style={{ color: 'var(--border-strong)' }}>
               /
             </span>
-            <span className="font-extrabold text-sm truncate">{TAB_TITLES[activeTab]}</span>
+            <span className="font-semibold text-sm truncate">{TAB_TITLES[activeTab]}</span>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -314,7 +314,7 @@ export function AdminShell({
                 <Icon className="w-4 h-4" />
                 {badge > 0 ? (
                   <span
-                    className="tabular absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-extrabold inline-flex items-center justify-center"
+                    className="tabular absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-semibold inline-flex items-center justify-center"
                     style={{
                       background: key === 'accounts' ? 'var(--warn-tint)' : 'var(--primary-tint)',
                       color: key === 'accounts' ? 'var(--warn)' : 'var(--primary)',
