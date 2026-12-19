@@ -4,6 +4,7 @@
  */
 export { triggerHaptic } from './haptic';
 export { useOnlineStatus } from './useOnlineStatus';
+export { usePengingatNotif, type UsePengingatNotifOptions } from './usePengingatNotif';
 export {
   detectPwaPlatform,
   detectSafariIos,

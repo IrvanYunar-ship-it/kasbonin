@@ -141,6 +141,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         globIgnores: ['**/assets/admin-*.js', '**/assets/vendor-pdf-*.js'],
+        importScripts: ['/sw-custom.js'],
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
           {

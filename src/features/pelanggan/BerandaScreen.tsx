@@ -41,7 +41,7 @@ import { localDb } from '../../db/localDb';
 import { triggerHaptic, useOnlineStatus, useToast } from '../../hooks';
 import { hapusPelangganMassal } from '../../services/kasbonService';
 import { defaultNotaPrinter } from '../../services/notaPrinter';
-import { formatRupiah, hitungStatusTenggatDenda, splitRupiah } from '../../services/saldo';
+import { formatRupiah, hitungStatusTenggatDenda, isValidNomorWa, splitRupiah } from '../../services/saldo';
 import type { Pelanggan, WarungSession } from '../../types/domain';
 import { PelangganRow } from './PelangganRow';
 import {
@@ -54,12 +54,17 @@ import {
 
 const HIDE_NOMINAL_KEY = 'kasbonin:hide-nominal';
 
+/** Penanda signal pengingat terakhir yang sudah dibuka, agar sheet tidak
+ * terbuka ulang saat Beranda di-remount tanpa klik notifikasi baru. */
+let lastDibukaPengingatSignal = 0;
+
 export interface BerandaScreenProps {
   session: WarungSession;
   bottomNav?: ReactNode;
   onOpenCatatKasbon: () => void;
   onSelectPelanggan: (pelanggan: Pelanggan) => void;
   onManualSync: () => Promise<void>;
+  openPengingatSignal?: number;
 }
 
 export function BerandaScreen({
@@ -68,6 +73,7 @@ export function BerandaScreen({
   onOpenCatatKasbon,
   onSelectPelanggan,
   onManualSync,
+  openPengingatSignal = 0,
 }: BerandaScreenProps) {
   const { isOnline, isSyncing, pendingCount, failedCount } = useOnlineStatus();
   const { showToast } = useToast();
@@ -123,6 +129,13 @@ export function BerandaScreen({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [reminderSheetOpen, setReminderSheetOpen] = useState(false);
+
+  useEffect(() => {
+    if (openPengingatSignal > lastDibukaPengingatSignal) {
+      lastDibukaPengingatSignal = openPengingatSignal;
+      setReminderSheetOpen(true);
+    }
+  }, [openPengingatSignal]);
 
   const rawPelangganList = useLiveQuery(
     () => localDb.pelanggan.where('idWarung').equals(session.idWarung).toArray(),
@@ -418,6 +431,7 @@ export function BerandaScreen({
                     : tenggat.status === 'jatuh_tempo'
                       ? 'Jatuh tempo hari ini'
                       : `Tenggat ${tenggat.hariMenujuTenggat} hari lagi`;
+                const punyaNomorWa = isValidNomorWa(pelanggan.nomorWa ?? '');
                 return (
                   <div
                     key={pelanggan.idPelanggan}
@@ -458,6 +472,14 @@ export function BerandaScreen({
                         >
                           {statusText}
                         </div>
+                        {!punyaNomorWa ? (
+                          <div
+                            className="text-[11px] font-medium truncate"
+                            style={{ color: 'var(--warning, var(--text-secondary))' }}
+                          >
+                            Belum ada nomor WA
+                          </div>
+                        ) : null}
                         <div
                           className="text-xs font-bold tabular truncate mt-0.5"
                           style={{ color: 'var(--text-primary)' }}

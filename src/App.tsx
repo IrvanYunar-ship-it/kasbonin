@@ -12,6 +12,7 @@ import {
   parsePwaShortcutAction,
   stripPwaShortcutActionFromUrl,
   useOnlineStatus,
+  usePengingatNotif,
   useTheme,
   useToast,
   useWarungSession,
@@ -151,6 +152,7 @@ function AuthenticatedWorkspace({
     transaksi: Transaksi;
     pelanggan: Pelanggan;
   } | null>(null);
+  const [pengingatSignal, setPengingatSignal] = useState(0);
 
   const initialSyncWarungIdRef = useRef<string | null>(null);
   const wasOnlineRef = useRef(isOnline);
@@ -219,6 +221,16 @@ function AuthenticatedWorkspace({
     },
     [closeAllOverlaysState, navigateTo],
   );
+
+  const handleBukaPengingat = useCallback(() => {
+    setPengingatSignal((current) => current + 1);
+    navigateTo({ name: 'beranda' }, { replace: true });
+  }, [navigateTo]);
+
+  usePengingatNotif({
+    idWarung: session.idWarung,
+    onBukaPengingat: handleBukaPengingat,
+  });
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -709,6 +721,7 @@ function AuthenticatedWorkspace({
               navigateTo({ name: 'detail-pelanggan', idPelanggan: pelanggan.idPelanggan })
             }
             onManualSync={handleManualSync}
+            openPengingatSignal={pengingatSignal}
           />
         )}
       </Suspense>

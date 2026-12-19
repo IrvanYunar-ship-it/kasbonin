@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import {
   AlertTriangle,
+  Bell,
   ChevronRight,
   Download,
   ExternalLink,
@@ -25,6 +26,12 @@ import {
 import { useOnlineStatus, usePwaInstall, useTheme, useToast } from '../../hooks';
 import { bersihkanAntreanNamaWarung } from '../../services/kasbonService';
 import { buatTautanWa, buatTeksWaBantuanAdmin } from '../../services/notaPrinter';
+import {
+  bacaPrefPengingat,
+  mintaIzinNotifikasi,
+  statusIzinNotifikasi,
+  tulisPrefPengingat,
+} from '../../services/pengingatNotif';
 import { isValidNomorWa, normalisasiNomorWa } from '../../services/saldo';
 import type { AuthMePatchRequest } from '../../types/api';
 import type { SyncQueueItem, WarungSession } from '../../types/domain';
@@ -121,6 +128,39 @@ export function PengaturanAkunScreen({
 
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [installGuideOpen, setInstallGuideOpen] = useState(false);
+
+  const [notifPengingatAktif, setNotifPengingatAktif] = useState<boolean>(() =>
+    bacaPrefPengingat(),
+  );
+  const izinNotifikasi = statusIzinNotifikasi();
+
+  const handleToggleNotifPengingat = async () => {
+    const next = !notifPengingatAktif;
+    tulisPrefPengingat(next);
+    setNotifPengingatAktif(next);
+    if (!next) {
+      showToast({ message: 'Notifikasi pengingat dimatikan', tone: 'success' });
+      return;
+    }
+    if (statusIzinNotifikasi() === 'default') {
+      const hasil = await mintaIzinNotifikasi();
+      if (hasil === 'granted') {
+        showToast({ message: 'Notifikasi pengingat aktif', tone: 'success' });
+      } else if (hasil === 'unsupported') {
+        showToast({
+          message: 'Perangkat ini tidak mendukung notifikasi sistem',
+          tone: 'info',
+        });
+      } else {
+        showToast({
+          message: 'Izin notifikasi ditolak. Pengingat tetap tampil di dalam aplikasi.',
+          tone: 'info',
+        });
+      }
+      return;
+    }
+    showToast({ message: 'Notifikasi pengingat aktif', tone: 'success' });
+  };
 
   useEffect(() => {
     setNamaWarung(session.namaWarung);
@@ -661,6 +701,67 @@ export function PengaturanAkunScreen({
                 aria-hidden="true"
                 className={`inline-block h-5 w-5 rounded-full transition-transform ${
                   isDark ? 'translate-x-5' : 'translate-x-0.5'
+                }`}
+                style={{
+                  background: 'var(--surface-white)',
+                  boxShadow: 'var(--shadow-sm)',
+                }}
+              />
+            </button>
+          </div>
+
+          <div
+            className="px-4 py-3.5 flex items-center justify-between gap-3"
+            style={{ borderTop: '1px solid var(--border)' }}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span
+                className="w-9 h-9 rounded-[10px] inline-flex items-center justify-center shrink-0"
+                style={{
+                  background: 'var(--primary-tint)',
+                  color: 'var(--primary)',
+                }}
+              >
+                <Bell className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <div
+                  className="text-sm font-bold tracking-tight"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  Notifikasi Pengingat
+                </div>
+                <div
+                  className="text-xs truncate mt-0.5"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  {notifPengingatAktif
+                    ? izinNotifikasi === 'denied'
+                      ? 'Izin diblokir — pengingat tampil di dalam aplikasi'
+                      : izinNotifikasi === 'unsupported'
+                        ? 'Perangkat ini tidak mendukung notifikasi'
+                        : 'Muncul saat ada kasbon yang jatuh tempo'
+                    : 'Dimatikan'}
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={notifPengingatAktif}
+              aria-label="Nyalakan atau matikan notifikasi pengingat"
+              onClick={() => void handleToggleNotifPengingat()}
+              className="relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors"
+              style={{
+                background: notifPengingatAktif ? 'var(--primary)' : 'var(--bg-subtle)',
+                border: `1px solid ${notifPengingatAktif ? 'transparent' : 'var(--border-strong)'}`,
+              }}
+            >
+              <span
+                aria-hidden="true"
+                className={`inline-block h-5 w-5 rounded-full transition-transform ${
+                  notifPengingatAktif ? 'translate-x-5' : 'translate-x-0.5'
                 }`}
                 style={{
                   background: 'var(--surface-white)',
