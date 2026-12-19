@@ -524,7 +524,7 @@ export function AdminPurgeProofsModal({
         if (!isPurging) onClose();
       }}
       title="Bersihkan Foto Bukti Lama"
-      subtitle="Hapus lampiran gambar bukti pembayaran lama untuk menghemat ruang Firestore."
+      subtitle="Hapus lampiran gambar bukti pembayaran lama untuk menghemat ruang penyimpanan."
       closeOnBackdrop={!isPurging}
       footer={
         <>

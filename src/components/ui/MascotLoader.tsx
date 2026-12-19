@@ -101,12 +101,27 @@ export function MascotLoader({ size = 'md', label, className = '' }: MascotLoade
             className="mascot-run-coin w-full h-full block"
             aria-hidden="true"
           >
-            <circle cx="18" cy="18" r="15" fill="#FDE047" stroke="#1F2937" strokeWidth="2.6" />
-            <circle cx="18" cy="18" r="10.2" fill="#FACC15" stroke="#B45309" strokeWidth="1.4" />
+            <circle
+              cx="18"
+              cy="18"
+              r="15"
+              fill="var(--brand-butter)"
+              stroke="var(--on-butter)"
+              strokeWidth="2.6"
+            />
+            <circle
+              cx="18"
+              cy="18"
+              r="10.2"
+              fill="var(--brand-butter-deep)"
+              stroke="var(--warn)"
+              strokeWidth="1.4"
+            />
             <path
               d="M12.5 11.5C14.3 9.7 16.5 9 19 9"
               fill="none"
-              stroke="#FEF9C3"
+              stroke="var(--surface-white)"
+              strokeOpacity="0.85"
               strokeWidth="2.2"
               strokeLinecap="round"
             />
@@ -116,7 +131,7 @@ export function MascotLoader({ size = 'md', label, className = '' }: MascotLoade
               textAnchor="middle"
               fontSize="10"
               fontWeight="800"
-              fill="#78350F"
+              fill="var(--on-butter)"
               fontFamily="system-ui, sans-serif"
             >
               Rp
@@ -138,8 +153,8 @@ export function MascotLoader({ size = 'md', label, className = '' }: MascotLoade
         >
           <path
             d="M10 1L12.4 7.6L19 10L12.4 12.4L10 19L7.6 12.4L1 10L7.6 7.6L10 1Z"
-            fill="#FEF08A"
-            stroke="#1F2937"
+            fill="var(--brand-butter)"
+            stroke="var(--on-butter)"
             strokeWidth="1.6"
             strokeLinejoin="round"
           />
