@@ -404,6 +404,97 @@ a:focus-visible,
   animation: kasbonin-loader-sparkle 1.6s ease-in-out infinite;
 }
 
+/* ===== Animasi Sprite Sheet Kucing Lari Ngejar Koin ===== */
+@keyframes kasbonin-run-frames {
+  0%,
+  24.99% {
+    background-position: 0% 0%;
+  }
+  25%,
+  49.99% {
+    background-position: 33.333% 0%;
+  }
+  50%,
+  74.99% {
+    background-position: 66.667% 0%;
+  }
+  75%,
+  100% {
+    background-position: 100% 0%;
+  }
+}
+
+@keyframes kasbonin-run-shadow {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.42;
+  }
+  50% {
+    transform: scaleX(0.76);
+    opacity: 0.26;
+  }
+}
+
+@keyframes kasbonin-run-coin-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-22%);
+  }
+}
+
+@keyframes kasbonin-run-coin-spin {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.28);
+  }
+}
+
+@keyframes kasbonin-run-dust {
+  0% {
+    transform: translate(0, 0) scale(0.6);
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate(-18px, -8px) scale(1.25);
+    opacity: 0;
+  }
+}
+
+.mascot-run-sprite {
+  animation: kasbonin-run-frames 0.56s steps(1, end) infinite;
+}
+
+.mascot-run-shadow {
+  animation: kasbonin-run-shadow 0.56s ease-in-out infinite;
+}
+
+.mascot-run-coin-wrap {
+  animation: kasbonin-run-coin-float 0.85s ease-in-out infinite;
+}
+
+.mascot-run-coin {
+  animation: kasbonin-run-coin-spin 1.1s ease-in-out infinite;
+}
+
+.mascot-run-dust-1 {
+  animation: kasbonin-run-dust 0.56s ease-out infinite;
+}
+
+.mascot-run-dust-2 {
+  animation: kasbonin-run-dust 0.56s ease-out infinite 0.28s;
+}
+
+.mascot-run-sparkle {
+  animation: kasbonin-loader-sparkle 1.1s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in,
   .animate-sheet-up,
@@ -422,7 +513,14 @@ a:focus-visible,
   .mascot-rig-loader-paw-r,
   .mascot-rig-loader-register,
   .mascot-rig-loader-receipt,
-  .mascot-rig-loader-sparkle {
+  .mascot-rig-loader-sparkle,
+  .mascot-run-sprite,
+  .mascot-run-shadow,
+  .mascot-run-coin-wrap,
+  .mascot-run-coin,
+  .mascot-run-dust-1,
+  .mascot-run-dust-2,
+  .mascot-run-sparkle {
     animation: none !important;
   }
 }

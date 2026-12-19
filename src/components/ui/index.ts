@@ -17,6 +17,7 @@ export {
   MascotLoader,
   type MascotLoaderProps,
   type MascotLoaderSize,
+  type MascotLoaderVariant,
 } from './MascotLoader';
 export {
   AvatarSquircle,
