@@ -1124,7 +1124,7 @@ export function DetailPelangganScreen({
           </h2>
           {transaksiList.length > 0 ? (
             <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-              {txSelectionMode ? 'Ketuk untuk memilih' : 'Ketuk baris untuk edit'}
+              {txSelectionMode ? 'Ketuk untuk memilih' : 'Ketuk baris untuk ubah'}
             </span>
           ) : null}
         </div>

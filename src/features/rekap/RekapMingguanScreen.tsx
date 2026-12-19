@@ -281,7 +281,7 @@ export function RekapMingguanScreen({
       <ClayCard padding="sm" className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
           <IconButton
-            aria-label="Pekan sebelumnya"
+            aria-label="Minggu sebelumnya"
             onClick={() => setWeekOffset((prev) => prev - 1)}
           >
             <ChevronLeft className="w-5 h-5" />
@@ -303,7 +303,7 @@ export function RekapMingguanScreen({
           </div>
 
           <IconButton
-            aria-label="Pekan berikutnya"
+            aria-label="Minggu berikutnya"
             disabled={rekap.range.isCurrentWeek}
             onClick={() => setWeekOffset((prev) => Math.min(0, prev + 1))}
           >
@@ -337,9 +337,9 @@ export function RekapMingguanScreen({
               ? 'Belum ada transaksi minggu ini'
               : weekOffset === -1
                 ? 'Belum ada transaksi minggu lalu'
-                : 'Tidak ada transaksi di pekan ini'
+                : 'Tidak ada transaksi di minggu ini'
           }
-          description="Belum ada catatan di minggu ini."
+          description="Catat kasbon atau pembayaran untuk melihat ringkasan."
           actionLabel={weekOffset < 0 ? 'Kembali ke Minggu Ini' : 'Lihat Minggu Lalu'}
           onAction={() => setWeekOffset((prev) => (prev < 0 ? 0 : -1))}
         />
@@ -457,7 +457,7 @@ export function RekapMingguanScreen({
                     {rekap.statusArusKas === 'surplus'
                       ? `Selisih masuk +${formatRupiah(rekap.selisihMasuk)}`
                       : rekap.statusArusKas === 'defisit'
-                        ? `Selisih kasbon -${formatRupiah(Math.abs(rekap.selisihMasuk))}`
+                        ? `Belum tertagih ${formatRupiah(Math.abs(rekap.selisihMasuk))}`
                         : 'Kasbon baru & uang masuk sama besar'}
                   </div>
                 </div>
@@ -480,7 +480,7 @@ export function RekapMingguanScreen({
                   color: 'var(--text-secondary)',
                 }}
               >
-                <span className="font-semibold">Vs pekan lalu:</span>
+                <span className="font-semibold">Vs minggu lalu:</span>
                 <span>
                   {`Kasbon `}
                   <strong style={{ color: 'var(--text-primary)' }}>
@@ -508,8 +508,8 @@ export function RekapMingguanScreen({
             />
           </ClayCard>
 
-          {/* Daftar Aktivitas Pekan Ini */}
-          <section aria-label="Aktivitas pekan ini" className="flex flex-col gap-2.5">
+          {/* Daftar Aktivitas Minggu Ini */}
+          <section aria-label="Aktivitas minggu ini" className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between gap-2 px-0.5">
               <h2
                 className="m-0 text-sm font-extrabold tracking-tight truncate"
@@ -517,7 +517,7 @@ export function RekapMingguanScreen({
               >
                 {filteredDay
                   ? `Aktivitas · ${filteredDay.labelHari}, ${filteredDay.labelTanggal}`
-                  : 'Aktivitas Pekan Ini'}
+                  : 'Aktivitas Minggu Ini'}
               </h2>
 
               {filteredDay ? (
@@ -549,7 +549,7 @@ export function RekapMingguanScreen({
                   size="sm"
                   onClick={() => setFilteredDayKey(null)}
                 >
-                  Tampilkan semua pekan ini
+                  Tampilkan semua minggu ini
                 </ClayButton>
               </ClayCard>
             ) : (

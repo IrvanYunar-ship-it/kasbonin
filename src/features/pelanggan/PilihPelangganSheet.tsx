@@ -147,7 +147,7 @@ export function PilihPelangganSheet({
       subtitle={
         effectiveMode === 'pick'
           ? 'Pilih pelanggan atau tambah nama baru'
-          : 'Data pelanggan tersimpan saat kasbon disimpan'
+          : 'Data pelanggan otomatis tersimpan setelah kasbon dicatat.'
       }
       footer={footer}
     >

@@ -439,7 +439,7 @@ export function CatatKasbonScreen({
                 <ClayInput
                   isCurrency
                   currencySize="lg"
-                  label="Jumlah Kasbon (Rp) *"
+                  label="Jumlah Kasbon *"
                   placeholder="0"
                   autoFocus
                   value={nominal}

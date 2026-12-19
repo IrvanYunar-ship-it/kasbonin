@@ -340,7 +340,7 @@ export function AdminAccountsTab({
         >
           <div>Warung &amp; Nomor HP</div>
           <div>Status</div>
-          <div className="text-right">Storage</div>
+          <div className="text-right">Pemakaian</div>
           <div className="w-24 text-right">Aksi</div>
         </div>
 
@@ -411,7 +411,7 @@ export function AdminAccountsTab({
                       {formatStorageBytes(acc.estimatedBytes)}
                     </div>
                     <div className="tabular text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                      {`${acc.pelangganCount} plg · ${acc.transaksiCount} tx`}
+                      {`${acc.pelangganCount} pelanggan · ${acc.transaksiCount} transaksi`}
                     </div>
                   </div>
 
@@ -471,7 +471,7 @@ export function AdminAccountsTab({
       </ClayCard>
 
       <p className="m-0 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-        Ketuk baris warung untuk edit profil, atur kuota, reset password, nonaktifkan, atau hapus permanen.
+        Pilih warung untuk mengelola akun dan kuota.
       </p>
 
       {/* Dialog Konfirmasi Tolak 1 Akun Pending */}

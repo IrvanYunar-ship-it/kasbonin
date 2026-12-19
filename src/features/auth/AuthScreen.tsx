@@ -698,7 +698,7 @@ export function AuthScreen({
                   className="m-0 mt-1 text-xs leading-relaxed"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  Masuk dengan nomor HP dan password akun warung Anda.
+                  Gunakan nomor HP dan kata sandi yang terdaftar.
                 </p>
               </div>
             </header>
@@ -782,7 +782,7 @@ export function AuthScreen({
                 className="m-0 text-[11px] leading-relaxed"
                 style={{ color: 'var(--text-muted)' }}
               >
-                Lupa password? Hubungi Admin Kasbonin lewat WhatsApp untuk reset password.
+                Lupa kata sandi? Hubungi Admin Kasbonin lewat WhatsApp untuk atur ulang kata sandi.
               </p>
             </ClayCard>
 

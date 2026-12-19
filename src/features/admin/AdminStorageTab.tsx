@@ -142,7 +142,7 @@ export function AdminStorageTab({
       return;
     }
     if (!Number.isFinite(maxStorageMb) || maxStorageMb < 0.5) {
-      setQuotaError('Maks. storage per warung minimal 0,5 MB.');
+      setQuotaError('Maks. penyimpanan per warung minimal 0,5 MB.');
       return;
     }
     if (!Number.isFinite(warnPct) || warnPct < 50 || warnPct > 95) {
@@ -177,7 +177,7 @@ export function AdminStorageTab({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-              Total Pemakaian Cloud Firestore (Spark Plan 1 GiB)
+              Total Pemakaian Database
             </div>
             <div className="tabular text-2xl font-extrabold mt-0.5">
               {formatStorageBytes(overview.totalEstimatedBytes)}{' '}
@@ -235,7 +235,8 @@ export function AdminStorageTab({
                 item.effectiveQuota.maxStorageBytes > 0
                   ? (item.estimatedBytes / item.effectiveQuota.maxStorageBytes) * 100
                   : 0;
-              const pct = Math.min(100, Math.max(item.estimatedBytes > 0 ? 2 : 0, ratio));
+              const pct =
+                item.estimatedBytes >= 1024 ? Math.min(100, Math.max(2, ratio)) : 0;
               const barColor =
                 ratio >= 95
                   ? 'var(--debt)'
@@ -273,11 +274,8 @@ export function AdminStorageTab({
         <form onSubmit={(e) => void handleSaveRegAndWa(e)} className="flex-1 flex flex-col gap-3.5">
           <div>
             <h3 className="m-0 text-sm font-extrabold tracking-tight">
-              Kontrol Pendaftaran &amp; Bantuan
+              Pendaftaran &amp; Bantuan
             </h3>
-            <p className="m-0 mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
-              Atur pendaftaran mandiri warung serta kontak WhatsApp bantuan.
-            </p>
           </div>
 
           <div
@@ -285,9 +283,9 @@ export function AdminStorageTab({
             style={{ background: 'var(--bg-subtle)', border: '1px solid var(--border)' }}
           >
             <div className="min-w-0">
-              <div className="text-xs font-bold">Izinkan Pendaftaran Mandiri</div>
+              <div className="text-xs font-bold">Daftar Mandiri</div>
               <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                Pemilik warung mendaftar mandiri dengan Nomor HP &amp; langsung aktif
+                Warung baru bisa buat akun sendiri dengan nomor HP.
               </div>
             </div>
             <button
@@ -358,10 +356,10 @@ export function AdminStorageTab({
         <form onSubmit={(e) => void handleSaveQuota(e)} className="flex-1 flex flex-col gap-3.5">
           <div>
             <h3 className="m-0 text-sm font-extrabold tracking-tight">
-              Batas Kuota Global per Warung
+              Kuota Default per Warung
             </h3>
             <p className="m-0 mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
-              Menjaga pemakaian tetap aman dalam batas gratis Firebase Spark Plan (1 GiB).
+              Batas awal untuk setiap akun warung baru.
             </p>
           </div>
 
@@ -411,7 +409,7 @@ export function AdminStorageTab({
               disabled={isSavingQuota}
             />
             <ClayInput
-              label="Maks Storage (MB)"
+              label="Maks Penyimpanan (MB)"
               type="number"
               step="0.5"
               min={0.5}

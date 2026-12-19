@@ -634,7 +634,7 @@ export function PengaturanAkunScreen({
                   className="text-xs truncate mt-0.5"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  {isDark ? 'Dark' : 'Light'}
+                  {isDark ? 'Gelap' : 'Terang'}
                 </div>
               </div>
             </div>
@@ -643,11 +643,11 @@ export function PengaturanAkunScreen({
               type="button"
               role="switch"
               aria-checked={isDark}
-              aria-label="Ganti tema ke Dark atau Light"
+              aria-label="Ganti tema Gelap atau Terang"
               onClick={() => {
                 toggleTheme();
                 showToast({
-                  message: isDark ? 'Tema Light diaktifkan' : 'Tema Dark diaktifkan',
+                  message: isDark ? 'Tema Terang diaktifkan' : 'Tema Gelap diaktifkan',
                   tone: 'success',
                 });
               }}
@@ -762,7 +762,7 @@ export function PengaturanAkunScreen({
                     className="text-xs truncate mt-0.5"
                     style={{ color: 'var(--text-secondary)' }}
                   >
-                    Kasbonin v1.0 · Tim Pengembang
+                    Kasbonin v1.0.0 · Tim Pengembang
                   </div>
                 </div>
               </div>

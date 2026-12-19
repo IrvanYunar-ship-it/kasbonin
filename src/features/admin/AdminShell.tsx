@@ -26,7 +26,7 @@ export interface AdminShellProps {
 
 const TAB_TITLES: Record<AdminTabKey, string> = {
   accounts: 'Akun Warung',
-  storage: 'Penyimpanan DB',
+  storage: 'Penyimpanan',
 };
 
 export function AdminShell({
@@ -143,7 +143,7 @@ export function AdminShell({
                 }
               >
                 <Database className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">Penyimpanan DB</span>
+                <span className="truncate">Penyimpanan</span>
               </button>
             </nav>
           </div>
@@ -164,7 +164,7 @@ export function AdminShell({
             >
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                  Kuota Spark
+                  Kuota Penyimpanan
                 </span>
                 <span className="tabular font-extrabold" style={{ color: quotaColor }}>
                   {formatUsagePercent(storageUsage.usagePercent)}
@@ -185,16 +185,14 @@ export function AdminShell({
             </div>
           ) : null}
 
-          <div className="px-2">
-            <div className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-              Admin
-            </div>
-            <div
-              className="text-[11px] font-bold truncate mt-0.5"
+          <div className="px-2 text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+            Masuk sebagai{' '}
+            <strong
+              className="font-bold"
               style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}
             >
               {adminUsername}
-            </div>
+            </strong>
           </div>
 
           <button
@@ -297,7 +295,7 @@ export function AdminShell({
         {(
           [
             { key: 'accounts', label: 'Akun', Icon: Users, badge: pendingCount },
-            { key: 'storage', label: 'Storage', Icon: Database, badge: 0 },
+            { key: 'storage', label: 'Penyimpanan', Icon: Database, badge: 0 },
           ] as const
         ).map(({ key, label, Icon, badge }) => {
           const active = activeTab === key;

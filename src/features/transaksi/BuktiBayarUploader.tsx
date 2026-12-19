@@ -143,7 +143,7 @@ export function BuktiBayarUploader({
               {isCompressing ? 'Mengompres foto...' : 'Unggah Foto Bukti'}
             </span>
             <span className="block text-[11px]" style={{ color: 'var(--text-muted)' }}>
-              Kompres otomatis maks. 80 KB (bisa offline)
+              Foto otomatis diperkecil · tetap bisa tanpa sinyal
             </span>
           </span>
         </button>

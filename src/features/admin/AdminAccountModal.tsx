@@ -366,7 +366,7 @@ export function AdminAccountInspector({
     if (maxStorageMb.trim()) {
       const mb = Number.parseFloat(maxStorageMb);
       if (!Number.isFinite(mb) || mb < 0.5) {
-        setError('Override maks. storage minimal 0,5 MB.');
+        setError('Override maks. penyimpanan minimal 0,5 MB.');
         return;
       }
       override.maxStorageBytes = Math.round(mb * 1024 * 1024);
@@ -540,7 +540,7 @@ export function AdminAccountInspector({
             </div>
             <div>
               <div className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                Estimasi Storage
+                Pemakaian
               </div>
               <div className="tabular text-xs font-extrabold mt-0.5">
                 {`${formatStorageBytes(account.estimatedBytes)} / ${formatStorageBytes(account.effectiveQuota.maxStorageBytes)}`}
@@ -780,7 +780,7 @@ export function AdminAccountInspector({
                     disabled={busyAction !== null}
                   />
                   <ClayInput
-                    label="Maks Storage (MB)"
+                    label="Maks Penyimpanan (MB)"
                     type="number"
                     step="0.5"
                     min={0.5}

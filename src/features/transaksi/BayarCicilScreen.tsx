@@ -221,8 +221,8 @@ export function BayarCicilScreen({
     : isFullPayoff
       ? `Lunasi · ${formatRupiah(nominal)}`
       : nominal > 0
-        ? `Simpan Bayar · ${formatRupiah(nominal)}`
-        : 'Simpan Bayar';
+        ? `Simpan Pembayaran · ${formatRupiah(nominal)}`
+        : 'Simpan Pembayaran';
 
   return (
     <AppShell
@@ -328,7 +328,7 @@ export function BayarCicilScreen({
             <ClayInput
               isCurrency
               currencySize="lg"
-              label="Jumlah Bayar (Rp) *"
+              label="Jumlah Bayar *"
               placeholder="0"
               autoFocus
               value={nominal}
