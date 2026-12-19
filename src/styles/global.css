@@ -225,6 +225,185 @@ a:focus-visible,
   animation: kasbonin-rig-alert 2.4s ease-in-out infinite;
 }
 
+/* ===== Animasi Rigging Modular MascotLoader ===== */
+@keyframes kasbonin-loader-head {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-2.5%) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(0.5%) rotate(0deg);
+  }
+  75% {
+    transform: translateY(-2%) rotate(2deg);
+  }
+}
+
+@keyframes kasbonin-loader-ear-l {
+  0%,
+  70%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  80% {
+    transform: rotate(-12deg);
+  }
+  90% {
+    transform: rotate(-2deg);
+  }
+}
+
+@keyframes kasbonin-loader-ear-r {
+  0%,
+  70%,
+  100% {
+    transform: rotate(4deg);
+  }
+  80% {
+    transform: rotate(12deg);
+  }
+  90% {
+    transform: rotate(2deg);
+  }
+}
+
+@keyframes kasbonin-loader-eyes-open {
+  0%,
+  88%,
+  96%,
+  100% {
+    opacity: 1;
+  }
+  90%,
+  94% {
+    opacity: 0;
+  }
+}
+
+@keyframes kasbonin-loader-eyes-blink {
+  0%,
+  88%,
+  96%,
+  100% {
+    opacity: 0;
+  }
+  90%,
+  94% {
+    opacity: 1;
+  }
+}
+
+@keyframes kasbonin-loader-paw-l {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-10%) rotate(-8deg);
+  }
+  50% {
+    transform: translateY(2%) rotate(2deg);
+  }
+  75% {
+    transform: translateY(-4%) rotate(-3deg);
+  }
+}
+
+@keyframes kasbonin-loader-paw-r {
+  0%,
+  100% {
+    transform: translateY(2%) rotate(-2deg);
+  }
+  25% {
+    transform: translateY(-4%) rotate(3deg);
+  }
+  50% {
+    transform: translateY(-10%) rotate(8deg);
+  }
+  75% {
+    transform: translateY(0) rotate(0deg);
+  }
+}
+
+@keyframes kasbonin-loader-register {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  25%,
+  75% {
+    transform: translateY(1%) scale(1.01, 0.99);
+  }
+  50% {
+    transform: translateY(0) scale(1, 1);
+  }
+}
+
+@keyframes kasbonin-loader-receipt {
+  0%,
+  100% {
+    transform: translateY(2%) rotate(-14deg);
+  }
+  50% {
+    transform: translateY(-14%) rotate(-10deg);
+  }
+}
+
+@keyframes kasbonin-loader-sparkle {
+  0%,
+  100% {
+    transform: scale(0.75) rotate(0deg);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.12) rotate(16deg);
+    opacity: 1;
+  }
+}
+
+.mascot-rig-loader-head {
+  animation: kasbonin-loader-head 2.2s ease-in-out infinite;
+}
+
+.mascot-rig-loader-ear-l {
+  animation: kasbonin-loader-ear-l 3.2s ease-in-out infinite;
+}
+
+.mascot-rig-loader-ear-r {
+  animation: kasbonin-loader-ear-r 3.2s ease-in-out infinite 0.12s;
+}
+
+.mascot-rig-loader-eyes-open {
+  animation: kasbonin-loader-eyes-open 3.4s steps(1, end) infinite;
+}
+
+.mascot-rig-loader-eyes-blink {
+  animation: kasbonin-loader-eyes-blink 3.4s steps(1, end) infinite;
+}
+
+.mascot-rig-loader-paw-l {
+  animation: kasbonin-loader-paw-l 0.9s ease-in-out infinite;
+}
+
+.mascot-rig-loader-paw-r {
+  animation: kasbonin-loader-paw-r 0.9s ease-in-out infinite;
+}
+
+.mascot-rig-loader-register {
+  animation: kasbonin-loader-register 0.9s ease-in-out infinite;
+}
+
+.mascot-rig-loader-receipt {
+  animation: kasbonin-loader-receipt 2s ease-in-out infinite;
+}
+
+.mascot-rig-loader-sparkle {
+  animation: kasbonin-loader-sparkle 1.6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in,
   .animate-sheet-up,
@@ -233,7 +412,17 @@ a:focus-visible,
   .mascot-rig-default,
   .mascot-rig-celebrate,
   .mascot-rig-offline,
-  .mascot-rig-alert {
+  .mascot-rig-alert,
+  .mascot-rig-loader-head,
+  .mascot-rig-loader-ear-l,
+  .mascot-rig-loader-ear-r,
+  .mascot-rig-loader-eyes-open,
+  .mascot-rig-loader-eyes-blink,
+  .mascot-rig-loader-paw-l,
+  .mascot-rig-loader-paw-r,
+  .mascot-rig-loader-register,
+  .mascot-rig-loader-receipt,
+  .mascot-rig-loader-sparkle {
     animation: none !important;
   }
 }

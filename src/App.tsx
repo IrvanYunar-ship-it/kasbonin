@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AppShell, BottomNavBar, type MainTabId } from './components/layout';
-import { AppLogo, ErrorBoundary, ToastViewport } from './components/ui';
+import { ErrorBoundary, MascotLoader, ToastViewport } from './components/ui';
 import { logoutWarung } from './features/auth/authApi';
 import { BerandaScreen } from './features/pelanggan/BerandaScreen';
 import { AboutAppModal, LogoutConfirmDialog } from './features/settings';
@@ -80,12 +80,7 @@ function AdminLoadingFallback() {
       className="min-h-dvh w-full flex items-center justify-center p-6"
       style={{ background: 'var(--bg-outer)' }}
     >
-      <div className="flex flex-col items-center gap-3 text-center">
-        <AppLogo size="md" />
-        <p className="m-0 text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-          Memuat Panel Admin...
-        </p>
-      </div>
+      <MascotLoader size="md" label="Memuat Panel Admin..." />
     </div>
   );
 }
@@ -835,12 +830,7 @@ function KasboninRoot() {
     <>
       {isLoading ? (
         <AppShell contentClassName="justify-center items-center py-10">
-          <div className="flex flex-col items-center gap-3 text-center">
-            <AppLogo size="md" />
-            <p className="m-0 text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-              Memuat sesi...
-            </p>
-          </div>
+          <MascotLoader size="md" label="Memuat sesi..." />
         </AppShell>
       ) : !isAuthenticated || !session ? (
         <Suspense fallback={<RouteLoadingFallback />}>

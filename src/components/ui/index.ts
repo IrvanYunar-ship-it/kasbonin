@@ -14,6 +14,11 @@ export {
   type MascotSize,
 } from './KasboninMascot';
 export {
+  MascotLoader,
+  type MascotLoaderProps,
+  type MascotLoaderSize,
+} from './MascotLoader';
+export {
   AvatarSquircle,
   getInitials,
   pickAvatarTone,
