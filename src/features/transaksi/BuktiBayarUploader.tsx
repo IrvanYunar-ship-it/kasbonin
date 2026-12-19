@@ -139,8 +139,8 @@ export function BuktiBayarUploader({
             <Camera className="w-4 h-4" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-xs font-bold">
-              {isCompressing ? 'Mengompres foto...' : 'Unggah Foto Bukti'}
+            <span className="block text-xs font-semibold">
+              {isCompressing ? 'Memperkecil foto...' : 'Unggah Foto Bukti'}
             </span>
             <span className="block text-[11px]" style={{ color: 'var(--text-muted)' }}>
               Foto otomatis diperkecil · tetap bisa tanpa sinyal

@@ -79,7 +79,7 @@ export function ClayButton({
     <button
       type={type}
       disabled={isDisabled}
-      className={`clay-press inline-flex items-center justify-center gap-2 font-bold select-none transition ${SIZE_CLASS[size]} ${
+      className={`clay-press inline-flex items-center justify-center gap-2 font-semibold select-none transition ${SIZE_CLASS[size]} ${
         fullWidth ? 'w-full' : ''
       } ${isDisabled ? 'opacity-55 cursor-not-allowed' : 'cursor-pointer'} ${className}`.trim()}
       style={{

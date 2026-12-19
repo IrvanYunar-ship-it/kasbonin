@@ -720,9 +720,9 @@ export function AuthScreen({
                 />
 
                 <ClayInput
-                  label="Password"
+                  label="Kata Sandi"
                   type="password"
-                  placeholder="Masukkan password"
+                  placeholder="Masukkan kata sandi"
                   autoComplete="current-password"
                   value={password}
                   onChange={(event) => {
@@ -904,7 +904,7 @@ export function AuthScreen({
                   />
 
                   <ClayInput
-                    label="Password"
+                    label="Kata Sandi"
                     type="password"
                     placeholder="Minimal 6 karakter"
                     autoComplete="new-password"
@@ -918,9 +918,9 @@ export function AuthScreen({
                   />
 
                   <ClayInput
-                    label="Konfirmasi Password"
+                    label="Konfirmasi Kata Sandi"
                     type="password"
-                    placeholder="Ulangi password"
+                    placeholder="Ulangi kata sandi"
                     autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(event) => {

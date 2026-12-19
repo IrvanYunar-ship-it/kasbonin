@@ -102,7 +102,7 @@ export const PelangganRow = memo(function PelangganRow({
               color:
                 tenggat?.status === 'lewat' || tenggat?.status === 'jatuh_tempo'
                   ? 'var(--debt)'
-                  : 'var(--warning, var(--text-secondary))',
+                  : 'var(--warn)',
             }}
           >
             <CalendarClock className="w-3 h-3 shrink-0" />

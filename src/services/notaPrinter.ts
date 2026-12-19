@@ -970,11 +970,11 @@ export function buatTeksWaResetPassword(params: {
   return [
     `Halo pemilik *${nama}*,`,
     '',
-    'Password akun Kasbonin Anda sudah direset oleh Admin.',
+    'Kata sandi akun Kasbonin Anda sudah diatur ulang oleh Admin.',
     ...waLine,
-    `Password sementara: ${params.passwordBaru}`,
+    `Kata sandi sementara: ${params.passwordBaru}`,
     '',
-    'Silakan masuk lalu segera ganti password melalui menu *Pengaturan Akun → Ganti Password* demi keamanan.',
+    'Silakan masuk lalu segera ganti kata sandi melalui menu *Pengaturan Akun → Ganti Kata Sandi* demi keamanan.',
     '',
     '— Admin Kasbonin',
   ].join('\n');

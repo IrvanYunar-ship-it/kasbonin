@@ -22,7 +22,7 @@ export function AppShell({
   contentClassName = '',
 }: AppShellProps) {
   const mainBottomPad = floatingNav
-    ? 'pb-[calc(6.25rem+env(safe-area-inset-bottom))] sm:pb-4'
+    ? 'pb-[calc(6.25rem+env(safe-area-inset-bottom))] sm:pb-6'
     : bottomBar
       ? 'pb-[calc(5.75rem+env(safe-area-inset-bottom))] sm:pb-6'
       : 'pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-6';

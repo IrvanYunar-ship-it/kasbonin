@@ -39,6 +39,7 @@ import { ChangePasswordModal } from './ChangePasswordModal';
 import { InstallGuideModal } from './InstallGuideModal';
 import { SettingsApiError, updateProfilWarungServer } from './settingsApi';
 import {
+  APP_VERSION,
   detectProfilChanges,
   formatLastSynced,
   validateProfilWarungForm,
@@ -363,7 +364,7 @@ export function PengaturanAkunScreen({
           />
         </>
       }
-      contentClassName="gap-5 pt-4 pb-6"
+      contentClassName="gap-5 pt-4"
     >
       {/* PROFIL WARUNG */}
       <section className="flex flex-col gap-2">
@@ -421,8 +422,8 @@ export function PengaturanAkunScreen({
 
                 <ClayInput
                   type="password"
-                  label="Password Saat Ini"
-                  placeholder="Konfirmasi dengan password Anda"
+                  label="Kata Sandi Saat Ini"
+                  placeholder="Konfirmasi dengan kata sandi Anda"
                   autoComplete="current-password"
                   helperText="Perubahan nomor HP otomatis memutus sesi di perangkat lain."
                   value={passwordSaatIni}
@@ -629,12 +630,12 @@ export function PengaturanAkunScreen({
                 <Lock className="w-4 h-4" />
               </span>
               <div className="min-w-0">
-                <div className="text-sm font-bold tracking-tight">Ganti Password</div>
+                <div className="text-sm font-semibold tracking-tight">Ganti Kata Sandi</div>
                 <div
                   className="text-xs truncate mt-0.5"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  Perbarui password masuk warung
+                  Perbarui kata sandi masuk warung
                 </div>
               </div>
             </div>
@@ -858,12 +859,12 @@ export function PengaturanAkunScreen({
                   <Info className="w-4 h-4" />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-sm font-bold tracking-tight">Tentang Aplikasi</div>
+                  <div className="text-sm font-semibold tracking-tight">Tentang Aplikasi</div>
                   <div
                     className="text-xs truncate mt-0.5"
                     style={{ color: 'var(--text-secondary)' }}
                   >
-                    Kasbonin v1.0.0 · Tim Pengembang
+                    {`Kasbonin ${APP_VERSION} · Tim Pengembang`}
                   </div>
                 </div>
               </div>

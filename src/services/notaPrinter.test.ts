@@ -564,7 +564,7 @@ describe('NotaPrinter canvas & PNG export', () => {
     });
     expect(resetMsg).toContain('6281287654391');
     expect(resetMsg).toContain('Sementara123');
-    expect(resetMsg).toContain('Ganti Password');
+    expect(resetMsg).toContain('Ganti Kata Sandi');
 
     const helpMsg = buatTeksWaBantuanAdmin({
       namaWarung: 'Warung Sumber Rejeki',

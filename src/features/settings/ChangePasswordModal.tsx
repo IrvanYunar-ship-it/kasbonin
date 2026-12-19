@@ -57,7 +57,7 @@ export function ChangePasswordModal({
     try {
       await updatePasswordWarung({ passwordLama, passwordBaru });
       showToast({
-        message: 'Password berhasil diperbarui',
+        message: 'Kata sandi berhasil diperbarui',
         tone: 'success',
       });
       onClose();
@@ -67,7 +67,7 @@ export function ChangePasswordModal({
         await onSessionExpired?.();
         return;
       }
-      const message = error instanceof Error ? error.message : 'Gagal memperbarui password.';
+      const message = error instanceof Error ? error.message : 'Gagal memperbarui kata sandi.';
       setServerError(message);
     } finally {
       setIsSubmitting(false);
@@ -80,8 +80,8 @@ export function ChangePasswordModal({
       onClose={() => {
         if (!isSubmitting) onClose();
       }}
-      title="Ganti Password"
-      subtitle="Perbarui password masuk akun warung"
+      title="Ganti Kata Sandi"
+      subtitle="Perbarui kata sandi masuk akun warung"
       closeOnBackdrop={!isSubmitting}
       footer={
         <>
@@ -103,7 +103,7 @@ export function ChangePasswordModal({
             loading={isSubmitting}
             disabled={!isOnline}
           >
-            Simpan Password Baru
+            Simpan Kata Sandi Baru
           </ClayButton>
         </>
       }
@@ -119,14 +119,14 @@ export function ChangePasswordModal({
             }}
           >
             <WifiOff className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>Ganti password memerlukan koneksi internet aktif.</span>
+            <span>Ganti kata sandi memerlukan koneksi internet aktif.</span>
           </div>
         ) : null}
 
         <ClayInput
           type="password"
-          label="Password Lama"
-          placeholder="Masukkan password saat ini"
+          label="Kata Sandi Lama"
+          placeholder="Masukkan kata sandi saat ini"
           autoComplete="current-password"
           value={passwordLama}
           error={errors.passwordLama}
@@ -140,7 +140,7 @@ export function ChangePasswordModal({
 
         <ClayInput
           type="password"
-          label="Password Baru"
+          label="Kata Sandi Baru"
           placeholder="Minimal 6 karakter"
           autoComplete="new-password"
           value={passwordBaru}
@@ -155,8 +155,8 @@ export function ChangePasswordModal({
 
         <ClayInput
           type="password"
-          label="Konfirmasi Password Baru"
-          placeholder="Ulangi password baru"
+          label="Konfirmasi Kata Sandi Baru"
+          placeholder="Ulangi kata sandi baru"
           autoComplete="new-password"
           value={konfirmasiPassword}
           error={errors.konfirmasiPassword}

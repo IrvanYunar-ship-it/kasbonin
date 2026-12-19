@@ -467,7 +467,7 @@ export function BerandaScreen({
                             color:
                               tenggat.status === 'lewat' || tenggat.status === 'jatuh_tempo'
                                 ? 'var(--debt)'
-                                : 'var(--warning, var(--text-secondary))',
+                                : 'var(--warn)',
                           }}
                         >
                           {statusText}
@@ -475,7 +475,7 @@ export function BerandaScreen({
                         {!punyaNomorWa ? (
                           <div
                             className="text-[11px] font-medium truncate"
-                            style={{ color: 'var(--warning, var(--text-secondary))' }}
+                            style={{ color: 'var(--warn)' }}
                           >
                             Belum ada nomor WA
                           </div>
@@ -657,12 +657,7 @@ export function BerandaScreen({
         </div>
       ) : null}
 
-      <div
-        className={`px-4 flex flex-col gap-3.5 pt-1 ${!isLoadingPelanggan && pelangganList.length === 0
-            ? 'flex-1 justify-center'
-            : ''
-          }`.trim()}
-      >
+      <div className="px-4 flex flex-col gap-3.5 pt-1">
         {isLoadingPelanggan ? (
           <div className="flex flex-col gap-3">
             <div className="clay-skeleton h-12 rounded-[14px]" />
@@ -675,7 +670,6 @@ export function BerandaScreen({
             icon={<KasboninMascot mood="default" size="md" />}
             title="Belum ada catatan kasbon"
             description="Ketuk tombol + Kasbon di bawah untuk mencatat kasbon pertama pelanggan."
-            className="my-auto"
           />
         ) : (
           <>

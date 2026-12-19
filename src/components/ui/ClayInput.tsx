@@ -64,7 +64,7 @@ export function ClayInput(props: ClayInputProps) {
         {label ? (
           <label
             htmlFor={inputId}
-            className="text-xs font-bold tracking-tight"
+            className="text-xs font-semibold tracking-tight"
             style={{ color: 'var(--text-secondary)' }}
           >
             {label}
@@ -177,7 +177,7 @@ export function ClayInput(props: ClayInputProps) {
       {label ? (
         <label
           htmlFor={inputId}
-          className="text-xs font-bold tracking-tight"
+          className="text-xs font-semibold tracking-tight"
           style={{ color: 'var(--text-secondary)' }}
         >
           {label}
