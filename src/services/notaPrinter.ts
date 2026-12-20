@@ -341,7 +341,7 @@ export class NotaPrinter {
     }
 
     return [
-      `Halo ${namaPelanggan},`,
+      `Assalamualaikum ${namaPelanggan},`,
       `Pesan pengingat dari *${namaWarung}*.`,
       '',
       statusLine,
@@ -452,17 +452,17 @@ export class NotaPrinter {
     const rowsHeight =
       preparedRows.length > 0
         ? preparedRows.reduce((acc, row) => {
-            const mainH = Math.max(1, row.lines.length) * 16;
-            const subH =
-              row.subItems.length > 0
-                ? 4 +
-                  row.subItems.reduce(
-                    (subAcc, sub) => subAcc + Math.max(1, sub.lines.length) * 14 + 3,
-                    0,
-                  )
-                : 0;
-            return acc + mainH + subH + 10;
-          }, 0)
+          const mainH = Math.max(1, row.lines.length) * 16;
+          const subH =
+            row.subItems.length > 0
+              ? 4 +
+              row.subItems.reduce(
+                (subAcc, sub) => subAcc + Math.max(1, sub.lines.length) * 14 + 3,
+                0,
+              )
+              : 0;
+          return acc + mainH + subH + 10;
+        }, 0)
         : 28;
     const hasDebt = pelanggan.sisaUtang > 0;
     const showStatusPill = hasDebt || preparedRows.length > 0;
@@ -470,13 +470,13 @@ export class NotaPrinter {
     const totalHeight = Math.max(
       showStatusPill ? 400 : 364,
       outerPad * 2 +
-        34 +
-        warungHeaderHeight +
-        48 +
-        pelangganMetaHeight +
-        54 +
-        rowsHeight +
-        statusSectionHeight,
+      34 +
+      warungHeaderHeight +
+      48 +
+      pelangganMetaHeight +
+      54 +
+      rowsHeight +
+      statusSectionHeight,
     );
 
     const canvas = document.createElement('canvas');
@@ -944,7 +944,7 @@ export function buatTeksWaPersetujuanAkun(params: {
   const urlLine = params.appUrl?.trim() ? [`Link aplikasi: ${params.appUrl.trim()}`] : [];
 
   return [
-    `Halo pemilik *${nama}*,`,
+    `Assalamualaikum pemilik *${nama}*,`,
     '',
     'Akun Kasbonin Anda sudah *disetujui dan aktif*.',
     ...waLine,
@@ -968,7 +968,7 @@ export function buatTeksWaResetPassword(params: {
   const waLine = params.nomorWa?.trim() ? [`Nomor HP masuk: ${params.nomorWa.trim()}`] : [];
 
   return [
-    `Halo pemilik *${nama}*,`,
+    `Assalamualaikum pemilik *${nama}*,`,
     '',
     'Kata sandi akun Kasbonin Anda sudah diatur ulang oleh Admin.',
     ...waLine,
@@ -991,7 +991,7 @@ export function buatTeksWaBantuanAdmin(params: {
   const waLine = params.nomorWa?.trim() ? [`Nomor HP akun: ${params.nomorWa.trim()}`] : [];
 
   return [
-    'Halo Admin Kasbonin,',
+    'Assalamualaikum Admin Kasbonin,',
     '',
     `Saya dari *${nama}* ingin meminta bantuan terkait akun/aplikasi Kasbonin.`,
     ...waLine,
