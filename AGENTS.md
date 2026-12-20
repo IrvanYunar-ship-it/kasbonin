@@ -76,8 +76,9 @@ Rujuk dokumen berikut **sesuai kebutuhan tugas saja** (tidak perlu membaca semua
 ## 6. Penggunaan Plugin & Konektor (Anti-AI-Slop)
 Gunakan plugin/konektor yang terpasang berikut secara proaktif bila relevan (jika akun belum terhubung atau tidak tersedia, beri tahu pengguna lalu lanjutkan dengan verifikasi standar):
 - **Referensi API Terbaru (`Context7`):** Cek dokumentasi versi terbaru saat menyentuh API `React 19`, `Tailwind CSS v4`, `Dexie`, `vite-plugin-pwa`, `jose`, `zod`, atau `firebase-admin` agar tidak memakai pola usang.
-- **Desain & Audit UI/UX (`Mobbin`, `Stitch`, `Chrome DevTools`):**
-  - Gunakan `Mobbin` untuk mencari referensi pola layar aplikasi nyata saat merombak UI agar tidak generik, tetap mengikuti token `src/styles/tokens.css` dan `docs/UI/design-system.md`.
+- **Desain & Audit UI/UX (`Subframe`, `Stitch`, `Chrome DevTools`[opsional], `Figma` [opsional]):**
+  - Gunakan `Subframe` untuk mencari inspirasi pola layar/komponen nyata dan mengelola tema/token saat merombak UI agar tidak generik, tetap mengikuti token `src/styles/tokens.css` dan `docs/UI/design-system.md`.
   - Gunakan `Stitch` (`design-critique` / `code-to-design`) untuk mengevaluasi hierarki visual, keterbacaan nominal, dan alur pengguna.
   - Gunakan `Chrome DevTools` untuk verifikasi langsung di browser pada ukuran mobile (`390px`) dan desktop (`1040px`), aksesibilitas (*tap target*, kontras `--debt`/`--paid`), serta memastikan bebas error console/network.
+  - `Figma` bersifat **opsional** — hanya digunakan bila diperlukan pembuatan/sinkronisasi mockup desain formal (karena verifikasi tampilan utama sudah memakai preview HTML langsung).
 - **Review Kode & Keamanan (`CodeRabbit`):** Jalankan review `CodeRabbit` sebelum commit atau PR besar untuk mengecek kualitas kode, batas impor modul, serta keamanan (`passwordHash`, `adminWhatsapp`, dan aturan Firestore).

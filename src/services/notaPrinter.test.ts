@@ -570,7 +570,7 @@ describe('NotaPrinter canvas & PNG export', () => {
       namaWarung: 'Warung Sumber Rejeki',
       nomorWa: '6281287654391',
     });
-    expect(helpMsg).toContain('Halo Admin Kasbonin');
+    expect(helpMsg).toContain('Assalamualaikum Admin Kasbonin');
     expect(helpMsg).toContain('*Warung Sumber Rejeki*');
     expect(helpMsg).toContain('6281287654391');
 
