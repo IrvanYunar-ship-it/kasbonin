@@ -1,0 +1,305 @@
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-outer: #F1F2F1;
+  --bg-app: #F8F9F8;
+  --bg-sidebar: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-subtle: #F0F1EF;
+  --bg-muted: #F0F1EF;
+  --bg-hover: #EDEEEC;
+  --surface-white: #FFFFFF;
+  --text-on-brand: #FFFFFF;
+  --text-on-brand-soft: rgba(255, 255, 255, 0.92);
+
+  /* Neutral Base & Hairline Borders */
+  --border: #E4E6E2;
+  --border-strong: #D3D6D1;
+  --border-clay: #E4E6E2;
+  --border-input: #D9DCD7;
+  --border-craft: #111827;
+
+  --receipt-bg: #FFFFFF;
+  --receipt-border: #D8DAD5;
+  --receipt-divider: #111827;
+  --backdrop: rgba(17, 24, 39, 0.48);
+  --toast-bg: #111827;
+  --toast-text: #F9FAFB;
+  --toast-success: #4ADE80;
+  --toast-danger: #FB7185;
+  --toast-info: #FDE047;
+  --toast-shadow: 0 8px 24px rgba(17, 24, 39, 0.24);
+
+  /* Ink Typography */
+  --text-primary: #111827;
+  --text-secondary: #4B5563;
+  --text-muted: #6B7280;
+
+  /* Brand: Matcha Emerald, Flat Solid */
+  --primary: #16A34A;
+  --primary-pink: #F59E0B;
+  --primary-tint: #E7F6EC;
+  --primary-ring: rgba(22, 163, 74, 0.22);
+  --brand-start: #16A34A;
+  --brand-end: #16A34A;
+  --brand-grad: #16A34A;
+  --brand-grad-soft: #E7F6EC;
+  --chip-active-bg: #111827;
+  --chip-active-text: #F9FAFB;
+
+  /* Ink Hero Card + Butter Accent */
+  --brand-butter: #FDE047;
+  --brand-butter-deep: #FACC15;
+  --on-butter: #111827;
+  --hero-bg: #111827;
+  --hero-text: #FFFFFF;
+  --hero-text-soft: rgba(255, 255, 255, 0.72);
+  --hero-pill-bg: rgba(255, 255, 255, 0.10);
+  --hero-pill-border: rgba(255, 255, 255, 0.22);
+  --hero-divider: rgba(255, 255, 255, 0.16);
+
+  /* Semantic: Warm Rose-Red (Kasbon) vs Matcha Emerald (Bayar / Lunas) */
+  --debt: #E11D48;
+  --debt-grad: #E11D48;
+  --debt-tint: #FDE8EC;
+  --debt-border: #FDA4AF;
+  --debt-ring: rgba(225, 29, 72, 0.22);
+
+  --paid: #16A34A;
+  --paid-grad: #16A34A;
+  --paid-tint: #E7F6EC;
+  --paid-border: #86EFAC;
+
+  --warn: #B45309;
+  --warn-tint: #FEF3C7;
+  --warn-border: #FCD34D;
+
+  /* Soft Realistic Shadows */
+  --shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.06);
+  --top-bar-bg: rgba(248, 249, 248, 0.92);
+  --clay-bottom-bar-bg: rgba(255, 255, 255, 0.96);
+  --dock-shadow: 0 1px 0 rgba(17, 24, 39, 0.04), 0 10px 28px rgba(17, 24, 39, 0.12);
+  --clay-shell-shadow: 0 12px 32px rgba(17, 24, 39, 0.10);
+  --clay-sheet-shadow: 0 -6px 24px rgba(17, 24, 39, 0.12);
+  --clay-popover-shadow: 0 10px 28px rgba(17, 24, 39, 0.14);
+
+  --clay-card-bg: #FFFFFF;
+  --clay-card-shadow: 0 1px 2px rgba(17, 24, 39, 0.05);
+  --clay-hero-shadow: 0 10px 28px rgba(17, 24, 39, 0.22);
+  --paid-hero-shadow: 0 10px 28px rgba(22, 101, 52, 0.28);
+
+  --clay-btn-shadow: 0 1px 2px rgba(22, 101, 52, 0.30);
+  --clay-btn-secondary-bg: #FFFFFF;
+  --clay-btn-secondary-shadow: 0 1px 2px rgba(17, 24, 39, 0.08);
+  --clay-btn-danger-shadow: 0 1px 2px rgba(136, 19, 55, 0.28);
+  --clay-btn-paid-shadow: 0 1px 2px rgba(20, 83, 45, 0.30);
+  --craft-fab-shadow: 0 6px 18px rgba(250, 204, 21, 0.40);
+
+  --clay-input-shadow: inset 0 1px 2px rgba(17, 24, 39, 0.04);
+  --clay-avatar-shadow: none;
+
+  --on-dark-pill-bg: rgba(255, 255, 255, 0.16);
+  --on-dark-pill-border: rgba(255, 255, 255, 0.32);
+
+  /* 5 Palet Avatar Pastel (Warm Earthy & Paper Tones) */
+  --avatar-mauve-bg: #FEF08A;
+  --avatar-mauve-text: #854D0E;
+  --avatar-rose-bg: #FFE4E6;
+  --avatar-rose-text: #BE123C;
+  --avatar-orchid-bg: #DCFCE7;
+  --avatar-orchid-text: #166534;
+  --avatar-periwinkle-bg: #E0F2FE;
+  --avatar-periwinkle-text: #0369A1;
+  --avatar-peach-bg: #FFEDD5;
+  --avatar-peach-text: #C2410C;
+
+  --font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-outer: #0E0F10;
+  --bg-app: #141516;
+  --bg-sidebar: #1A1C1E;
+  --bg-card: #1B1D1F;
+  --bg-subtle: #232527;
+  --bg-muted: #232527;
+  --bg-hover: #292C2E;
+  --surface-white: #1B1D1F;
+  --clay-card-bg: #1B1D1F;
+
+  --border: #26282A;
+  --border-strong: #333638;
+  --border-clay: #26282A;
+  --border-input: #2E3134;
+  --border-craft: #6B7280;
+
+  --receipt-bg: #1B1D1F;
+  --receipt-border: #333638;
+  --receipt-divider: #9CA3AF;
+  --backdrop: rgba(0, 0, 0, 0.72);
+  --toast-bg: #232527;
+  --toast-text: #F3F4F6;
+  --toast-success: #4ADE80;
+  --toast-danger: #FB7185;
+  --toast-info: #FDE047;
+  --toast-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+
+  --text-primary: #F3F4F6;
+  --text-secondary: #C4C7CC;
+  --text-muted: #92969E;
+  --text-on-brand: #FFFFFF;
+  --text-on-brand-soft: rgba(255, 255, 255, 0.92);
+
+  --primary: #4ADE80;
+  --primary-pink: #FBBF24;
+  --primary-tint: rgba(74, 222, 128, 0.14);
+  --primary-ring: rgba(74, 222, 128, 0.28);
+  --brand-start: #22C55E;
+  --brand-end: #22C55E;
+  --brand-grad: #22C55E;
+  --brand-grad-soft: rgba(74, 222, 128, 0.10);
+  --chip-active-bg: #FDE047;
+  --chip-active-text: #141516;
+
+  --brand-butter: #FDE047;
+  --brand-butter-deep: #FACC15;
+  --on-butter: #141516;
+  --hero-bg: #222427;
+  --hero-text: #FFFFFF;
+  --hero-text-soft: rgba(255, 255, 255, 0.66);
+  --hero-pill-bg: rgba(255, 255, 255, 0.08);
+  --hero-pill-border: rgba(255, 255, 255, 0.18);
+  --hero-divider: rgba(255, 255, 255, 0.14);
+
+  /* Semantic Dark Mode */
+  --debt: #FB7185;
+  --debt-grad: #FB7185;
+  --debt-tint: rgba(251, 113, 133, 0.14);
+  --debt-border: rgba(251, 113, 133, 0.32);
+  --debt-ring: rgba(251, 113, 133, 0.28);
+
+  --paid: #4ADE80;
+  --paid-grad: #4ADE80;
+  --paid-tint: rgba(74, 222, 128, 0.14);
+  --paid-border: rgba(74, 222, 128, 0.32);
+
+  --warn: #FBBF24;
+  --warn-tint: rgba(251, 191, 36, 0.14);
+  --warn-border: rgba(251, 191, 36, 0.32);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --top-bar-bg: rgba(20, 21, 22, 0.92);
+  --clay-bottom-bar-bg: rgba(27, 29, 31, 0.96);
+  --dock-shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 10px 28px rgba(0, 0, 0, 0.5);
+  --clay-shell-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  --clay-sheet-shadow: 0 -10px 28px rgba(0, 0, 0, 0.5);
+  --clay-popover-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+
+  --clay-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --clay-hero-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --paid-hero-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+
+  --clay-btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --clay-btn-secondary-bg: #232527;
+  --clay-btn-secondary-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --clay-btn-danger-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --clay-btn-paid-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --craft-fab-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+
+  --clay-input-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+  --clay-avatar-shadow: none;
+
+  --on-dark-pill-bg: rgba(255, 255, 255, 0.14);
+  --on-dark-pill-border: rgba(255, 255, 255, 0.24);
+
+  --avatar-mauve-bg: #3D351E;
+  --avatar-mauve-text: #FDE047;
+  --avatar-rose-bg: #4C1D28;
+  --avatar-rose-text: #FDA4AF;
+  --avatar-orchid-bg: #1A3A27;
+  --avatar-orchid-text: #86EFAC;
+  --avatar-periwinkle-bg: #1E3346;
+  --avatar-periwinkle-text: #7DD3FC;
+  --avatar-peach-bg: #432818;
+  --avatar-peach-text: #FDBA74;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.clay-press {
+  transition: box-shadow 90ms ease, opacity 120ms ease, background-color 120ms ease;
+}
+
+.clay-press:active:not(:disabled) {
+  opacity: 0.75;
+}
+
+.craft-hero {
+  background: var(--hero-bg);
+  color: var(--hero-text);
+  box-shadow: var(--clay-hero-shadow);
+}
+
+.clay-input {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  min-height: 46px;
+  color: var(--text-primary);
+  box-shadow: var(--clay-input-shadow);
+  outline: none;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.clay-input:focus {
+  border-color: var(--border-craft);
+  box-shadow: 0 0 0 3px var(--primary-ring);
+}
+
+.clay-input-error {
+  border-color: var(--debt);
+  box-shadow: 0 0 0 3px var(--debt-ring);
+}
+
+.clay-input-error:focus {
+  border-color: var(--debt);
+  box-shadow: 0 0 0 3px var(--debt-ring);
+}
+
+.receipt-paper {
+  background: var(--receipt-bg);
+  border: 1.5px dashed var(--receipt-border);
+  border-radius: 14px;
+  padding: 20px 16px;
+  font-family: var(--font-mono);
+  box-shadow: var(--clay-card-shadow);
+}
+
+@media print {
+  body,
+  html {
+    background: #ffffff !important;
+  }
+
+  .top-bar,
+  .bottom-bar,
+  .print-hide,
+  .toast,
+  .modal-backdrop {
+    display: none !important;
+  }
+
+  .receipt-paper {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: 1px solid #000000;
+    border-radius: 0;
+    box-shadow: none;
+    max-width: 340px;
+    margin: 0 auto;
+  }
+}
