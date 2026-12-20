@@ -42,7 +42,7 @@ const RIG_CLASS: Record<MascotMood, string> = {
 };
 
 /**
- * Maskot Kucing Warung Putih modular dengan 6 ekspresi dan animasi rigging CSS:
+ * Maskot Kucing Warung Putih modular dengan 6 ekspresi (diam/statis secara default):
  * - `default`: Senyum ramah di balik mesin kasir (Empty state awal)
  * - `peek`: Mengintip mencari data (Empty state pencarian/filter kosong)
  * - `celebrate`: Mata ceria + lencana centang hijau (Kartu Lunas Detail Pelanggan & Hero Beranda saat semua lunas)
@@ -54,12 +54,12 @@ export function KasboninMascot({
   mood = 'default',
   size = 'md',
   monochrome = false,
-  animated = !monochrome,
+  animated = false,
   className = '',
 }: KasboninMascotProps) {
   const imgClass = [
     'w-full h-full object-contain block',
-    animated ? RIG_CLASS[mood] : '',
+    animated && !monochrome ? RIG_CLASS[mood] : '',
     monochrome ? 'grayscale contrast-125' : '',
   ]
     .filter(Boolean)
