@@ -28,8 +28,8 @@ export function FloatingActionButton({
         compact ? 'w-[52px] px-0 gap-0' : 'px-4 gap-1.5'
       }`}
       style={{
-        background: 'var(--brand-butter)',
-        color: 'var(--on-butter)',
+        background: 'var(--brand-grad)',
+        color: 'var(--text-on-brand)',
         border: 'none',
         boxShadow: 'var(--craft-fab-shadow)',
       }}

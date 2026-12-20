@@ -26,9 +26,9 @@ export function EmptyState({
       <div
         className="w-16 h-16 rounded-[16px] inline-flex items-center justify-center"
         style={{
-          background: 'var(--brand-butter)',
-          color: 'var(--on-butter)',
-          border: 'none',
+          background: 'var(--primary-tint)',
+          color: 'var(--primary)',
+          border: '1px solid var(--paid-border)',
           boxShadow: 'none',
         }}
       >

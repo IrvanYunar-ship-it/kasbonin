@@ -14,8 +14,8 @@ const SIZE_CLASS: Record<AppLogoSize, string> = {
 };
 
 /**
- * Logo resmi Kasbonin: Kucing Warung Putih mengintip dari balik
- * Mesin Kasir Mini di atas squircle Butter Yellow.
+ * Logo resmi Kasbonin: Kucing Warung Putih berkacamata pixel di balik
+ * Mesin Kasir Mini dengan hujan uang di atas latar Deep Forest Green (#004B2C).
  */
 export function AppLogo({ size = 'md', className = '' }: AppLogoProps) {
   return (

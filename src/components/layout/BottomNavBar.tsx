@@ -91,9 +91,9 @@ export function BottomNavBar({
             }
             className="clay-press relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-[12px] cursor-pointer transition-colors"
             style={{
-              background: isActive ? 'var(--brand-butter)' : 'transparent',
-              color: isActive ? 'var(--on-butter)' : 'var(--text-muted)',
-              border: isActive ? '1.5px solid var(--border-craft)' : '1.5px solid transparent',
+              background: isActive ? 'var(--primary-tint)' : 'transparent',
+              color: isActive ? 'var(--primary)' : 'var(--text-muted)',
+              border: isActive ? '1.5px solid var(--paid-border)' : '1.5px solid transparent',
             }}
           >
             <span className="relative inline-flex items-center justify-center">

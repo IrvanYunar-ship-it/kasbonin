@@ -122,22 +122,22 @@ interface NotaCanvasThemeColors {
 
 function readNotaThemeColors(): NotaCanvasThemeColors {
   const defaults: NotaCanvasThemeColors = {
-    bgApp: '#FFFBF2',
+    bgApp: '#FDFDFC',
     receiptBg: '#FFFFFF',
-    receiptBorder: '#C7BFAE',
-    receiptDivider: '#1F2937',
-    textPrimary: '#1F2937',
-    textSecondary: '#4B5563',
-    textMuted: '#6B7280',
-    borderInput: '#DFD7C0',
-    debt: '#E11D48',
-    debtTint: '#FFE4E6',
-    paid: '#15803D',
-    paidTint: '#DCFCE7',
-    primary: '#15803D',
-    primaryPink: '#F59E0B',
-    brandStart: '#16A34A',
-    brandEnd: '#15803D',
+    receiptBorder: '#D6D3CB',
+    receiptDivider: '#1C1B1B',
+    textPrimary: '#1C1B1B',
+    textSecondary: '#4E4D49',
+    textMuted: '#6E6D68',
+    borderInput: '#DBD9D2',
+    debt: '#C93636',
+    debtTint: '#FCECEC',
+    paid: '#157A4C',
+    paidTint: '#E6F4ED',
+    primary: '#157A4C',
+    primaryPink: '#D99B26',
+    brandStart: '#157A4C',
+    brandEnd: '#157A4C',
   };
 
   if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') {

@@ -6,8 +6,8 @@ export const DEFAULT_THEME: ThemeName = 'light';
 const THEME_STORAGE_KEY = 'kasbonin:theme:v2';
 
 const THEME_COLORS: Record<ThemeName, string> = {
-  light: '#FFFBF2',
-  dark: '#171513',
+  light: '#FDFDFC',
+  dark: '#121514',
 };
 
 const themeListeners = new Set<(theme: ThemeName) => void>();
