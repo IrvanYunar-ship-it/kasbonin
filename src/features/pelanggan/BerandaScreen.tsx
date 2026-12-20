@@ -324,6 +324,16 @@ export function BerandaScreen({
     }
   };
 
+  const isShowingEmptyState =
+    !isLoadingPelanggan && (pelangganList.length === 0 || filtered.allVisible.length === 0);
+  const heroMascotMood = isShowingEmptyState
+    ? null
+    : !isOnline
+      ? 'offline'
+      : summary.countBelumLunas === 0 && pelangganList.length > 0
+        ? 'celebrate'
+        : null;
+
   return (
     <AppShell
       topBar={
@@ -569,55 +579,47 @@ export function BerandaScreen({
                     <span>Total Kasbon Aktif</span>
                   </span>
 
-                  <div className="flex items-center gap-1.5">
-                    <KasboninMascot
-                      mood={
-                        !isOnline
-                          ? 'offline'
-                          : summary.countBelumLunas === 0 && pelangganList.length > 0
-                            ? 'celebrate'
-                            : 'peek'
-                      }
-                      size="xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={toggleHideNominal}
-                      aria-label={hideNominal ? 'Tampilkan nominal kasbon' : 'Sembunyikan nominal kasbon'}
-                      className="clay-press w-8 h-8 rounded-full inline-flex items-center justify-center cursor-pointer transition"
-                      style={{
-                        background: 'var(--hero-pill-bg)',
-                        color: 'var(--hero-text)',
-                        border: '1.5px solid var(--hero-pill-border)',
-                      }}
-                    >
-                      {hideNominal ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleHideNominal}
+                    aria-label={hideNominal ? 'Tampilkan nominal kasbon' : 'Sembunyikan nominal kasbon'}
+                    className="clay-press w-8 h-8 rounded-full inline-flex items-center justify-center cursor-pointer transition"
+                    style={{
+                      background: 'var(--hero-pill-bg)',
+                      color: 'var(--hero-text)',
+                      border: '1.5px solid var(--hero-pill-border)',
+                    }}
+                  >
+                    {hideNominal ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
                 </div>
 
-                <div className="relative flex flex-col gap-1">
-                  <div className="flex items-baseline gap-1.5 tabular">
+                <div className="relative flex items-center justify-between gap-3">
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <div className="flex items-baseline gap-1.5 tabular">
+                      <span
+                        className="text-sm font-bold"
+                        style={{ color: 'var(--hero-text-soft)' }}
+                      >
+                        {totalKasbonParts.prefix}
+                      </span>
+                      <span className="text-[28px] font-bold tracking-tight leading-none">
+                        {hideNominal ? '••••••' : totalKasbonParts.angka}
+                      </span>
+                    </div>
                     <span
-                      className="text-sm font-bold"
+                      className="text-xs font-semibold tabular"
                       style={{ color: 'var(--hero-text-soft)' }}
                     >
-                      {totalKasbonParts.prefix}
-                    </span>
-                    <span className="text-[28px] font-bold tracking-tight leading-none">
-                      {hideNominal ? '••••••' : totalKasbonParts.angka}
+                      {summary.countBelumLunas > 0
+                        ? `${summary.countBelumLunas} pelanggan belum lunas`
+                        : pelangganList.length > 0
+                          ? 'Semua kasbon sudah lunas'
+                          : 'Belum ada kasbon aktif'}
                     </span>
                   </div>
-                  <span
-                    className="text-xs font-semibold tabular"
-                    style={{ color: 'var(--hero-text-soft)' }}
-                  >
-                    {summary.countBelumLunas > 0
-                      ? `${summary.countBelumLunas} pelanggan belum lunas`
-                      : pelangganList.length > 0
-                        ? 'Semua kasbon sudah lunas'
-                        : 'Belum ada kasbon aktif'}
-                  </span>
+
+                  {heroMascotMood ? <KasboninMascot mood={heroMascotMood} size="md" /> : null}
                 </div>
 
                 <div
@@ -754,7 +756,7 @@ export function BerandaScreen({
 
             {filtered.allVisible.length === 0 ? (
               <EmptyState
-                icon={<KasboninMascot mood="default" size="md" />}
+                icon={<KasboninMascot mood="peek" size="md" />}
                 title="Pelanggan tidak ditemukan"
                 description={
                   matchesInAllCount > 0

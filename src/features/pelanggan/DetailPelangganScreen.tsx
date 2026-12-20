@@ -911,68 +911,69 @@ export function DetailPelangganScreen({
           >
             Sisa Kasbon
           </span>
-          <div className="flex items-center gap-1.5">
-            {hasTransactions && isLunas ? <KasboninMascot mood="celebrate" size="xs" /> : null}
-            <span
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
-              style={
-                hasTransactions && isLunas
-                  ? {
-                      background: 'var(--on-dark-pill-bg)',
-                      border: '1px solid var(--on-dark-pill-border)',
-                      color: 'var(--text-on-brand)',
-                    }
-                  : {
-                      background: 'var(--hero-pill-bg)',
-                      border: '1.5px solid var(--hero-pill-border)',
-                      color: 'var(--hero-text)',
-                    }
-              }
-            >
-              {!hasTransactions ? (
-                <>
-                  <ReceiptText className="w-3 h-3" />
-                  <span>Belum ada kasbon</span>
-                </>
-              ) : isLunas ? (
-                <>
-                  <Check className="w-3 h-3" />
-                  <span>Lunas</span>
-                </>
-              ) : (
-                <>
-                  <Clock className="w-3 h-3" />
-                  <span>Belum Lunas</span>
-                </>
-              )}
-            </span>
-          </div>
+          <span
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+            style={
+              hasTransactions && isLunas
+                ? {
+                    background: 'var(--on-dark-pill-bg)',
+                    border: '1px solid var(--on-dark-pill-border)',
+                    color: 'var(--text-on-brand)',
+                  }
+                : {
+                    background: 'var(--hero-pill-bg)',
+                    border: '1.5px solid var(--hero-pill-border)',
+                    color: 'var(--hero-text)',
+                  }
+            }
+          >
+            {!hasTransactions ? (
+              <>
+                <ReceiptText className="w-3 h-3" />
+                <span>Belum ada kasbon</span>
+              </>
+            ) : isLunas ? (
+              <>
+                <Check className="w-3 h-3" />
+                <span>Lunas</span>
+              </>
+            ) : (
+              <>
+                <Clock className="w-3 h-3" />
+                <span>Belum Lunas</span>
+              </>
+            )}
+          </span>
         </div>
 
-        <div>
-          <div className="flex items-baseline gap-1.5 tabular">
-            <span
-              className="text-base font-bold"
-              style={{
-                color: hasTransactions && isLunas ? 'var(--text-on-brand-soft)' : 'var(--hero-text-soft)',
-              }}
-            >
-              {sisaParts.prefix}
-            </span>
-            <span className="text-[32px] font-bold tracking-tight leading-none">
-              {sisaParts.angka}
-            </span>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-baseline gap-1.5 tabular">
+              <span
+                className="text-base font-bold"
+                style={{
+                  color: hasTransactions && isLunas ? 'var(--text-on-brand-soft)' : 'var(--hero-text-soft)',
+                }}
+              >
+                {sisaParts.prefix}
+              </span>
+              <span className="text-[32px] font-bold tracking-tight leading-none">
+                {sisaParts.angka}
+              </span>
+            </div>
+            {pelanggan.catatan ? (
+              <p
+                className="m-0 mt-1.5 text-xs leading-relaxed"
+                style={{
+                  color: hasTransactions && isLunas ? 'var(--text-on-brand-soft)' : 'var(--hero-text-soft)',
+                }}
+              >
+                {pelanggan.catatan}
+              </p>
+            ) : null}
           </div>
-          {pelanggan.catatan ? (
-            <p
-              className="m-0 mt-1.5 text-xs leading-relaxed"
-              style={{
-                color: hasTransactions && isLunas ? 'var(--text-on-brand-soft)' : 'var(--hero-text-soft)',
-              }}
-            >
-              {pelanggan.catatan}
-            </p>
-          ) : null}
+
+          {hasTransactions && isLunas ? <KasboninMascot mood="celebrate" size="md" /> : null}
         </div>
 
         {hasTransactions ? (

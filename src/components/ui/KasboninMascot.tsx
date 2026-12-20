@@ -43,11 +43,11 @@ const RIG_CLASS: Record<MascotMood, string> = {
 
 /**
  * Maskot Kucing Warung Putih modular dengan 6 ekspresi dan animasi rigging CSS:
- * - `default`: Senyum ramah di balik mesin kasir (Header / Login / Tentang Aplikasi)
- * - `peek`: Mengintip dari balik kartu/hero (Beranda)
- * - `celebrate`: Mata ceria + lencana centang hijau (Lunas / Empty state positif)
- * - `offline`: Tidur tenang + Zzz (Status offline / pending)
- * - `alert`: Kaget lucu + lencana tanda seru merah (Konfirmasi hapus / Guarded Delete)
+ * - `default`: Senyum ramah di balik mesin kasir (Empty state awal)
+ * - `peek`: Mengintip mencari data (Empty state pencarian/filter kosong)
+ * - `celebrate`: Mata ceria + lencana centang hijau (Kartu Lunas Detail Pelanggan & Hero Beranda saat semua lunas)
+ * - `offline`: Tidur tenang + Zzz (Hero Beranda saat offline)
+ * - `alert`: Kaget lucu + lencana tanda seru merah (Konfirmasi hapus / Guarded Delete & empty state error)
  * - `monochrome`: Cap struk abu-tinta untuk nota
  */
 export function KasboninMascot({
