@@ -617,7 +617,7 @@ export function AdminAccountInspector({
 
               <p className="m-0 text-[11px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                 {waHandover.kind === 'reset_password'
-                  ? 'Password baru hanya tampil sesaat di sini dan tidak disimpan mentah di database.'
+                  ? 'Kata sandi baru hanya tampil sekali di sini dan tidak disimpan dalam bentuk asli.'
                   : 'Kirim kabar persetujuan agar pemilik warung dapat langsung masuk.'}
               </p>
 
@@ -823,7 +823,7 @@ export function AdminAccountInspector({
               type="password"
               label="Password Baru"
               placeholder="Minimal 6 karakter"
-              helperText="Mereset password otomatis memutus sesi warung yang sedang login."
+              helperText="Mengatur ulang kata sandi otomatis memutus sesi warung yang sedang masuk."
               value={passwordBaru}
               onChange={(e) => setPasswordBaru(e.target.value)}
               disabled={busyAction !== null}

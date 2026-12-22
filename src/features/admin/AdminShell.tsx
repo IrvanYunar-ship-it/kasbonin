@@ -167,7 +167,7 @@ export function AdminShell({
                   Kuota Penyimpanan
                 </span>
                 <span className="tabular font-bold" style={{ color: quotaColor }}>
-                  {formatUsagePercent(storageUsage.usagePercent)}
+                  {formatUsagePercent(storageUsage.usagePercent, storageUsage.usedBytes)}
                 </span>
               </div>
               <div
@@ -186,7 +186,7 @@ export function AdminShell({
           ) : null}
 
           <div className="px-2 text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
-            Login sebagai{' '}
+            Masuk sebagai{' '}
             <strong
               className="font-bold"
               style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}

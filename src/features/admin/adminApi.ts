@@ -133,10 +133,14 @@ export function formatStorageBytes(bytes: number): string {
   return `${INT_FORMATTER.format(kb)} KB`;
 }
 
-export function formatUsagePercent(percent: number): string {
+export function formatUsagePercent(percent: number, usedBytes?: number): string {
   const safe = Math.max(0, Number.isFinite(percent) ? percent : 0);
-  if (safe > 0 && safe < 0.01) {
-    return '<0,01%';
+  const hasUsage = usedBytes !== undefined && Number.isFinite(usedBytes) && usedBytes > 0;
+  if (safe === 0 && !hasUsage) {
+    return '0%';
+  }
+  if (safe < 0.01) {
+    return '< 0,01%';
   }
   return `${(safe < 10 ? DEC2_FORMATTER : DEC1_FORMATTER).format(safe)}%`;
 }

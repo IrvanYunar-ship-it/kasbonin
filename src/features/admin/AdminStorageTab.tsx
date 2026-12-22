@@ -177,7 +177,7 @@ export function AdminStorageTab({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-              Total Pemakaian Database
+              Total Pemakaian
             </div>
             <div className="tabular text-2xl font-bold mt-0.5">
               {formatStorageBytes(overview.totalEstimatedBytes)}{' '}
@@ -196,7 +196,7 @@ export function AdminStorageTab({
             }}
           >
             <span className="w-2 h-2 rounded-full" style={{ background: statusColor }} />
-            <span>{`${statusLabel} · ${formatUsagePercent(overview.usagePercent)}`}</span>
+            <span>{`${statusLabel} · ${formatUsagePercent(overview.usagePercent, overview.totalEstimatedBytes)}`}</span>
           </span>
         </div>
 

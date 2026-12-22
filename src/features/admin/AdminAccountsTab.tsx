@@ -470,10 +470,6 @@ export function AdminAccountsTab({
         )}
       </ClayCard>
 
-      <p className="m-0 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-        Pilih warung untuk mengelola akun dan kuota.
-      </p>
-
       {/* Dialog Konfirmasi Tolak 1 Akun Pending */}
       <ConfirmDialog
         open={rejectTarget !== null}

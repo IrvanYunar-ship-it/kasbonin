@@ -337,7 +337,7 @@ export function AuthScreen({
           });
         } else if (result.role === 'admin') {
           showToast({
-            message: 'Login ke Panel Admin Kasbonin',
+            message: 'Masuk ke Panel Admin Kasbonin',
             tone: 'success',
           });
         }
@@ -448,7 +448,7 @@ export function AuthScreen({
             }}
           >
             <WifiOff className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Mode offline · Login &amp; daftar butuh internet</span>
+            <span className="truncate">Mode offline · Masuk &amp; daftar butuh internet</span>
           </div>
         ) : null}
 
@@ -589,8 +589,8 @@ export function AuthScreen({
                         style={{ color: 'var(--text-secondary)' }}
                       >
                         {isAutoLoggingIn
-                          ? 'Sedang login ke beranda...'
-                          : 'Akun warung Anda sudah aktif. Silakan login dengan password Anda.'}
+                          ? 'Sedang masuk ke beranda...'
+                          : 'Akun warung Anda sudah aktif. Silakan masuk dengan kata sandi Anda.'}
                       </p>
                     </div>
                   </div>
@@ -603,7 +603,7 @@ export function AuthScreen({
                       fullWidth
                       onClick={() => handleExitWaitingToLogin(pendingRegistration?.nomorWa)}
                     >
-                      Lanjut ke Login
+                      Lanjut ke Masuk
                     </ClayButton>
                   ) : null}
                 </>
@@ -653,7 +653,7 @@ export function AuthScreen({
                       fullWidth
                       onClick={() => handleExitWaitingToLogin()}
                     >
-                      Kembali ke Login
+                      Kembali ke Masuk
                     </ClayButton>
                   </div>
                 </>
@@ -668,7 +668,7 @@ export function AuthScreen({
                   className="bg-transparent border-0 p-1 text-xs font-semibold cursor-pointer underline-offset-4 hover:underline"
                   style={{ color: 'var(--text-muted)' }}
                 >
-                  Login dengan akun lain
+                  Masuk dengan akun lain
                 </button>
               </div>
             ) : null}
@@ -692,7 +692,7 @@ export function AuthScreen({
                   className="m-0 text-[22px] font-semibold tracking-tight leading-tight"
                   style={{ color: 'var(--text-primary)' }}
                 >
-                  Login
+                  Masuk
                 </h1>
                 <p
                   className="m-0 mt-1 text-xs leading-relaxed"
@@ -774,7 +774,7 @@ export function AuthScreen({
                   loading={isSubmitting}
                   className="mt-1"
                 >
-                  Login
+                  Masuk
                 </ClayButton>
               </form>
 
@@ -806,7 +806,7 @@ export function AuthScreen({
           <div className="flex flex-col gap-4">
             <header className="flex items-start gap-3">
               <IconButton
-                aria-label="Kembali ke Login"
+                aria-label="Kembali ke Masuk"
                 onClick={() => handleSwitchMode('login')}
               >
                 <ArrowLeft className="w-4 h-4" />
@@ -869,7 +869,7 @@ export function AuthScreen({
                     fullWidth
                     onClick={() => handleSwitchMode('login')}
                   >
-                    Kembali ke Login
+                    Kembali ke Masuk
                   </ClayButton>
                 </div>
               ) : (
@@ -998,7 +998,7 @@ export function AuthScreen({
                   className="bg-transparent border-0 p-1 font-semibold cursor-pointer underline-offset-4 hover:underline"
                   style={{ color: 'var(--primary)' }}
                 >
-                  Login
+                  Masuk
                 </button>
               </div>
             ) : null}
