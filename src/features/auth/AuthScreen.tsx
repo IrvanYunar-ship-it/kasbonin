@@ -434,7 +434,7 @@ export function AuthScreen({
   const screenKey = waitingStatus ? `waiting-${waitingStatus}` : tab;
 
   return (
-    <AppShell contentClassName="justify-center py-6">
+    <AppShell contentClassName="justify-start pt-8 pb-6">
       <div key={screenKey} className="animate-screen-enter flex flex-col gap-4">
         {/* Status Jaringan & Antrean Offline */}
         {!isOnline ? (

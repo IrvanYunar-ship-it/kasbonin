@@ -733,7 +733,7 @@ export function PengaturanAkunScreen({
                   Notifikasi Pengingat
                 </div>
                 <div
-                  className="text-xs truncate mt-0.5"
+                  className="text-xs line-clamp-2 leading-snug mt-0.5"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   {notifPengingatAktif
@@ -741,7 +741,7 @@ export function PengaturanAkunScreen({
                       ? 'Izin diblokir — pengingat tampil di dalam aplikasi'
                       : izinNotifikasi === 'unsupported'
                         ? 'Perangkat ini tidak mendukung notifikasi'
-                        : 'Muncul saat ada kasbon yang jatuh tempo'
+                        : 'Ingatkan saat kasbon jatuh tempo'
                     : 'Dimatikan'}
                 </div>
               </div>
