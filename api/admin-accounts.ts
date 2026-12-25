@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
+import { recordAdminLog } from './_lib/adminLogs.js';
 import {
   hashSecret,
   normalizeNamaWarung,
@@ -153,6 +154,12 @@ export default {
         const now = new Date().toISOString();
         const passwordHash = await hashSecret(parsed.data.password);
         const quotaOverride = normalizeQuotaOverride(parsed.data.quotaOverride);
+        const disabledReason =
+          !parsed.data.isActive &&
+          typeof parsed.data.disabledReason === 'string' &&
+          parsed.data.disabledReason.trim().length > 0
+            ? parsed.data.disabledReason.trim()
+            : undefined;
 
         const baseDocData: WarungDoc = {
           namaWarung,
@@ -162,6 +169,7 @@ export default {
           passwordHash,
           isActive: parsed.data.isActive,
           accountStatus: parsed.data.isActive ? 'active' : 'disabled',
+          ...(disabledReason ? { disabledReason } : {}),
           ...(parsed.data.isActive ? { approvedAt: now } : {}),
           quotaOverride,
           sessionVersion: 1,
@@ -186,6 +194,13 @@ export default {
         }
 
         const account = await computeWarungSummary(db, idWarung, docData, config);
+        await recordAdminLog(db, {
+          action: 'create_warung',
+          actor: session.username,
+          targetId: idWarung,
+          targetName: namaWarung,
+          summary: `Menambah akun warung "${namaWarung}" (${parsed.data.isActive ? 'aktif' : 'nonaktif'}).`,
+        });
         return jsonResponse({ account }, { status: 201 });
       }
 
@@ -195,8 +210,16 @@ export default {
           return parsed.response;
         }
 
-        const { idWarung, action, namaWarung, nomorWa, isActive, passwordBaru, quotaOverride } =
-          parsed.data;
+        const {
+          idWarung,
+          action,
+          namaWarung,
+          nomorWa,
+          isActive,
+          disabledReason,
+          passwordBaru,
+          quotaOverride,
+        } = parsed.data;
         const warungRef = db.collection('warung').doc(idWarung);
         const existingSnap = await warungRef.get();
         if (!existingSnap.exists) {
@@ -227,15 +250,26 @@ export default {
           updates.isActive = true;
           updates.accountStatus = 'active';
           updates.approvedAt = updatedAt;
+          updates.disabledReason = '';
         } else if (isActive !== undefined) {
           updates.isActive = isActive;
           updates.accountStatus = isActive ? 'active' : 'disabled';
-          if (isActive && currentStatus === 'pending') {
-            updates.approvedAt = updatedAt;
+          if (isActive) {
+            updates.disabledReason = '';
+            if (currentStatus === 'pending') {
+              updates.approvedAt = updatedAt;
+            }
           }
           if (isActive === false) {
             shouldBumpSession = true;
           }
+        }
+
+        if (disabledReason !== undefined && action !== 'approve' && isActive !== true) {
+          updates.disabledReason =
+            typeof disabledReason === 'string' && disabledReason.trim().length > 0
+              ? disabledReason.trim()
+              : '';
         }
 
         if (passwordBaru !== undefined) {
@@ -270,6 +304,54 @@ export default {
         }
 
         const account = await computeWarungSummary(db, idWarung, updatedDoc, config);
+        const targetLabel = account.namaWarung || currentData.namaWarung || idWarung;
+
+        if (action === 'approve') {
+          await recordAdminLog(db, {
+            action: 'approve_warung',
+            actor: session.username,
+            targetId: idWarung,
+            targetName: targetLabel,
+            summary: `Menyetujui pendaftaran akun warung "${targetLabel}".`,
+          });
+        } else if (passwordBaru !== undefined) {
+          await recordAdminLog(db, {
+            action: 'reset_password',
+            actor: session.username,
+            targetId: idWarung,
+            targetName: targetLabel,
+            summary: `Mengatur ulang kata sandi warung "${targetLabel}".`,
+          });
+        } else if (isActive === false && currentStatus !== 'disabled') {
+          const reasonNote =
+            typeof updates.disabledReason === 'string' && updates.disabledReason
+              ? ` (${updates.disabledReason})`
+              : '';
+          await recordAdminLog(db, {
+            action: 'disable_warung',
+            actor: session.username,
+            targetId: idWarung,
+            targetName: targetLabel,
+            summary: `Menonaktifkan akun warung "${targetLabel}"${reasonNote}.`,
+          });
+        } else if (isActive === true && currentStatus === 'disabled') {
+          await recordAdminLog(db, {
+            action: 'enable_warung',
+            actor: session.username,
+            targetId: idWarung,
+            targetName: targetLabel,
+            summary: `Mengaktifkan kembali akun warung "${targetLabel}".`,
+          });
+        } else {
+          await recordAdminLog(db, {
+            action: 'update_warung',
+            actor: session.username,
+            targetId: idWarung,
+            targetName: targetLabel,
+            summary: `Memperbarui profil/kuota akun warung "${targetLabel}".`,
+          });
+        }
+
         return jsonResponse({ account }, { status: 200 });
       }
 
@@ -301,6 +383,12 @@ export default {
           deletedCount += 1;
         }
 
+        await recordAdminLog(db, {
+          action: 'purge_pending',
+          actor: session.username,
+          summary: `Membersihkan ${deletedCount} pendaftaran akun berstatus menunggu.`,
+        });
+
         return jsonResponse(
           {
             ok: true,
@@ -325,6 +413,21 @@ export default {
 
       await releaseWarungPhoneLock(db, idWarung, warungData.phoneKey ?? warungData.nomorWa);
       await warungRef.delete();
+
+      const deletedName =
+        typeof warungData.namaWarung === 'string' && warungData.namaWarung
+          ? warungData.namaWarung
+          : idWarung;
+      await recordAdminLog(db, {
+        action: resolveAccountStatus(warungData) === 'pending' ? 'reject_warung' : 'delete_warung',
+        actor: session.username,
+        targetId: idWarung,
+        targetName: deletedName,
+        summary:
+          resolveAccountStatus(warungData) === 'pending'
+            ? `Menolak & menghapus pendaftaran "${deletedName}".`
+            : `Menghapus akun warung "${deletedName}" (${deletedPelanggan} pelanggan, ${deletedTransaksi} transaksi).`,
+      });
 
       return jsonResponse(
         {

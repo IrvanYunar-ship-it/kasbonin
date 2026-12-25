@@ -2,17 +2,30 @@ import { useMemo, useState } from 'react';
 import {
   Check,
   ChevronRight,
+  Download,
   ExternalLink,
+  FileSpreadsheet,
   MessageCircle,
   Search,
   Trash2,
   X,
 } from 'lucide-react';
 import { ClayButton, ClayCard, ConfirmDialog } from '../../components/ui';
+import { useToast } from '../../hooks';
 import { buatTautanWa, buatTeksWaPersetujuanAkun } from '../../services/notaPrinter';
 import { isValidNomorWa } from '../../services/saldo';
-import type { AdminAccountsCounts, AdminWarungSummary } from '../../types/api';
+import type {
+  AdminAccountsCounts,
+  AdminStorageOverview,
+  AdminWarungSummary,
+} from '../../types/api';
 import { formatStorageBytes } from './adminApi';
+import {
+  sortAdminAccounts,
+  unduhCsvLaporanWarung,
+  unduhPdfLaporanWarung,
+  type AccountSortKey,
+} from './adminReport';
 
 export type AccountFilterKey = 'all' | 'pending' | 'active' | 'disabled';
 
@@ -20,6 +33,7 @@ export interface AdminAccountsTabProps {
   accounts: AdminWarungSummary[];
   counts: AdminAccountsCounts;
   maxWarungAccounts: number;
+  storageOverview?: AdminStorageOverview | null;
   isLoading: boolean;
   approvedWaBanner: AdminWarungSummary | null;
   onDismissApprovedBanner: () => void;
@@ -79,6 +93,7 @@ export function AdminAccountsTab({
   accounts,
   counts,
   maxWarungAccounts,
+  storageOverview,
   isLoading,
   approvedWaBanner,
   onDismissApprovedBanner,
@@ -87,8 +102,11 @@ export function AdminAccountsTab({
   onQuickReject,
   onPurgeAllPending,
 }: AdminAccountsTabProps) {
+  const { showToast } = useToast();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<AccountFilterKey>('all');
+  const [sortBy, setSortBy] = useState<AccountSortKey>('newest');
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<AdminWarungSummary | null>(null);
   const [purgePendingOpen, setPurgePendingOpen] = useState(false);
@@ -108,7 +126,7 @@ export function AdminAccountsTab({
 
   const filteredAccounts = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return accounts.filter((acc) => {
+    const matched = accounts.filter((acc) => {
       if (filter === 'pending' && acc.accountStatus !== 'pending') return false;
       if (filter === 'active' && acc.accountStatus !== 'active') return false;
       if (filter === 'disabled' && acc.accountStatus !== 'disabled') return false;
@@ -119,7 +137,8 @@ export function AdminAccountsTab({
         (acc.nomorWa ?? '').toLowerCase().includes(q)
       );
     });
-  }, [accounts, filter, search]);
+    return sortAdminAccounts(matched, sortBy);
+  }, [accounts, filter, search, sortBy]);
 
   const filterPills: Array<{ key: AccountFilterKey; label: string; count: number }> = [
     { key: 'all', label: 'Semua', count: counts.total },
@@ -163,6 +182,29 @@ export function AdminAccountsTab({
           }),
         )
       : null;
+
+  const handleExportCsv = () => {
+    if (filteredAccounts.length === 0) return;
+    const ok = unduhCsvLaporanWarung(filteredAccounts);
+    showToast({
+      message: ok ? 'Laporan CSV daftar warung diunduh' : 'Gagal mengunduh laporan CSV',
+      tone: ok ? 'success' : 'danger',
+    });
+  };
+
+  const handleExportPdf = async () => {
+    if (filteredAccounts.length === 0 || isExportingPdf) return;
+    setIsExportingPdf(true);
+    try {
+      const ok = await unduhPdfLaporanWarung(filteredAccounts, storageOverview);
+      showToast({
+        message: ok ? 'Laporan PDF daftar warung diunduh' : 'Gagal mengunduh laporan PDF',
+        tone: ok ? 'success' : 'danger',
+      });
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -268,23 +310,61 @@ export function AdminAccountsTab({
         </div>
       ) : null}
 
-      {/* Search & 1-Click Filter Pills */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
-        <div className="relative w-full lg:max-w-xs">
-          <Search
-            className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-            style={{ color: 'var(--text-muted)' }}
-          />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari nama warung atau nomor HP..."
-            className="clay-input w-full !min-h-[38px] pl-9 pr-3 text-xs font-medium"
-          />
+      {/* Search, Sort & 1-Click Filter Pills */}
+      <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1">
+            <div className="relative w-full sm:max-w-xs">
+              <Search
+                className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                style={{ color: 'var(--text-muted)' }}
+              />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari nama warung atau nomor HP..."
+                className="clay-input w-full !min-h-[38px] pl-9 pr-3 text-xs font-medium"
+              />
+            </div>
+
+            <select
+              aria-label="Urutkan daftar warung"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as AccountSortKey)}
+              className="clay-input !min-h-[38px] px-3 text-xs font-semibold cursor-pointer sm:w-44"
+            >
+              <option value="newest">Urutkan: Terbaru</option>
+              <option value="storage_desc">Storage Terbesar</option>
+              <option value="pelanggan_desc">Pelanggan Terbanyak</option>
+              <option value="name_asc">Nama Warung A–Z</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <ClayButton
+              variant="secondary"
+              size="sm"
+              disabled={filteredAccounts.length === 0}
+              leftIcon={<FileSpreadsheet className="w-3.5 h-3.5" />}
+              onClick={handleExportCsv}
+            >
+              CSV
+            </ClayButton>
+            <ClayButton
+              variant="secondary"
+              size="sm"
+              loading={isExportingPdf}
+              disabled={filteredAccounts.length === 0}
+              leftIcon={<Download className="w-3.5 h-3.5" />}
+              onClick={() => void handleExportPdf()}
+            >
+              PDF
+            </ClayButton>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {filterPills.map((pill) => {
               const active = filter === pill.key;
@@ -400,6 +480,14 @@ export function AdminAccountsTab({
                         {` · ${formatStorageBytes(acc.estimatedBytes)} · ${acc.pelangganCount} plg`}
                       </span>
                     </div>
+                    {acc.accountStatus === 'disabled' && acc.disabledReason ? (
+                      <div
+                        className="text-[11px] truncate mt-0.5"
+                        style={{ color: 'var(--debt)' }}
+                      >
+                        {`Alasan: ${acc.disabledReason}`}
+                      </div>
+                    ) : null}
                   </div>
 
                   <div className="hidden sm:flex items-center">

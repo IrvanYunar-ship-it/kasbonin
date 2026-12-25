@@ -28,6 +28,7 @@ export interface WarungDoc {
   passwordHash: string;
   isActive?: boolean;
   accountStatus?: WarungAccountStatus;
+  disabledReason?: string;
   approvedAt?: string;
   quotaOverride?: WarungQuotaOverride | null;
   usageStats?: WarungUsageStats | null;
@@ -72,6 +73,7 @@ export interface WarungProfile {
   nomorWa?: string;
   isActive?: boolean;
   accountStatus?: WarungAccountStatus;
+  disabledReason?: string;
   approvedAt?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -143,6 +145,9 @@ export function toWarungProfile(idWarung: string, data: Partial<WarungDoc>): War
   }
   if (typeof data.approvedAt === 'string') {
     profile.approvedAt = data.approvedAt;
+  }
+  if (typeof data.disabledReason === 'string' && data.disabledReason.trim().length > 0) {
+    profile.disabledReason = data.disabledReason.trim();
   }
   if (typeof data.createdAt === 'string') {
     profile.createdAt = data.createdAt;
@@ -332,11 +337,17 @@ export const warungQuotaOverrideSchema = z
   })
   .strict();
 
+export const disabledReasonSchema = z
+  .string()
+  .trim()
+  .max(240, 'Alasan nonaktif maksimal 240 karakter.');
+
 export const adminCreateWarungSchema = z.object({
   namaWarung: namaWarungSchema,
   nomorWa: warungPhoneRequiredSchema,
   password: passwordSchema,
   isActive: z.boolean().optional().default(true),
+  disabledReason: disabledReasonSchema.nullable().optional(),
   quotaOverride: warungQuotaOverrideSchema.nullable().optional(),
 });
 
@@ -346,6 +357,7 @@ export const adminUpdateWarungSchema = z.object({
   namaWarung: namaWarungSchema.optional(),
   nomorWa: warungPhoneRequiredSchema.optional(),
   isActive: z.boolean().optional(),
+  disabledReason: disabledReasonSchema.nullable().optional(),
   passwordBaru: passwordSchema.optional(),
   quotaOverride: warungQuotaOverrideSchema.nullable().optional(),
 });

@@ -5,6 +5,7 @@ import type {
   AdminCreateWarungResponse,
   AdminDeleteWarungRequest,
   AdminDeleteWarungResponse,
+  AdminLogsListResponse,
   AdminPurgeProofsRequest,
   AdminPurgeProofsResponse,
   AdminStorageOverview,
@@ -108,6 +109,11 @@ export async function purgeOldProofs(
   payload: AdminPurgeProofsRequest,
 ): Promise<AdminPurgeProofsResponse> {
   return requestAdminJson<AdminPurgeProofsResponse>('/api/admin-storage', 'POST', payload);
+}
+
+export async function fetchAdminLogs(limit = 60): Promise<AdminLogsListResponse> {
+  const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
+  return requestAdminJson<AdminLogsListResponse>(`/api/admin-logs?limit=${safeLimit}`, 'GET');
 }
 
 const INT_FORMATTER = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });

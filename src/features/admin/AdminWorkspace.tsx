@@ -4,6 +4,7 @@ import { ClayButton, ConfirmDialog } from '../../components/ui';
 import { useToast } from '../../hooks';
 import type {
   AdminAccountsCounts,
+  AdminAuditLogItem,
   AdminCreateWarungRequest,
   AdminPurgeProofsRequest,
   AdminStorageOverview,
@@ -17,12 +18,14 @@ import {
   AdminCreateAccountModal,
 } from './AdminAccountModal';
 import { AdminAccountsTab } from './AdminAccountsTab';
+import { AdminLogsTab } from './AdminLogsTab';
 import { AdminShell, type AdminTabKey } from './AdminShell';
 import { AdminPurgeProofsModal, AdminStorageTab } from './AdminStorageTab';
 import {
   AdminApiError,
   createAdminAccount,
   deleteAdminAccount,
+  fetchAdminLogs,
   fetchAdminStorage,
   formatStorageBytes,
   purgeOldProofs,
@@ -55,6 +58,9 @@ export function AdminWorkspace({
   const [counts, setCounts] = useState<AdminAccountsCounts>(EMPTY_COUNTS);
   const [maxWarungAccounts, setMaxWarungAccounts] = useState(50);
   const [storageOverview, setStorageOverview] = useState<AdminStorageOverview | null>(null);
+  const [logs, setLogs] = useState<AdminAuditLogItem[]>([]);
+  const [logsLoaded, setLogsLoaded] = useState(false);
+  const [logsLoading, setLogsLoading] = useState(false);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -124,6 +130,36 @@ export function AdminWorkspace({
   useEffect(() => {
     void loadAllData();
   }, [loadAllData]);
+
+  const loadLogs = useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (!options?.silent) {
+        setLogsLoading(true);
+      }
+      try {
+        const res = await fetchAdminLogs(60);
+        setLogs(res.logs);
+        setLogsLoaded(true);
+      } catch (err) {
+        if (await handleApiError(err)) return;
+        if (!options?.silent) {
+          showToast({
+            message: err instanceof Error ? err.message : 'Gagal memuat riwayat aktivitas.',
+            tone: 'danger',
+          });
+        }
+      } finally {
+        setLogsLoading(false);
+      }
+    },
+    [handleApiError, showToast],
+  );
+
+  useEffect(() => {
+    if (activeTab === 'logs' && !logsLoaded) {
+      void loadLogs();
+    }
+  }, [activeTab, loadLogs, logsLoaded]);
 
   const selectedAccount =
     selectedAccountId !== null
@@ -328,7 +364,12 @@ export function AdminWorkspace({
         }
         isRefreshing={isRefreshing}
         onSelectTab={setActiveTab}
-        onRefresh={() => void loadAllData({ silent: true })}
+        onRefresh={() => {
+          void loadAllData({ silent: true });
+          if (activeTab === 'logs' || logsLoaded) {
+            void loadLogs({ silent: true });
+          }
+        }}
         onRequestLogout={() => setLogoutConfirmOpen(true)}
         topbarAction={topbarAction}
       >
@@ -361,6 +402,7 @@ export function AdminWorkspace({
             accounts={accounts}
             counts={counts}
             maxWarungAccounts={maxWarungAccounts}
+            storageOverview={storageOverview}
             isLoading={isLoading}
             approvedWaBanner={approvedWaBanner}
             onDismissApprovedBanner={() => setApprovedWaBanner(null)}
@@ -369,12 +411,14 @@ export function AdminWorkspace({
             onQuickReject={handleQuickReject}
             onPurgeAllPending={handlePurgeAllPending}
           />
-        ) : (
+        ) : activeTab === 'storage' ? (
           <AdminStorageTab
             overview={storageOverview}
             isLoading={isLoading}
             onSaveConfig={handleSaveStorageConfig}
           />
+        ) : (
+          <AdminLogsTab logs={logs} isLoading={logsLoading} />
         )}
       </AdminShell>
 

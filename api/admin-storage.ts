@@ -1,3 +1,4 @@
+import { recordAdminLog } from './_lib/adminLogs.js';
 import { requireSession } from './_lib/auth.js';
 import { getFirestoreDb } from './_lib/firebase.js';
 import {
@@ -58,6 +59,11 @@ export default {
         }
 
         const config = await saveStorageQuotaConfig(db, parsed.data);
+        await recordAdminLog(db, {
+          action: 'update_storage_config',
+          actor: session.username,
+          summary: `Memperbarui pengaturan sistem & kuota (maks. ${config.maxWarungAccounts} warung, pendaftaran mandiri ${config.allowSelfRegister ? 'aktif' : 'ditutup'}).`,
+        });
         return jsonResponse({ config }, { status: 200 });
       }
 
@@ -146,6 +152,13 @@ export default {
           await recalculateAndPersistWarungUsageStats(db, warungId, target.data);
         }
       }
+
+      await recordAdminLog(db, {
+        action: 'purge_old_proofs',
+        actor: session.username,
+        ...(idWarung ? { targetId: idWarung } : {}),
+        summary: `Membersihkan ${purgedCount} foto bukti bayar (> ${olderThanDays} hari), menghemat ${Math.round(freedBytes / 1024)} KB.`,
+      });
 
       return jsonResponse(
         {

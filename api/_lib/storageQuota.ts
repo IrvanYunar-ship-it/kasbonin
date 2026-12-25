@@ -57,6 +57,7 @@ export interface AdminWarungSummary {
   nomorWa?: string;
   isActive: boolean;
   accountStatus: WarungAccountStatus;
+  disabledReason?: string;
   approvedAt?: string;
   pelangganCount: number;
   transaksiCount: number;
@@ -454,6 +455,9 @@ export async function computeWarungSummary(
       : {}),
     isActive: accountStatus === 'active',
     accountStatus,
+    ...(typeof warungData.disabledReason === 'string' && warungData.disabledReason.trim().length > 0
+      ? { disabledReason: warungData.disabledReason.trim() }
+      : {}),
     ...(typeof warungData.approvedAt === 'string' ? { approvedAt: warungData.approvedAt } : {}),
     pelangganCount: stats.pelangganCount,
     transaksiCount: stats.transaksiCount,

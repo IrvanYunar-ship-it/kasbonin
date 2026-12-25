@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { recordAdminLog } from './_lib/adminLogs.js';
 import { getFirestoreDb } from './_lib/firebase.js';
 import {
   errorResponse,
@@ -194,6 +195,14 @@ export default {
           updatedAt: nowIso,
         });
 
+        await recordAdminLog(db, {
+          action: 'approve_warung',
+          actor: 'Telegram Admin',
+          targetId: idWarung,
+          targetName: namaWarung,
+          summary: `Menyetujui pendaftaran "${namaWarung}" melalui bot Telegram.`,
+        });
+
         await answerTelegramCallbackQuery(callbackQueryId, `Akun ${namaWarung} berhasil disetujui!`);
         if (messageId !== null) {
           await editTelegramMessageText({
@@ -242,6 +251,14 @@ export default {
 
       await releaseWarungPhoneLock(db, idWarung, currentData.phoneKey ?? currentData.nomorWa);
       await warungRef.delete();
+
+      await recordAdminLog(db, {
+        action: 'reject_warung',
+        actor: 'Telegram Admin',
+        targetId: idWarung,
+        targetName: namaWarung,
+        summary: `Menolak & menghapus pendaftaran "${namaWarung}" melalui bot Telegram.`,
+      });
 
       await answerTelegramCallbackQuery(
         callbackQueryId,

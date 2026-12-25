@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
-import { Database, LogOut, Moon, RefreshCw, Sun, Users } from 'lucide-react';
+import { Database, History, LogOut, Moon, RefreshCw, Sun, Users } from 'lucide-react';
 import { AppLogo } from '../../components/ui';
 import { useTheme } from '../../hooks';
 import { formatStorageBytes, formatUsagePercent } from './adminApi';
 
-export type AdminTabKey = 'accounts' | 'storage';
+export type AdminTabKey = 'accounts' | 'storage' | 'logs';
 
 export interface AdminShellProps {
   adminUsername: string;
@@ -27,6 +27,7 @@ export interface AdminShellProps {
 const TAB_TITLES: Record<AdminTabKey, string> = {
   accounts: 'Akun Warung',
   storage: 'Penyimpanan',
+  logs: 'Aktivitas',
 };
 
 export function AdminShell({
@@ -144,6 +145,29 @@ export function AdminShell({
               >
                 <Database className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">Penyimpanan</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSelectTab('logs')}
+                aria-current={activeTab === 'logs' ? 'page' : undefined}
+                className="clay-press flex items-center gap-2 px-2.5 py-2 rounded-[9px] text-xs font-bold cursor-pointer transition"
+                style={
+                  activeTab === 'logs'
+                    ? {
+                        background: 'var(--primary-tint)',
+                        color: 'var(--primary)',
+                        border: '1px solid var(--border)',
+                      }
+                    : {
+                        background: 'transparent',
+                        color: 'var(--text-secondary)',
+                        border: '1px solid transparent',
+                      }
+                }
+              >
+                <History className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Aktivitas</span>
               </button>
             </nav>
           </div>
@@ -283,10 +307,10 @@ export function AdminShell({
         </main>
       </div>
 
-      {/* MOBILE BOTTOM NAV (2 Tab: Akun · Storage) */}
+      {/* MOBILE BOTTOM NAV (3 Tab: Akun · Penyimpanan · Aktivitas) */}
       <nav
         aria-label="Navigasi Panel Admin Mobile"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t grid grid-cols-2 min-h-[calc(4rem+env(safe-area-inset-bottom))] px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t grid grid-cols-3 min-h-[calc(4rem+env(safe-area-inset-bottom))] px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
         style={{
           background: 'var(--clay-bottom-bar-bg)',
           borderColor: 'var(--border)',
@@ -296,6 +320,7 @@ export function AdminShell({
           [
             { key: 'accounts', label: 'Akun', Icon: Users, badge: pendingCount },
             { key: 'storage', label: 'Penyimpanan', Icon: Database, badge: 0 },
+            { key: 'logs', label: 'Aktivitas', Icon: History, badge: 0 },
           ] as const
         ).map(({ key, label, Icon, badge }) => {
           const active = activeTab === key;

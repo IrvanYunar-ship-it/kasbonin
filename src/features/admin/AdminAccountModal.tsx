@@ -235,6 +235,7 @@ export function AdminAccountInspector({
   const [namaWarung, setNamaWarung] = useState('');
   const [nomorWa, setNomorWa] = useState('');
   const [isActive, setIsActive] = useState(true);
+  const [disabledReason, setDisabledReason] = useState('');
   const [showQuota, setShowQuota] = useState(false);
   const [maxPelanggan, setMaxPelanggan] = useState('');
   const [maxTransaksi, setMaxTransaksi] = useState('');
@@ -259,6 +260,7 @@ export function AdminAccountInspector({
     setNamaWarung(account.namaWarung);
     setNomorWa(account.nomorWa ?? '');
     setIsActive(account.isActive);
+    setDisabledReason(account.disabledReason ?? '');
     setShowQuota(Boolean(account.quotaOverride));
     setMaxPelanggan(
       account.quotaOverride?.maxPelanggan !== undefined
@@ -377,6 +379,7 @@ export function AdminAccountInspector({
       namaWarung: trimmedNama,
       ...(trimmedWa ? { nomorWa: normalizedWa } : {}),
       ...(!isPending ? { isActive } : {}),
+      ...(!isPending && !isActive ? { disabledReason: disabledReason.trim() || null } : {}),
       quotaOverride: Object.keys(override).length > 0 ? override : null,
     };
 
@@ -731,6 +734,18 @@ export function AdminAccountInspector({
                   />
                 </button>
               </div>
+            ) : null}
+
+            {!isPending && !isActive ? (
+              <ClayInput
+                label="Alasan Nonaktif (Opsional)"
+                placeholder="Misal: Permintaan pemilik atau melebihi kuota"
+                helperText="Ditampilkan ke pemilik warung saat mencoba masuk."
+                maxLength={240}
+                value={disabledReason}
+                onChange={(e) => setDisabledReason(e.target.value)}
+                disabled={busyAction !== null}
+              />
             ) : null}
 
             {/* Override Kuota Opsional */}

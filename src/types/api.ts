@@ -32,6 +32,7 @@ export interface WarungProfile {
   nomorWa?: string;
   isActive?: boolean;
   accountStatus?: WarungAccountStatus;
+  disabledReason?: string;
   approvedAt?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -142,6 +143,7 @@ export interface AdminWarungSummary {
   nomorWa?: string;
   isActive: boolean;
   accountStatus: WarungAccountStatus;
+  disabledReason?: string;
   approvedAt?: string;
   pelangganCount: number;
   transaksiCount: number;
@@ -188,6 +190,7 @@ export interface AdminCreateWarungRequest {
   nomorWa: string;
   password: string;
   isActive?: boolean;
+  disabledReason?: string;
   quotaOverride?: WarungQuotaOverride | null;
 }
 
@@ -201,6 +204,7 @@ export interface AdminUpdateWarungRequest {
   namaWarung?: string;
   nomorWa?: string;
   isActive?: boolean;
+  disabledReason?: string | null;
   passwordBaru?: string;
   quotaOverride?: WarungQuotaOverride | null;
 }
@@ -247,6 +251,33 @@ export interface AdminPurgeProofsResponse {
   purgedCount: number;
   freedBytes: number;
   executedAt: string;
+}
+
+export type AdminAuditAction =
+  | 'approve_warung'
+  | 'reject_warung'
+  | 'create_warung'
+  | 'update_warung'
+  | 'disable_warung'
+  | 'enable_warung'
+  | 'reset_password'
+  | 'delete_warung'
+  | 'purge_pending'
+  | 'update_storage_config'
+  | 'purge_old_proofs';
+
+export interface AdminAuditLogItem {
+  id: string;
+  action: AdminAuditAction;
+  actor: string;
+  targetId?: string;
+  targetName?: string;
+  summary: string;
+  createdAt: string;
+}
+
+export interface AdminLogsListResponse {
+  logs: AdminAuditLogItem[];
 }
 
 export type CloudPelanggan = Omit<Pelanggan, 'syncStatus'>;

@@ -136,8 +136,14 @@ export default {
       }
 
       if (accountStatus === 'disabled') {
+        const reason =
+          typeof data.disabledReason === 'string' && data.disabledReason.trim().length > 0
+            ? data.disabledReason.trim()
+            : '';
         return errorResponse(
-          'Akun warung Anda sedang dinonaktifkan. Hubungi Admin Kasbonin.',
+          reason
+            ? `Akun warung Anda sedang dinonaktifkan (${reason}). Hubungi Admin Kasbonin.`
+            : 'Akun warung Anda sedang dinonaktifkan. Hubungi Admin Kasbonin.',
           403,
           undefined,
           'account_disabled',

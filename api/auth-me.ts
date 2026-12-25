@@ -103,9 +103,15 @@ export default {
       }
 
       if (accountStatus === 'disabled') {
+        const reason =
+          typeof data.disabledReason === 'string' && data.disabledReason.trim().length > 0
+            ? data.disabledReason.trim()
+            : '';
         return jsonWithCookie(
           {
-            error: 'Akun warung Anda sedang dinonaktifkan. Hubungi Admin Kasbonin.',
+            error: reason
+              ? `Akun warung Anda sedang dinonaktifkan (${reason}). Hubungi Admin Kasbonin.`
+              : 'Akun warung Anda sedang dinonaktifkan. Hubungi Admin Kasbonin.',
             code: 'account_disabled',
           },
           buildClearSessionCookie(req),
