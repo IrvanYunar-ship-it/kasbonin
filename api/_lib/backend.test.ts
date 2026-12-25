@@ -24,11 +24,13 @@ interface MemoryDoc {
 const warungStore = new Map<string, MemoryDoc>();
 const warungPhonesStore = new Map<string, MemoryDoc>();
 const systemConfigStore = new Map<string, MemoryDoc>();
+const adminLogsStore = new Map<string, MemoryDoc>();
 
 function getCollectionMap(name: string): Map<string, MemoryDoc> {
   if (name === 'warung') return warungStore;
   if (name === 'warung_phones') return warungPhonesStore;
   if (name === 'system_config') return systemConfigStore;
+  if (name === 'admin_logs') return adminLogsStore;
   throw new Error(`Unexpected root collection: ${name}`);
 }
 
@@ -139,6 +141,35 @@ function makeCollectionRef(collectionMap: Map<string, MemoryDoc>) {
       };
       return query;
     },
+    orderBy(field: string, direction: 'asc' | 'desc' = 'asc') {
+      let maxResults = Number.POSITIVE_INFINITY;
+      const orderedQuery = {
+        limit(count: number) {
+          maxResults = count;
+          return orderedQuery;
+        },
+        async get() {
+          const sorted = Array.from(collectionMap.entries())
+            .sort(([, a], [, b]) => {
+              const av = String(a.data[field] ?? '');
+              const bv = String(b.data[field] ?? '');
+              return direction === 'desc' ? bv.localeCompare(av) : av.localeCompare(bv);
+            })
+            .slice(0, maxResults)
+            .map(([id, entry]) => ({
+              id,
+              exists: true,
+              ref: makeDocRef(collectionMap, id),
+              data: () => ({ ...entry.data }),
+            }));
+          return {
+            empty: sorted.length === 0,
+            docs: sorted,
+          };
+        },
+      };
+      return orderedQuery;
+    },
   };
 }
 
@@ -222,6 +253,7 @@ const { default: passwordHandler, resetPasswordRateLimitForTests } = await impor
   '../auth-password.js'
 );
 const { default: adminAccountsHandler } = await import('../admin-accounts.js');
+const { default: adminLogsHandler } = await import('../admin-logs.js');
 const { default: adminStorageHandler } = await import('../admin-storage.js');
 const { default: syncHandler } = await import('../sync.js');
 const { default: healthHandler } = await import('../health.js');
@@ -303,6 +335,7 @@ beforeEach(() => {
   warungStore.clear();
   warungPhonesStore.clear();
   systemConfigStore.clear();
+  adminLogsStore.clear();
   invalidateStorageQuotaCache(fakeDb as unknown as Firestore);
   resetRegisterRateLimitForTests();
   resetLoginRateLimitForTests();
@@ -871,14 +904,24 @@ describe('telegram notifications (fail-safe registration & 24h cooldown storage 
     const payload = JSON.parse(String(init.body)) as {
       chat_id: string;
       text: string;
-      reply_markup?: { inline_keyboard: Array<Array<{ text: string; callback_data?: string }>> };
+      reply_markup?: {
+        inline_keyboard: Array<Array<{ text: string; callback_data?: string; url?: string }>>;
+      };
     };
     expect(payload.chat_id).toBe('99887766');
     expect(payload.text).toContain('Menunggu Persetujuan');
     expect(payload.text).toContain('Warung Maju &amp; Jaya');
     expect(payload.text).toContain('https://wa.me/6281349281751');
     expect(payload.text).not.toContain('Kode Undangan');
-    expect(payload.reply_markup?.inline_keyboard[0]).toEqual([
+    expect(payload.reply_markup?.inline_keyboard[0]).toHaveLength(1);
+    expect(payload.reply_markup?.inline_keyboard[0][0].text).toBe('💬 Cek & Konfirmasi via WA');
+    expect(payload.reply_markup?.inline_keyboard[0][0].url).toContain(
+      'https://wa.me/6281349281751?text=',
+    );
+    expect(decodeURIComponent(payload.reply_markup?.inline_keyboard[0][0].url ?? '')).toContain(
+      'Apakah benar Anda yang mendaftar?',
+    );
+    expect(payload.reply_markup?.inline_keyboard[1]).toEqual([
       { text: '✅ Setujui', callback_data: `approve:${regWithEnvBody.warung.idWarung}` },
       { text: '❌ Tolak', callback_data: `reject:${regWithEnvBody.warung.idWarung}` },
     ]);
@@ -1444,5 +1487,77 @@ describe('telegram webhook approve/reject callback', () => {
       }),
     );
     expect(reRegisterRes.status).toBe(201);
+  });
+});
+
+describe('admin audit logs & disabledReason', () => {
+  it('records audit logs for admin actions and includes disabledReason on login rejection', async () => {
+    const adminCookie = await loginAsAdmin();
+
+    // 1. Admin membuat akun warung baru
+    const createRes = await adminAccountsHandler.fetch(
+      makeRequest('/api/admin-accounts', {
+        method: 'POST',
+        cookie: adminCookie,
+        body: {
+          namaWarung: 'Warung Audit',
+          nomorWa: '081349281799',
+          password: 'password123',
+          isActive: true,
+        },
+      }),
+    );
+    expect(createRes.status).toBe(201);
+    const created = (await createRes.json()) as { account: { idWarung: string } };
+
+    // 2. Nonaktifkan dengan alasan khusus
+    const disableRes = await adminAccountsHandler.fetch(
+      makeRequest('/api/admin-accounts', {
+        method: 'PATCH',
+        cookie: adminCookie,
+        body: {
+          idWarung: created.account.idWarung,
+          isActive: false,
+          disabledReason: 'Melebihi batas pemakaian',
+        },
+      }),
+    );
+    expect(disableRes.status).toBe(200);
+    const disabledBody = (await disableRes.json()) as {
+      account: { isActive: boolean; disabledReason?: string };
+    };
+    expect(disabledBody.account.isActive).toBe(false);
+    expect(disabledBody.account.disabledReason).toBe('Melebihi batas pemakaian');
+
+    // 3. Login warung menampilkan alasan nonaktif
+    const loginBlockedRes = await loginHandler.fetch(
+      makeRequest('/api/auth-login', {
+        method: 'POST',
+        body: { identifier: '081349281799', password: 'password123' },
+      }),
+    );
+    expect(loginBlockedRes.status).toBe(403);
+    const loginBlockedBody = (await loginBlockedRes.json()) as { error: string; code: string };
+    expect(loginBlockedBody.code).toBe('account_disabled');
+    expect(loginBlockedBody.error).toContain('Melebihi batas pemakaian');
+
+    // 4. GET /api/admin-logs mengembalikan riwayat aksi terbaru
+    const logsRes = await adminLogsHandler.fetch(
+      makeRequest('/api/admin-logs?limit=10', {
+        method: 'GET',
+        cookie: adminCookie,
+      }),
+    );
+    expect(logsRes.status).toBe(200);
+    const logsBody = (await logsRes.json()) as {
+      logs: Array<{ action: string; targetName?: string; summary: string }>;
+    };
+    expect(logsBody.logs.length).toBeGreaterThanOrEqual(2);
+    expect(logsBody.logs.some((l) => l.action === 'create_warung')).toBe(true);
+    expect(
+      logsBody.logs.some(
+        (l) => l.action === 'disable_warung' && l.summary.includes('Melebihi batas pemakaian'),
+      ),
+    ).toBe(true);
   });
 });

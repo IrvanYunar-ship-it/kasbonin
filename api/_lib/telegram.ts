@@ -145,8 +145,12 @@ export async function notifyAdminWarungRegistered(params: {
     return false;
   }
 
-  const safeNama = escapeTelegramHtml(params.namaWarung.trim() || 'Warung');
-  const safeWa = escapeTelegramHtml(params.nomorWa.trim());
+  const rawNama = params.namaWarung.trim() || 'Warung';
+  const rawWa = params.nomorWa.trim();
+  const safeNama = escapeTelegramHtml(rawNama);
+  const safeWa = escapeTelegramHtml(rawWa);
+  const verifyMessage = `Halo ${rawNama}, kami menerima pendaftaran akun Kasbonin dengan nomor ini. Apakah benar Anda yang mendaftar? Balas pesan ini agar akun segera kami aktifkan.`;
+  const verifyWaUrl = `https://wa.me/${encodeURIComponent(rawWa)}?text=${encodeURIComponent(verifyMessage)}`;
 
   const lines = [
     '<b>Pendaftaran Warung Baru (Menunggu Persetujuan) — Kasbonin</b>',
@@ -160,6 +164,7 @@ export async function notifyAdminWarungRegistered(params: {
   return sendTelegramMessage(lines.join('\n'), {
     replyMarkup: {
       inline_keyboard: [
+        [{ text: '💬 Cek & Konfirmasi via WA', url: verifyWaUrl }],
         [
           { text: '✅ Setujui', callback_data: `approve:${params.idWarung}` },
           { text: '❌ Tolak', callback_data: `reject:${params.idWarung}` },
