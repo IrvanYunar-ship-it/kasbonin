@@ -126,7 +126,7 @@ export function validateProfilWarungForm(
   }
 
   if (changes.requiresPassword && !values.passwordSaatIni) {
-    errors.passwordSaatIni = 'Password saat ini wajib diisi untuk mengubah nomor HP / WhatsApp.';
+    errors.passwordSaatIni = 'Kata sandi saat ini wajib diisi untuk mengubah nomor HP / WhatsApp.';
   }
 
   return errors;
@@ -150,21 +150,21 @@ export function validateChangePasswordForm(
   const errors: ChangePasswordFormErrors = {};
 
   if (!values.passwordLama) {
-    errors.passwordLama = 'Password lama wajib diisi.';
+    errors.passwordLama = 'Kata sandi lama wajib diisi.';
   }
 
   if (!values.passwordBaru) {
-    errors.passwordBaru = 'Password baru wajib diisi.';
+    errors.passwordBaru = 'Kata sandi baru wajib diisi.';
   } else if (values.passwordBaru.length < 6) {
-    errors.passwordBaru = 'Password baru minimal 6 karakter.';
+    errors.passwordBaru = 'Kata sandi baru minimal 6 karakter.';
   } else if (values.passwordLama && values.passwordBaru === values.passwordLama) {
-    errors.passwordBaru = 'Password baru harus berbeda dari password lama.';
+    errors.passwordBaru = 'Kata sandi baru harus berbeda dari kata sandi lama.';
   }
 
   if (!values.konfirmasiPassword) {
-    errors.konfirmasiPassword = 'Konfirmasi password wajib diisi.';
+    errors.konfirmasiPassword = 'Konfirmasi kata sandi wajib diisi.';
   } else if (values.konfirmasiPassword !== values.passwordBaru) {
-    errors.konfirmasiPassword = 'Konfirmasi password tidak cocok.';
+    errors.konfirmasiPassword = 'Konfirmasi kata sandi tidak cocok.';
   }
 
   return errors;

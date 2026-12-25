@@ -19,7 +19,7 @@ describe('Auth Validation Helpers', () => {
       }),
     ).toEqual({
       identifier: 'Nomor HP wajib diisi.',
-      password: 'Password wajib diisi.',
+      password: 'Kata sandi wajib diisi.',
     });
 
     expect(
@@ -55,8 +55,8 @@ describe('Auth Validation Helpers', () => {
     ).toEqual({
       namaWarung: 'Nama warung minimal 2 karakter.',
       nomorWa: 'Nomor HP tidak valid atau terdeteksi sebagai nomor contoh/palsu.',
-      password: 'Password minimal 6 karakter.',
-      confirmPassword: 'Konfirmasi password wajib diisi.',
+      password: 'Kata sandi minimal 6 karakter.',
+      confirmPassword: 'Konfirmasi kata sandi wajib diisi.',
     });
 
     expect(
@@ -69,7 +69,7 @@ describe('Auth Validation Helpers', () => {
       }),
     ).toEqual({
       nomorWa: 'Nomor HP tidak valid atau terdeteksi sebagai nomor contoh/palsu.',
-      confirmPassword: 'Konfirmasi password tidak cocok.',
+      confirmPassword: 'Konfirmasi kata sandi tidak cocok.',
     });
 
     expect(

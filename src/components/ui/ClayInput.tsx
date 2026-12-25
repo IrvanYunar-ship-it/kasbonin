@@ -230,7 +230,7 @@ export function ClayInput(props: ClayInputProps) {
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
-            aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+            aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
             className="absolute right-1.5 w-10 h-10 rounded-xl cursor-pointer flex items-center justify-center"
             style={{ color: 'var(--text-secondary)' }}
           >

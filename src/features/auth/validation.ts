@@ -23,7 +23,7 @@ export function validateAuthForm(tab: AuthTab, values: AuthFormValues): AuthForm
       errors.identifier = 'Nomor HP terlalu panjang.';
     }
     if (!values.password) {
-      errors.password = 'Password wajib diisi.';
+      errors.password = 'Kata sandi wajib diisi.';
     }
     return errors;
   }
@@ -48,15 +48,15 @@ export function validateAuthForm(tab: AuthTab, values: AuthFormValues): AuthForm
   }
 
   if (!values.password) {
-    errors.password = 'Password wajib diisi.';
+    errors.password = 'Kata sandi wajib diisi.';
   } else if (values.password.length < 6) {
-    errors.password = 'Password minimal 6 karakter.';
+    errors.password = 'Kata sandi minimal 6 karakter.';
   }
 
   if (!values.confirmPassword) {
-    errors.confirmPassword = 'Konfirmasi password wajib diisi.';
+    errors.confirmPassword = 'Konfirmasi kata sandi wajib diisi.';
   } else if (values.confirmPassword !== values.password) {
-    errors.confirmPassword = 'Konfirmasi password tidak cocok.';
+    errors.confirmPassword = 'Konfirmasi kata sandi tidak cocok.';
   }
 
   return errors;

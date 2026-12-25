@@ -84,7 +84,7 @@ describe('settingsUtils', () => {
       ).toEqual({
         nomorWa: 'Format nomor HP tidak valid (10–15 digit, diawali 08 atau 628).',
         passwordSaatIni:
-          'Password saat ini wajib diisi untuk mengubah nomor HP / WhatsApp.',
+          'Kata sandi saat ini wajib diisi untuk mengubah nomor HP / WhatsApp.',
       });
 
       expect(
@@ -121,9 +121,9 @@ describe('settingsUtils', () => {
           konfirmasiPassword: '',
         }),
       ).toEqual({
-        passwordLama: 'Password lama wajib diisi.',
-        passwordBaru: 'Password baru minimal 6 karakter.',
-        konfirmasiPassword: 'Konfirmasi password wajib diisi.',
+        passwordLama: 'Kata sandi lama wajib diisi.',
+        passwordBaru: 'Kata sandi baru minimal 6 karakter.',
+        konfirmasiPassword: 'Konfirmasi kata sandi wajib diisi.',
       });
 
       expect(
@@ -133,8 +133,8 @@ describe('settingsUtils', () => {
           konfirmasiPassword: '999999',
         }),
       ).toEqual({
-        passwordBaru: 'Password baru harus berbeda dari password lama.',
-        konfirmasiPassword: 'Konfirmasi password tidak cocok.',
+        passwordBaru: 'Kata sandi baru harus berbeda dari kata sandi lama.',
+        konfirmasiPassword: 'Konfirmasi kata sandi tidak cocok.',
       });
     });
   });

@@ -861,7 +861,7 @@ export function PengaturanAkunScreen({
                 <div className="min-w-0">
                   <div className="text-sm font-semibold tracking-tight">Tentang Aplikasi</div>
                   <div
-                    className="text-xs truncate mt-0.5"
+                    className="text-xs line-clamp-2 leading-snug mt-0.5"
                     style={{ color: 'var(--text-secondary)' }}
                   >
                     {`Kasbonin ${APP_VERSION} · Tim Pengembang`}

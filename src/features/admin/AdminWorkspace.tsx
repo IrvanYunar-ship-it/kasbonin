@@ -160,7 +160,7 @@ export function AdminWorkspace({
         });
       } else if (payload.passwordBaru) {
         showToast({
-          message: `Password "${updated.namaWarung}" berhasil direset`,
+          message: `Kata sandi "${updated.namaWarung}" berhasil diatur ulang`,
           tone: 'success',
         });
       } else {
@@ -401,7 +401,7 @@ export function AdminWorkspace({
       <ConfirmDialog
         open={logoutConfirmOpen}
         title="Keluar dari Panel Admin?"
-        description="Sesi Admin akan diakhiri dan Anda harus masuk kembali dengan username serta password Admin."
+        description="Sesi Admin akan diakhiri dan Anda harus masuk kembali dengan username serta kata sandi Admin."
         confirmLabel="Keluar"
         tone="danger"
         loading={isLoggingOut}

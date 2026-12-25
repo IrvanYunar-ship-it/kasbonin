@@ -80,7 +80,7 @@ export function AdminCreateAccountModal({
       return;
     }
     if (password.length < 6) {
-      setError('Password awal minimal 6 karakter.');
+      setError('Kata sandi awal minimal 6 karakter.');
       return;
     }
 
@@ -165,7 +165,7 @@ export function AdminCreateAccountModal({
         />
 
         <ClayInput
-          label="Password Awal"
+          label="Kata Sandi Awal"
           type="password"
           placeholder="Minimal 6 karakter"
           value={password}
@@ -395,7 +395,7 @@ export function AdminAccountInspector({
     e.preventDefault();
     if (busyAction) return;
     if (passwordBaru.length < 6) {
-      setError('Password baru minimal 6 karakter.');
+      setError('Kata sandi baru minimal 6 karakter.');
       return;
     }
 
@@ -414,7 +414,7 @@ export function AdminAccountInspector({
         plainPassword: plainToSend,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mereset password.');
+      setError(err instanceof Error ? err.message : 'Gagal mengatur ulang kata sandi.');
     } finally {
       setBusyAction(null);
     }
@@ -602,7 +602,7 @@ export function AdminAccountInspector({
                 <span className="text-xs font-semibold" style={{ color: 'var(--paid)' }}>
                   {waHandover.kind === 'approved'
                     ? 'Akun Disetujui · Siap Dikabari'
-                    : 'Password Direset · Kirim ke Warung'}
+                    : 'Kata Sandi Diatur Ulang · Kirim ke Warung'}
                 </span>
                 <button
                   type="button"
@@ -637,7 +637,7 @@ export function AdminAccountInspector({
                     <span>
                       {waHandover.kind === 'approved'
                         ? 'Kabari via WA'
-                        : 'Kirim Password Baru ke WA'}
+                        : 'Kirim Kata Sandi Baru ke WA'}
                     </span>
                     <ExternalLink className="w-3 h-3 opacity-85" />
                   </a>
@@ -816,12 +816,12 @@ export function AdminAccountInspector({
           >
             <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
               <KeyRound className="w-3.5 h-3.5" />
-              <span>Reset Password Warung</span>
+              <span>Atur Ulang Kata Sandi Warung</span>
             </div>
 
             <ClayInput
               type="password"
-              label="Password Baru"
+              label="Kata Sandi Baru"
               placeholder="Minimal 6 karakter"
               helperText="Mengatur ulang kata sandi otomatis memutus sesi warung yang sedang masuk."
               value={passwordBaru}

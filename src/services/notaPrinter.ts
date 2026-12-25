@@ -950,7 +950,7 @@ export function buatTeksWaPersetujuanAkun(params: {
     ...waLine,
     ...urlLine,
     '',
-    'Silakan masuk menggunakan Nomor HP dan password yang didaftarkan. Simpan kontak ini jika suatu saat butuh bantuan atau lupa password.',
+    'Silakan masuk menggunakan Nomor HP dan kata sandi yang didaftarkan. Simpan kontak ini jika suatu saat butuh bantuan atau lupa kata sandi.',
     '',
     '— Admin Kasbonin',
   ].join('\n');
